@@ -248,6 +248,11 @@ class RecordsMixin:
         """
         if self.placement is None or not self.placement.placed:
             return "先にボードを配置してください。"
+        from . import test_lots
+        lot = self.presenter.lot_result
+        if lot is not None and test_lots.is_test_lot(lot.lot.lot_no):
+            # 使用実績は共有へ書き戻す。確かめ用のロットを混ぜない(VER4.9.6)
+            return test_lots.REFUSE_WHY.format(lot=lot.lot.lot_no, what="使用実績の記録")
         return ""
 
     @property

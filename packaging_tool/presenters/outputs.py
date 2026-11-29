@@ -69,6 +69,9 @@ def cut_request_refusal(session: Any) -> Optional[Refusal]:
     """
     if session.presenter.lot_result is None:
         return Refusal("先にロット検索でロットを確定してください。", NEEDS_LOT)
+    test = _test_lot_refusal(session, "切断依頼")
+    if test is not None:
+        return test
     if not (session.selected.upper or session.selected.lower):
         return Refusal("先にボードを選定してください。", NEEDS_BOARDS)
     if not session.presenter.protec.is_protec and (
@@ -185,6 +188,15 @@ def plan_refusal(session: Any) -> Optional[Refusal]:
     return None
 
 
+def _test_lot_refusal(session: Any, what: str) -> Optional[Refusal]:
+    """テストロット(保守タブで作った確かめ用。`test_lots`)なら断る(VER4.9.6)。"""
+    from packaging_tool import test_lots
+    lot = session.presenter.lot_result
+    if lot is not None and test_lots.is_test_lot(lot.lot.lot_no):
+        return Refusal(test_lots.REFUSE_WHY.format(lot=lot.lot.lot_no, what=what), NEEDS_LOT)
+    return None
+
+
 def send_refusal(session: Any) -> Optional[Refusal]:
     """倉庫送信が出せない理由(VBA `btnSendToWarehouse_Click` の検証)。
 
@@ -212,6 +224,10 @@ def send_refusal(session: Any) -> Optional[Refusal]:
             return Refusal("先にロット検索でロットを確定してください。", NEEDS_LOT)
         return Refusal("先にロット検索でロットを確定してください"
                        "(ロット検索なしで送るときは、パレットを一覧から選んでください)。", NEEDS_LOT)
+
+    test = _test_lot_refusal(session, "倉庫送信")
+    if test is not None:
+        return test
 
     if session.presenter.is_ex_order:
         return None

@@ -3163,6 +3163,25 @@ class SendTests(SelectionWebTestCase):
         orders = work_context.get_context().peek_pending_orders()
         self.assertEqual(orders[0]["hatchu_code"], "K002")
 
+    def test_裸梱包の最中はプロテック強制を断る(self) -> None:
+        """現場の判断「A」: 前は ON と出るのに何も変わらず、1P0113 を外すとプロテックになった(VER4.9.6)。"""
+        self._bare()
+        self.post("/api/selection/1p0113/force")
+        body = self.post("/api/selection/protec/force", expect=422)
+        self.assertIn("裸梱包(1P0113)の最中はプロテック強制を使えません", body["message"])
+        self.assertFalse(self.session().presenter.force_protec)
+
+    def test_テストロットは倉庫へ送れない(self) -> None:
+        from packaging_tool import presenters, test_lots  # noqa: F401
+        from packaging_tool.presenters import outputs
+        self._bare()
+        self.post("/api/selection/1p0113/force")
+        session = self.session()
+        session.presenter.lot_result.lot.lot_no = "TST0001"
+        refusal = outputs.send_refusal(session)
+        self.assertIsNotNone(refusal)
+        self.assertIn("テストロット", refusal.message)
+
     def test_寸法の打ち直しは数でなければ断る(self) -> None:
         self._bare()
         self.post("/api/selection/1p0113/force")

@@ -967,6 +967,13 @@ class SelectionSession(TilingMixin, AngleMixin, RecordsMixin):
         前提(上用の許容・上下共用)で選んだもので、そのまま配置・発注に進むと食い違う。
         """
         presenter = self.presenter
+        if presenter.mode_1p0113 and not presenter.force_protec:
+            # 裸梱包はボードを使わないので、プロテック強制を入れても何も変わらない(VER4.9.6)。
+            # 前は「プロテック強制: ON」と出るのに画面は裸梱包のままで、1P0113 を外すとプロテックに
+            # 切り替わった(現場の判断「A: 裸梱包の最中は断る」)
+            return BoardOpResult(False, "裸梱包(1P0113)の最中はプロテック強制を使えません。"
+                                        "先に裸梱包を外してください(1P0113 強制で入れたなら、もう一度押すと外れます)。",
+                                 REFUSE_NEEDS_SIZES)
         had = bool(self.selected.lower or self.selected.upper)
         outcome = presenter.toggle_force_protec(
             available_board_types=self.board_types(), current_board_type=self.board_type)

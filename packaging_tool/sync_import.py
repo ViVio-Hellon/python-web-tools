@@ -609,6 +609,9 @@ def _import_lot_ledger(conn: sqlite3.Connection, directory: Optional[Path] = Non
     for table in missing:
         result.errors.append(
             f"{config.LOT_DB_FILES[table]} が見つからないため {table} は更新していません")
+    # 保守タブで作ったテストロット(この PC だけ)は、取り込みで入れ替わった表へ入れ直す(VER4.9.6)
+    from . import test_lots
+    test_lots.reapply(conn)
     return result
 
 

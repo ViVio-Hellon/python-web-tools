@@ -958,6 +958,44 @@
     </div>
   </section>
       </section>
+      <section class="tabpanel tabpanel--scroll" id="panel-maintenance" role="tabpanel" aria-labelledby="tab-maintenance" hidden>
+  {# 保守: テストロット。特殊モードの発火を確かめる(この PC だけのロット。共有には書かない) #}
+  <section class="card" id="testLotCard">
+    <header>
+      <i class="ib ib--sm" aria-hidden="true">試</i>
+      <h3>テストロット(特殊モードの発火の確かめ)</h3>
+      <span class="eyebrow">この PC だけ・共有には書きません</span>
+    </header>
+    <div class="pad">
+      <p class="status status--warn" id="tlMode" hidden>確かめ(資材選択で開く・確かめる)は現場モードで使えます。</p>
+      <div class="field">
+        <label for="tlPreset">種類</label>
+        <select class="input" id="tlPreset" style="max-width:32em"></select>
+      </div>
+      <p class="why" id="tlNote"></p>
+      <div class="tl__grid" id="tlFields"></div>
+      <div class="btn-row">
+        <button class="btn btn--commit" type="button" id="tlCreate">テストロットを作る</button>
+        <button class="btn btn--primary" type="button" id="tlCheckAll">まとめて確かめる</button>
+      </div>
+      <div class="tablewrap">
+        <table class="table">
+          <thead><tr><th class="t">ロット</th><th class="t">種類</th><th class="t">期待</th><th class="t">判定</th><th class="t">結果</th>
+            <th class="t">操作</th><th class="t">包装仕様NO / 取引先</th><th class="t">材質・調質・用途・寸法・コース</th></tr></thead>
+          <tbody id="tlLots"></tbody>
+        </table>
+      </div>
+      <p class="why" id="tlEmpty">まだテストロットはありません。種類を選んで「テストロットを作る」を押してください。</p>
+      <p class="why">
+        テストロットは TST から始まる番号(TST0001 …)で、この PC の手元の仕掛台帳にだけ入ります(仕掛台帳を取り込み直しても残ります)。
+        ロット検索でもこの番号で開けます。<b>倉庫送信・切断依頼・使用実績はできません</b>(本物の発注・依頼・実績に混ざらないように)。
+        「確かめる」は、ロット検索から開いて資材展開したときと同じ道で、資材選択の帯(特殊モード)を読みます。作業中のロットはそのロットに替わります
+        (「まとめて確かめる」は、終わったら元のロットに戻します)。期待は今の初期の条件表(プロテック条件・パレット限定条件・梱包保護材・外注条件)での値です。
+        条件表を直したときは、結果と期待が違うことがあります。
+      </p>
+    </div>
+  </section>
+      </section>
       <section class="tabpanel tabpanel--scroll" id="panel-history" role="tabpanel" aria-labelledby="tab-history" hidden>
   <!-- 6. 最近の結果 -->
   <section class="card">
@@ -1411,6 +1449,10 @@
           background:none; color:inherit; font:inherit; text-align:left;
           cursor:pointer; }
   .mrow:hover { background:var(--act-idle); }
+  /* 保守: テストロットの欄 */
+  .tl__grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(11em, 1fr)); gap:6px 10px; margin:6px 0 10px; }
+  .tl__field { display:flex; flex-direction:column; gap:2px; font-size: var(--fs-sm); color:var(--muted); }
+  #tlLots td .btn { margin:2px; }
   /* パレット選定にかかわる条件の表は別の枠にまとめる */
   .mgroup { display:grid; gap:2px; margin:6px 0; padding:4px 4px 6px;
             border:1px solid var(--rule); border-radius:var(--radius-sm); background:var(--sunken); }

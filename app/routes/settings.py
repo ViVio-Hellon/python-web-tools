@@ -29,7 +29,7 @@ from packaging_tool.presenters import settings as settings_presenter
 from packaging_tool.presenters import fs_browse
 from packaging_tool.presenters import master as master_presenter
 
-from .. import get_db
+from .. import current_mode, get_db
 from ..shell import shell_context
 
 log = get_logger("app.routes.settings")
@@ -626,6 +626,119 @@ def work_lines_test():
     from packaging_tool import work_lines
     body = request.get_json(silent=True) or {}
     return jsonify(work_lines.decide(get_db(), str(body.get("lot_no") or "")).to_dict())
+
+
+# ------------------------------------------------------------------
+# 保守: テストロット(VER4.9.6)── 特殊モードの発火を確かめる、この PC だけのロット(`test_lots`)
+# ------------------------------------------------------------------
+def _test_lots_state(conn, **extra):
+    from packaging_tool import test_lots
+    return jsonify({
+        "presets": [{"key": p.key, "label": p.label, "expect": p.expect,
+                     "expect_label": test_lots.EXPECT_LABEL.get(p.expect, p.expect), "note": p.note,
+                     "values": test_lots.values_of(p.key)} for p in test_lots.PRESETS],
+        "fields": [{"key": k, "label": label, "number": k in test_lots.NUMBER_FIELDS}
+                   for k, label in test_lots.FIELDS],
+        "lots": test_lots.list_lots(conn),
+        "field_mode": current_mode() == modes.FIELD,
+        **extra})
+
+
+def _test_lot_refuse(exc):
+    return jsonify({"error": {"code": "test_lot", "message": str(exc)}}), 400
+
+
+@bp.get("/api/settings/test-lots")
+def test_lots_state():
+    return _test_lots_state(get_db())
+
+
+@bp.post("/api/settings/test-lots")
+def test_lots_create():
+    """`{"preset": key, "values": {...}}`。手元の仕掛の表へ入れる(共有には書かない)。"""
+    from packaging_tool import test_lots
+    body = request.get_json(silent=True) or {}
+    conn = get_db()
+    try:
+        made = test_lots.create(conn, str(body.get("preset") or ""), body.get("values") or {})
+    except test_lots.TestLotError as exc:
+        return _test_lot_refuse(exc)
+    return _test_lots_state(conn, message=f"テストロット {made['lot_no']}({made['name']})を作りました", made=made)
+
+
+@bp.post("/api/settings/test-lots/<lot_no>/delete")
+def test_lots_delete(lot_no: str):
+    from packaging_tool import test_lots
+    conn = get_db()
+    try:
+        test_lots.delete(conn, lot_no)
+    except test_lots.TestLotError as exc:
+        return _test_lot_refuse(exc)
+    return _test_lots_state(conn, message=f"テストロット {lot_no.upper()} を消しました")
+
+
+def _check_one(conn, lot_no: str) -> dict:
+    """ロットを開いて資材展開し、資材選択の帯(特殊モード)を読む。ロット検索から開くのと同じ道を通る。"""
+    from packaging_tool import selection_session, test_lots, work_context
+    from packaging_tool.presenters import selection as sel_presenter
+
+    from . import lot as lot_routes
+    detail = lot_routes._select(conn, lot_no)
+    if not detail.get("found"):
+        return {"lot_no": lot_no, "found": False, "why": "ロットが見つかりません"}
+    context = work_context.get_context()
+    context.expand_materials()
+    session = selection_session.get_session(conn)
+    if session.presenter.mode_1p0113:
+        session.reload_1p0113_materials()
+    view = sel_presenter.build_view(session, available=True)
+    kind = view.banner.kind if view.banner.visible else ""
+    return {"lot_no": lot_no, "found": True, "spec": detail.get("packaging_spec", ""),
+            "badges": [b.get("text", "") for b in detail.get("odr_badges", [])],
+            "kind": kind, "kind_label": test_lots.EXPECT_LABEL.get(kind, kind), "banner": view.banner.text}
+
+
+@bp.post("/api/settings/test-lots/check")
+def test_lots_check():
+    """テストロットを順に開いて、期待した特殊モードになるかを並べる。`{"lot_no": …}` なら1件。
+
+    作業中のロットは替わるので、終わったら元のロットに戻す(元が無ければ最後のテストロットのまま)。
+    """
+    from packaging_tool import test_lots, work_context
+    if current_mode() != modes.FIELD:
+        return jsonify({"error": {"code": "wrong_mode",
+                                  "message": "特殊モードの確かめは現場モードで行います(資材選択が現場モードの画面のため)。"}}), 403
+    body = request.get_json(silent=True) or {}
+    conn = get_db()
+    lots = test_lots.list_lots(conn)
+    only = str(body.get("lot_no") or "").strip().upper()
+    if only:
+        lots = [lot for lot in lots if lot["lot_no"] == only]
+    before = work_context.get_context().lot_no
+    results = []
+    for lot in lots:
+        got = _check_one(conn, lot["lot_no"])
+        got.update(name=lot["name"], expect=lot["expect"], expect_label=lot["expect_label"],
+                   ok=got.get("found") and got.get("kind") == lot["expect"])
+        results.append(got)
+    if before and not test_lots.is_test_lot(before) and not only:
+        from . import lot as lot_routes
+        lot_routes._select(conn, before)
+    passed = sum(1 for r in results if r["ok"])
+    return _test_lots_state(conn, results=results,
+                            message=f"確かめました: {passed} / {len(results)} 件 期待どおり")
+
+
+@bp.post("/api/settings/test-lots/<lot_no>/open")
+def test_lots_open(lot_no: str):
+    """そのテストロットを作業中のロットにして資材展開し、資材選択へ移る(画面で確かめる)。"""
+    if current_mode() != modes.FIELD:
+        return jsonify({"error": {"code": "wrong_mode", "message": "資材選択は現場モードの画面です。"}}), 403
+    conn = get_db()
+    got = _check_one(conn, lot_no.upper())
+    if not got.get("found"):
+        return jsonify({"error": {"code": "not_found", "message": got.get("why", "")}}), 404
+    return jsonify({"ok": True, "next": "/selection", "message": f"Lot {lot_no.upper()} を開きました({got['kind_label']})"})
 
 
 @bp.get("/api/settings/remote-stop")
