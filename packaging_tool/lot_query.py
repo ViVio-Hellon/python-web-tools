@@ -265,6 +265,10 @@ _SELECT = ", ".join(
     ["*"] + [f'{c.expr} AS "{c.source}"' for c in COLUMNS if c.computed])
 
 
+# 保守タブのテストロットのロット番号(`test_lots.PREFIX` + 4桁)
+_TEST_GLOB = "TST[0-9][0-9][0-9][0-9]"
+
+
 def _where(conditions: list[Condition], text: str) -> tuple[str, list[Any]]:
     clauses: list[str] = [_REPRESENTATIVE]
     params: list[Any] = []
@@ -294,6 +298,9 @@ def _where(conditions: list[Condition], text: str) -> tuple[str, list[Any]]:
         clauses.append(f"({ors})")
         params.extend([f"%{text}%"] * len(COLUMNS))
 
+    # 保守タブのテストロット(TST0001 …)は、検索の言葉に TST と打ったときだけ出す(VER4.9.7。いつもの一覧に混ぜない)
+    if "TST" not in (text or "").upper():
+        clauses.append(f"\"ロット番号\" NOT GLOB '{_TEST_GLOB}'")
     return " WHERE " + " AND ".join(clauses), params
 
 

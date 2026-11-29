@@ -149,7 +149,8 @@ def lot_numbers(conn: sqlite3.Connection, table: str) -> Optional[set[str]]:
     """ロット番号の集合(仕掛台帳の表だけ)。前後を比べて増減を出す。"""
     try:
         return {str(r[0]) for r in conn.execute(
-            f"SELECT DISTINCT ロット番号 FROM [{table}]")}
+            # 保守タブのテストロットは数えない(取り込みのあとに入れ直すので「消えた」に出てしまう。VER4.9.7)
+            f"SELECT DISTINCT ロット番号 FROM [{table}] WHERE ロット番号 NOT GLOB 'TST[0-9][0-9][0-9][0-9]'")}
     except sqlite3.Error:
         return None
 

@@ -243,6 +243,10 @@ def send(conn: sqlite3.Connection, report: printing.Report, *, lot_no: str,
       - 倉庫がもう受け取った   … `again` でもう1枚(差し替えにはしない)
     どちらも無ければ、訊く文を `need_confirm` で返す。
     """
+    from . import test_lots
+    if test_lots.is_test_lot(lot_no):
+        # 切断依頼は共有へ書き戻す。確かめ用のロットを混ぜない(VER4.9.7)
+        return Result(False, test_lots.REFUSE_WHY.format(lot=lot_no, what="切断依頼"), REFUSE_STATE)
     paper = _freeze(report)
     if len(paper) > MAX_REPORT_CHARS:
         return Result(False, "紙面が大きすぎて送れません。", REFUSE_TOO_BIG)

@@ -776,7 +776,8 @@ def _apply_spec_override(conn: Optional[sqlite3.Connection], odr: OdrInfo, lot: 
 
 def has_lot_data(conn: sqlite3.Connection) -> bool:
     """仕掛台帳が取り込まれているか(未取り込みならUIで案内を出す)。"""
-    row = db.fetch_one(conn, "SELECT COUNT(*) AS c FROM 仕掛ロット",
+    # 保守タブのテストロットだけでは「取り込んである」にしない(VER4.9.7。未取り込みの案内が消えないように)
+    row = db.fetch_one(conn, "SELECT COUNT(*) AS c FROM 仕掛ロット WHERE ロット番号 NOT GLOB 'TST[0-9][0-9][0-9][0-9]'",
                        caller_name="lot_service.has_lot_data")
     return bool(row and row["c"])
 

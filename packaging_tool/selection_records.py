@@ -126,6 +126,11 @@ class RecordsMixin:
             return "管理者認証が必要です。"
         if self.placement is None or not self.placement.placed:
             return "先に配置を実行してください。"
+        from . import test_lots
+        lot = self.presenter.lot_result
+        if lot is not None and test_lots.is_test_lot(lot.lot.lot_no):
+            # パレット実績は共有へ書き戻し、ほかの端末が呼び出す。確かめ用のロットを混ぜない(VER4.9.7)
+            return test_lots.REFUSE_WHY.format(lot=lot.lot.lot_no, what="実績の保存")
         if self.build_placement_signature() != self.placed_signature:
             return ("配置後にパレット・製品サイズまたはボードが変更されています。"
                     "「ボード配置」または「候補変更」で配置し直してから保存してください。")

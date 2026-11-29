@@ -233,6 +233,11 @@ def send(conn: sqlite3.Connection, lot_no: str, line: str, *, terminal: str,
     if not lot:
         return Result(False, "ロットNOがありません。ロット検索でロットを開いてから入れてください。",
                       REFUSE_NO_LOT, changed=False)
+    from . import test_lots
+    if test_lots.is_test_lot(lot):
+        # 予定ロットは共有へ書き戻す。確かめ用のロットを混ぜない(VER4.9.7)
+        return Result(False, test_lots.REFUSE_WHY.format(lot=lot, what="作業予定ラインへの登録"),
+                      REFUSE_NO_LOT, changed=False)
     name = str(line or "").strip()
     if not line_key(name):
         return Result(False, "作業ラインを選んでください。", REFUSE_NO_LINE, changed=False)

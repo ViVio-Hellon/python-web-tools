@@ -65,5 +65,49 @@ class TestLotTests(unittest.TestCase):
         self.assertFalse(test_lots.is_test_lot("TST12"))
 
 
+
+class NoLeakTests(unittest.TestCase):
+    """テストロットが保守タブの外に漏れない(VER4.9.7)。"""
+
+    def setUp(self):
+        self.conn = sqlite3.connect(":memory:")
+        self.conn.row_factory = sqlite3.Row
+        db.apply_schema(self.conn)
+        test_lots.create(self.conn, "normal")
+
+    def tearDown(self):
+        self.conn.close()
+
+    def test_いつものロット一覧には出ない_TSTと打てば出る(self):
+        from packaging_tool import lot_query
+        self.assertEqual(lot_query.count(self.conn, []), 0)
+        self.assertEqual([r["ロット番号"] for r in lot_query.fetch(self.conn, [], text="tst")], ["TST0001"])
+
+    def test_テストロットだけでは取り込み済みにしない(self):
+        self.assertFalse(lot_service.has_lot_data(self.conn))
+
+    def test_発注にできない(self):
+        from packaging_tool import warehouse_service
+        got = warehouse_service.create_orders(self.conn, [dict(
+            lot_no="TST0001", hinmei="タイト P1 1100×2000", hatchu_code="P1", tani="台", atu="3", haba="1000",
+            take="2000", hatchu_suu="1")])
+        self.assertFalse(got.ok)
+        self.assertIn("テストロット", got.message)
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM 資材パレット注文管理").fetchone()[0], 0)
+
+    def test_作業予定ラインに入れられない(self):
+        from packaging_tool import lot_plans
+        lot_plans.ensure_tables(self.conn) if hasattr(lot_plans, "ensure_tables") else None
+        got = lot_plans.send(self.conn, "TST0001", "L-1", terminal="PC")
+        self.assertFalse(got.ok)
+        self.assertIn("テストロット", got.message)
+
+    def test_切断依頼を送れない(self):
+        from packaging_tool import cut_requests, printing
+        got = cut_requests.send(self.conn, printing.Report(title="t"), lot_no="TST0001", summary="", terminal="PC")
+        self.assertFalse(got.ok)
+        self.assertIn("テストロット", got.message)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -213,6 +213,10 @@ def _order_values(order: dict, *, now: str, sender: str) -> tuple[dict, str]:
     hatchu_code = db.sanitize_for_db(order.get("hatchu_code") or "").strip()
     if not lot_no or not hinmei:
         return {}, "LotNo・品名は必須です。"
+    from . import test_lots
+    if test_lots.is_test_lot(lot_no):
+        # 保守タブのテストロットは確かめ用。倉庫連携で手で打っても発注にしない(VER4.9.7)
+        return {}, test_lots.REFUSE_WHY.format(lot=lot_no, what="発注")
     if not is_ex_order and (not hatchu_code or hatchu_code == NO_CODE):
         # 「---」は発注コードではない(資材マスタに該当が無いときの表示)
         return {}, "LotNo・品名・発注コードは必須です。"
