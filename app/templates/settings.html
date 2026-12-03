@@ -473,6 +473,24 @@
         </span>
         {% endfor %}
 
+        {# 日報データ(日報管理ツールの共有の 日報データ.sqlite3)。ファイルの1つ上の階層(フォルダ)まで書く。
+           予定ロットを日報から自動で作業済みにする(`nippou_done`)。空なら見ない #}
+        <label for="nippouDir">日報データ</label>
+        <span class="pathrow">
+          <input class="input" id="nippouDir" value="{{ view.nippou_dir }}"
+                 spellcheck="false" autocomplete="off"
+                 placeholder="空なら見ません(日報データ.sqlite3 のあるフォルダ。予定ロットを日報から作業済みに)">
+          <button class="btn btn--find" type="button" data-browse="nippouDir">
+            <span class="gl">▸</span>参照…</button>
+        </span>
+        <small class="why real" id="nippouDirReal"
+               {% if not state.nippou_dir_real %}hidden{% endif %}
+        >→ {{ state.nippou_dir_real }}</small>
+        <span class="pathrow nippou__state">
+          <small class="why" id="nippouDone">日報から作業済み: 確かめています…</small>
+          <button class="btn" type="button" id="nippouRun" title="この端末のラインの予定ロットを、いま日報と突き合わせます">いま見る</button>
+        </span>
+
         {# 看板(在庫薄警告)マスタ。梱包資材マスタとは別ファイル
            (Form状態管理・看板_*の8テーブル)。見つからなくても
            在庫薄警告を使わない端末には支障が無いので、既定は
@@ -1378,6 +1396,9 @@
   .paths .real { grid-column:2; margin:-4px 0 0; font-family:var(--mono);
                  font-size: var(--fs-xs); overflow-wrap:anywhere; }
   .paths .real[hidden] { display:none; }
+  /* 日報から作業済みの最後の結果。入力の列に置く(見出しの列を空ける) */
+  .paths .nippou__state { grid-column:2; display:flex; align-items:center; gap:8px; margin:-4px 0 0; }
+  .paths .nippou__state .why { flex:1; margin:0; }
   .why code { font-family:var(--mono); font-size: var(--fs-xs);
               padding:1px 4px; border-radius:var(--radius-xs);
               background:var(--act-idle); }

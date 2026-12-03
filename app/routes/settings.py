@@ -153,6 +153,8 @@ def save():
         # LS4LOT の1つ目の置き場所・ファイル名(VER4.8.78。2つ目の名前は lot_files2 の中)
         ls4_dir=pick("ls4_dir"),
         ls4_name=pick("ls4_name"),
+        # 日報データの置き場所(VER4.9.8。予定ロットを日報から作業済みにする)
+        nippou_dir=pick("nippou_dir"),
         kanban_dir=pick("kanban_dir"),
         threshold_dir=pick("threshold_dir"),
         # 倉庫連携の発注CSVの出力先(パスワードは要らない)
@@ -626,6 +628,31 @@ def work_lines_test():
     from packaging_tool import work_lines
     body = request.get_json(silent=True) or {}
     return jsonify(work_lines.decide(get_db(), str(body.get("lot_no") or "")).to_dict())
+
+
+# ------------------------------------------------------------------
+# 日報から予定ロットを作業済みにする(VER4.9.8。`nippou_done`)
+# ------------------------------------------------------------------
+@bp.get("/api/settings/nippou-done")
+def nippou_done_state():
+    from packaging_tool import nippou_done
+    return jsonify(nippou_done.last_outcome().to_dict())
+
+
+@bp.post("/api/settings/nippou-done")
+def nippou_done_run():
+    """いま見る(この端末のラインの予定ロットを日報と突き合わせる)。結果を返す。"""
+    from packaging_tool import access_control, data_sync, nippou_done
+    from packaging_tool.line_names import OFFICIAL
+    from packaging_tool.warehouse_service import this_terminal
+    conn = get_db()
+    state = access_control.line_state(conn, access_control.current_identity())
+    lines = list(OFFICIAL) if state.leader else list(state.lines)
+    got = nippou_done.check(conn, lines=lines, terminal=this_terminal())
+    nippou_done.remember(got)
+    if got.done:
+        data_sync.write_back_in_background()
+    return jsonify(got.to_dict())
 
 
 # ------------------------------------------------------------------

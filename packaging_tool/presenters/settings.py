@@ -187,6 +187,8 @@ class SettingsViewModel:
     lot_files2: dict = field(default_factory=dict)
     # LS4LOT の1つ目(VER4.8.78)。仕掛台帳とは別の置き場所。空なら見ない
     ls4_dir: str = ""
+    nippou_dir: str = ""           # 日報データの置き場所(空なら見ない。VER4.9.8)
+    nippou_dir_real: str = ""
     ls4_name: str = ""
     ls4_dir_real: str = ""
     kanban_dir: str = ""
@@ -270,6 +272,8 @@ def build(conn=None, startup_modes=None, *, fresh: bool = False) -> SettingsView
         lot_dir2=_lot_dir2_typed(),
         lot_files2=_second_names(),
         ls4_dir=_ls4_dir_typed(),
+        nippou_dir=_nippou_dir_typed(),
+        nippou_dir_real=str(config.nippou_db_dir() or ""),
         ls4_name=_ls4_name_typed(),
         ls4_dir_real=str(config.ls4_db_dir() or ""),
         kanban_dir=_typed(config.KEY_KANBAN_DB_DIR, config.kanban_db_dir()),
@@ -519,6 +523,12 @@ def _ls4_dir_typed() -> str:
 def _ls4_name_typed() -> str:
     """LS4LOT の1つ目のファイル名(打たれたまま)。未設定なら空(画面は LS4LOT.sqlite3 を薄く出す)。"""
     value = user_settings.get(config.KEY_LS4_DB_NAME)
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _nippou_dir_typed() -> str:
+    """日報データの置き場所(打たれたまま)。既定は無いので、未設定なら空(見ない)。"""
+    value = user_settings.get(config.KEY_NIPPOU_DB_DIR)
     return value.strip() if isinstance(value, str) else ""
 
 
@@ -1697,6 +1707,8 @@ def to_dict(view: SettingsViewModel) -> dict[str, Any]:
         "lot_files2": [{"table": t, "first": _first_names()[t], "name": n}
                        for t, n in view.lot_files2.items()],
         "ls4_dir": view.ls4_dir,
+        "nippou_dir": view.nippou_dir,
+        "nippou_dir_real": (view.nippou_dir_real if view.nippou_dir_real != view.nippou_dir else ""),
         "ls4_name": view.ls4_name,
         "ls4_dir_real": (view.ls4_dir_real
                          if view.ls4_dir_real != view.ls4_dir else ""),
@@ -1783,6 +1795,7 @@ PROTECTED_LABELS = {
     "lot_dir2": "仕掛台帳の2つ目の置き場所",
     "lot_files2": "仕掛台帳の2つ目のファイル名",
     "ls4_dir": "LS4LOT の置き場所",
+    "nippou_dir": "日報データの置き場所",
     "ls4_name": "LS4LOT のファイル名",
     "kanban_dir": "看板マスタの置き場所",
     "threshold_dir": "パレット閾値マスタの置き場所",
@@ -1795,7 +1808,8 @@ def _protected_changes(master_dir: Optional[str], lot_dir: Optional[str],
                        lot_dir2: Optional[str] = None,
                        lot_files2: Optional[dict] = None,
                        ls4_dir: Optional[str] = None,
-                       ls4_name: Optional[str] = None) -> list[str]:
+                       ls4_name: Optional[str] = None,
+                       nippou_dir: Optional[str] = None) -> list[str]:
     """今回**本当に変わる**置き場所の名前。
 
     値が変わらない保存で聞かないのは、設定画面が置き場所を毎回
@@ -1810,12 +1824,13 @@ def _protected_changes(master_dir: Optional[str], lot_dir: Optional[str],
         "lot_dir2": _lot_dir2_typed(),
         "ls4_dir": _ls4_dir_typed(),
         "ls4_name": _ls4_name_typed(),
+        "nippou_dir": _nippou_dir_typed(),
         "kanban_dir": _typed(config.KEY_KANBAN_DB_DIR, config.kanban_db_dir()),
         "threshold_dir": _typed(config.KEY_THRESHOLD_DB_DIR,
                                 config.threshold_db_dir()),
     }
     sent = {"master_dir": master_dir, "lot_dir": lot_dir, "lot_dir2": lot_dir2,
-            "ls4_dir": ls4_dir, "ls4_name": ls4_name,
+            "ls4_dir": ls4_dir, "ls4_name": ls4_name, "nippou_dir": nippou_dir,
             "kanban_dir": kanban_dir, "threshold_dir": threshold_dir}
     changed = [PROTECTED_LABELS[key] for key, value in sent.items()
                if value is not None and value.strip() != now[key]]
@@ -1856,6 +1871,7 @@ def save(master_dir: Optional[str] = None, lot_dir: Optional[str] = None,
          order_csv_dir: Optional[str] = None,
          ls4_dir: Optional[str] = None,
          ls4_name: Optional[str] = None,
+         nippou_dir: Optional[str] = None,
          conn: Any = None) -> SaveResult:
     """設定を保存する。**渡されたものだけ**を触る。
 
@@ -1897,7 +1913,7 @@ def save(master_dir: Optional[str] = None, lot_dir: Optional[str] = None,
             return SaveResult(False, problem, REFUSE_BAD_INPUT)
     changing = _protected_changes(master_dir, lot_dir, kanban_dir,
                                   threshold_dir, lot_dir2, lot_files2,
-                                  ls4_dir, ls4_name)
+                                  ls4_dir, ls4_name, nippou_dir)
     if changing:
         if not admin_password.verify(str(password or "")):
             # 合っていないのか、そもそも送っていないのかは言い分けない
@@ -1920,6 +1936,9 @@ def save(master_dir: Optional[str] = None, lot_dir: Optional[str] = None,
         user_settings.save(config.KEY_LOT_DB_DIR2, lot_dir2.strip())
     if lot_files2 is not None:
         user_settings.save(config.KEY_LOT_DB2_FILES, _lot_files2_cleaned(lot_files2))
+    if nippou_dir is not None:
+        # 空にすると日報は見ない(予定ロットを日報から作業済みにしない。既定は無い)
+        user_settings.save(config.KEY_NIPPOU_DB_DIR, nippou_dir.strip())
     if ls4_dir is not None:
         # 空にすると LS4LOT は見ない(既定は無い)
         user_settings.save(config.KEY_LS4_DB_DIR, ls4_dir.strip())

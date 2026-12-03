@@ -272,6 +272,19 @@ def ls4_db_dir() -> Optional[Path]:
     return None
 
 
+def nippou_db_dir() -> Optional[Path]:
+    """日報データ(日報管理ツールの共有の `日報データ.sqlite3`)のフォルダ。設定していなければ None(見ない)。
+
+    予定ロットを日報から自動で作業済みにする(`nippou_done`。VER4.9.8)。日報管理ツールの「共有の日報データの
+    置き場所」と同じフォルダ(ファイルの1つ上の階層まで)を書く。
+    """
+    from . import user_settings
+    configured = user_settings.get(KEY_NIPPOU_DB_DIR)
+    if isinstance(configured, str) and configured.strip():
+        return resolve_dir(configured)
+    return None
+
+
 def ls4_db_name() -> str:
     """LS4LOT の1つ目のファイル名。設定していなければ LS4LOT.sqlite3。"""
     from . import user_settings
@@ -356,6 +369,8 @@ KEY_LOT_DB_DIR2 = "lot_db_dir2"
 KEY_LOT_DB2_FILES = "lot_db2_files"
 # LS4LOT の1つ目の置き場所・ファイル名(VER4.8.78。2つ目の名前は KEY_LOT_DB2_FILES の LS4_KEY)
 KEY_LS4_DB_DIR = "ls4_db_dir"
+# 日報データの置き場所(日報管理ツールの共有の 日報データ.sqlite3 のフォルダ。`nippou_db_dir`。VER4.9.8)
+KEY_NIPPOU_DB_DIR = "nippou_db_dir"
 KEY_LS4_DB_NAME = "ls4_db_name"
 KEY_KANBAN_DB_DIR = "kanban_db_dir"
 KEY_THRESHOLD_DB_DIR = "threshold_db_dir"

@@ -245,6 +245,7 @@ function renderStatus(state) {
   el.lotDir.value = state.lot_dir;
   el.lotDir2.value = state.lot_dir2 || "";
   el.ls4Dir.value = state.ls4_dir || "";
+  el.nippouDir.value = state.nippou_dir || "";
   el.ls4Name.value = state.ls4_name || "";
   // 2つ目のファイル名(表ごと)。空なら1つ目と同じ名前
   for (const f of state.lot_files2 || []) {
@@ -260,6 +261,7 @@ function renderStatus(state) {
   showReal(el.lotDirReal, state.lot_dir_real);
   showReal(el.lotDir2Real, state.lot_dir2_real);
   showReal(el.ls4DirReal, state.ls4_dir_real);
+  showReal(el.nippouDirReal, state.nippou_dir_real);
   showReal(el.kanbanDirReal, state.kanban_dir_real);
   showReal(el.thresholdDirReal, state.threshold_dir_real);
   showReal(el.exportDirReal, state.export_dir_real);
@@ -528,8 +530,26 @@ async function startJob(path, body) {
 }
 
 // ------------------------------------------------------------------
+// 日報から予定ロットを作業済みにした最後の結果(`nippou_done`)
+function paintNippou(res) {
+  if (!el.nippouDone || !res) return;
+  const done = (res.done || []).map((d) => `${d.lot}(${d.line})`).join("・");
+  el.nippouDone.textContent = res.ok
+    ? `日報から作業済み: ${res.at ? `${res.at} に` : ""}予定 ${res.checked || 0}件を見て`
+      + (done ? ` ${done} を作業済みにしました` : " 作業済みにしたものはありません")
+      + (res.notes && res.notes.length ? `(${res.notes.join(" / ")})` : "")
+    : `日報から作業済み: ${res.why || (res.notes || []).join(" / ")}`;
+}
+
+async function runNippou() {
+  el.nippouRun.disabled = true;
+  try { paintNippou(await api.post("/api/settings/nippou-done")); }
+  catch (err) { toastError(err); }
+  finally { el.nippouRun.disabled = false; }
+}
+
 export function start(state, jobState, masterFrame) {
-  for (const id of ["statusGrid", "importWhy", "masterDir", "lotDir", "lotDir2", "ls4Dir", "ls4Name", "ls4DirReal",
+  for (const id of ["statusGrid", "importWhy", "masterDir", "lotDir", "lotDir2", "ls4Dir", "ls4Name", "ls4DirReal", "nippouDir", "nippouDirReal", "nippouDone", "nippouRun",
                     "kanbanDir", "thresholdDir",
                     "exportDir", "exportDirReal", "exportUsage", "orderCsvDir", "orderCsvDirReal",
                     "masterDirReal", "lotDirReal", "lotDir2Real", "kanbanDirReal",
@@ -558,6 +578,10 @@ export function start(state, jobState, masterFrame) {
   remoteStop.attach();
   workLines.attach();
   testLots.attach();
+  if (el.nippouRun) {
+    el.nippouRun.addEventListener("click", runNippou);
+    api.get("/api/settings/nippou-done").then(paintNippou).catch(() => {});
+  }
   tabs.attachAll();
   rememberLocked();
   // ログの面を繋いでから、開いている面を見る(先に見ると、ログの面で
@@ -641,6 +665,7 @@ export function start(state, jobState, masterFrame) {
       lot_dir: el.lotDir.value,
       lot_dir2: el.lotDir2.value,
       ls4_dir: el.ls4Dir.value,
+      nippou_dir: el.nippouDir.value,
       ls4_name: el.ls4Name.value,
       lot_files2: Object.fromEntries(
         [...document.querySelectorAll("[data-lot-file2]")].map((box) => [box.dataset.lotFile2, box.value])),

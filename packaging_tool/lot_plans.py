@@ -304,6 +304,21 @@ def finish(conn: sqlite3.Connection, plan_id: str, *, lines: Iterable[str], lead
                   plan_id=new_id)
 
 
+def finish_auto(conn: sqlite3.Connection, plan_id: str, *, terminal: str, sender: str,
+                note: str = "") -> Result:
+    """日報から作業済みにする(`nippou_done`。VER4.9.8)。いまも「予定」のときだけ(作業者が押していればスルー)。"""
+    found = next((e for e in _events(conn, " AND 予定ID = ?", (str(plan_id or ""),))), None)
+    if found is None:
+        return Result(False, "その予定ロットは見つかりません。", REFUSE_NOT_PLANNED, changed=False)
+    now_plan = current(conn, found.lot_no)
+    if now_plan is None or now_plan.plan_id != found.plan_id or now_plan.state != PLANNED:
+        return Result(True, f"ロット {found.lot_no} はもう予定ではありません。", changed=False)
+    summary = " / ".join(filter(None, [now_plan.summary, note]))
+    new_id = _insert(conn, now_plan.lot_no, now_plan.line, DONE, terminal=terminal, sender=sender,
+                     summary=summary)
+    return Result(True, f"ロット {now_plan.lot_no} を日報から作業済みにしました。", plan_id=new_id)
+
+
 def last_done(conn: sqlite3.Connection, lot_no: str) -> Optional[Plan]:
     """そのロットのいちばん新しい行が「作業済み」なら、その行(倉庫連携の作業予定ラインのカードに出す)。"""
     lot = normalize_lot(lot_no)

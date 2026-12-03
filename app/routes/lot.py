@@ -133,7 +133,13 @@ def _plans_state(conn, *, refresh: bool = False) -> dict:
 
 @bp.get("/api/lot/plans")
 def plans():
-    """予定ロット。`?refresh=1` なら共有が変わっていれば取り込み直す(ロット検索の見張り)。"""
+    """予定ロット。`?refresh=1` なら共有が変わっていれば取り込み直す(ロット検索の見張り)。
+
+    見張りのついでに、日報から終わった予定ロットを作業済みにする(VER4.9.8。`nippou_done`。数分に1回・裏で)。
+    """
+    if request.args.get("refresh") == "1":
+        from packaging_tool import nippou_done
+        nippou_done.run_if_due()
     return jsonify(_plans_state(get_db(), refresh=request.args.get("refresh") == "1"))
 
 
