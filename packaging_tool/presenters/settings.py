@@ -1124,15 +1124,17 @@ def _lot_section(lots: dict[str, Path]) -> Section:
     from .. import sync_sources
     section.checks.append(Check(
         "探した場所", " → ".join(str(d) for d in sync_sources.lot_search_dirs()), INFO,
-        "ファイルごとに前から探します(1つ目 → 2つ目)。2つ目は設定したときだけ見ます"))
+        "第1パスだけを読みます。第2パスは、第1パスが3回続けて読めなかったとき(無い・開けない・0行・届かない)"
+        "だけ、手元に無いロット・受注を足すのに使います(手元を入れ替えることはしません)"))
+    _first_failure_checks(section)
     second = config.lot_db_dir2()
     if second is not None:
         extra = sync_sources.find_second_lot_dbs()
         section.checks.append(Check(
             "2つ目の置き場所", f"{second}({len(extra)}/{total} ファイル)",
             OK if extra else WARN,
-            "1つ目にファイルが無ければ2つ目から読み、1つ目にファイルはあっても目当ての"
-            "ロット・受注が無ければ、取り込みのあとに2つ目から足します(同じものは1つ目を使う)"))
+            "1つ目を読めたときは、1つ目に無いロット・受注を取り込みのあとに2つ目から足します(同じものは1つ目を使う)。"
+            "1つ目が読めないときは、3回続いてから(1回は1分以上あけて数えます)手元に無い分だけ2つ目から足します"))
         # 2つ目は**2つ目のファイル名**で探す。名前は変えてよいが、要る列はそろえる約束(現場)
         for table, filename in config.lot_db2_files().items():
             found = extra.get(table)
@@ -1154,6 +1156,20 @@ def _lot_section(lots: dict[str, Path]) -> Section:
     if len(lots) < total:
         section.action = FIX_SOURCE
     return section
+
+
+def _first_failure_checks(section: Section) -> None:
+    """第1パスが続けて読めていない表(VER4.9.9。`lot_first_failures`)。読めていれば何も出さない。"""
+    from .. import db, lot_first_failures
+    try:
+        with db.connect() as conn:
+            items = lot_first_failures.current(conn)
+    except Exception:              # noqa: BLE001 - 状態の画面。読めなければ出さないだけ
+        return
+    for item in items:
+        section.checks.append(Check(
+            f"第1パス {item['table']}", f"{item['count']}回続けて読めていません({item['since']} から)",
+            WARN if not item["second_used"] else NG, lot_first_failures.note(item) or ""))
 
 
 def _ls4_checks(section: Section) -> None:

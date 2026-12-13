@@ -594,9 +594,8 @@ def _import_lot_ledger(conn: sqlite3.Connection, directory: Optional[Path] = Non
         # 2つ目はそのフォルダで探した名前(2つ目のファイル名)で言う
         seen = [sync_sources.describe_dir(d, sync_sources.lot_names_for(d)) for d in searched]
         result.errors.append(
-            "仕掛台帳(" + "・".join(names) + ")が見つかりません。見た場所:\n  "
+            "仕掛台帳(" + "・".join(names) + ")が第1パスに見つかりません。見た場所:\n  "
             + "\n  ".join(seen))
-        return result
 
     start_pct, end_pct = progress_range
     span = max(end_pct - start_pct, 0)
@@ -605,10 +604,14 @@ def _import_lot_ledger(conn: sqlite3.Connection, directory: Optional[Path] = Non
             conn, table, path, second.get(table), result=result, progress=progress,
             progress_range=(start_pct + span * index // len(found),
                             start_pct + span * (index + 1) // len(found)))
-    missing = set(config.LOT_DB_FILES) - set(found)
-    for table in missing:
+    # 第1パスに無い(フォルダに届かない・ファイルが無い)表。手元は入れ替えず、3回続いたら手元に無い分だけ第2パスから
+    first_reachable = directory is not None or source_db.listing_of(config.lot_db_dir()) is not None
+    for table in [t for t in config.LOT_DB_FILES if t not in found]:
+        why = "ファイルがありません" if first_reachable else "フォルダに届きません"
+        if directory is None:
+            first_unavailable(conn, table, second.get(table), why, result)
         result.errors.append(
-            f"{config.LOT_DB_FILES[table]} が見つからないため {table} は更新していません")
+            f"{config.LOT_DB_FILES[table]} が第1パスに無いため {table} は入れ替えていません({why})")
     # 保守タブで作ったテストロット(この PC だけ)は、取り込みで入れ替わった表へ入れ直す(VER4.9.6)
     from . import test_lots
     test_lots.reapply(conn)
@@ -679,17 +682,14 @@ def import_lot_table(conn: sqlite3.Connection, table: str, path: Path,
                      second: Optional[Path] = None, *, result: ImportResult,
                      progress: Optional[Progress] = None,
                      progress_range: tuple[int, int] = (0, 100)) -> None:
-    """仕掛台帳の1表を取り込む。2つ目の置き場所があれば、足りない分をそこから足す。
+    """仕掛台帳の1表を取り込む(`path` は1つ目 = 第1パスのファイル)。
 
-    1つ目のファイルが**読めなかった**ときは、**手元を入れ替えない**(VER4.8.122)。前は2つ目の
-    ファイルを1つ目として読み、手元の表をまるごと入れ替えていた(読めないのを「無い」とみなしていた)。
-    いまは手元の前の中身を残し、手元に無いロットだけを2つ目から足す(`merge_second_lot`。消さない)。
+    1つ目を読めたら手元を入れ替え、2つ目(第2パス)があれば**1つ目に無いロット・受注だけ**を足す。
+    1つ目を**読めなかった・0行**のときは、**手元を入れ替えない**。2つ目は、1つ目が3回続けて読めなかった
+    ときだけ、手元に無い分を足すのに使う(`first_unavailable`。VER4.9.9)。2つ目で手元をまるごと入れ替えることは
+    しない(前は1つ目に「ファイルが無い」と2つ目で入れ替え、読めない・0行だとすぐ2つ目から足していた)。
     2つ目の SIKALOT は**圧縮版で列が違う**(設計_設備ｺｰｽ・実績_設備ｺｰｽ などが無い)ので、そこから
     足したロットは BOX かどうか決められず、`COURSE_UNKNOWN_TABLE` に控えて画面で断る。
-    1つ目のファイルが**無いと確かめられた**ときだけ、2つ目を1つ目として読む(`find_lot_dbs`)。
-
-    1つ目のファイルが**読めるが0行**のときも、手元の前の中身を消さない(取り込みの決まり
-    「0行の表は手元を消さない」)。そのうえで、手元に無いロットだけを2つ目から足す。
     """
     spec = import_specs.LOT_IMPORT_SPECS[table]
     log.info("仕掛台帳 取り込み: %s → %s", path.name, table)
@@ -701,27 +701,50 @@ def import_lot_table(conn: sqlite3.Connection, table: str, path: Path,
         blank_is_missing=import_specs.BLANK_IS_MISSING,
         fallbacks=import_specs.NULL_FALLBACKS,
         result=mine, progress=progress, progress_range=progress_range)
-    if table == "仕掛ロット" and mine.imported.get(table):
+    if not mine.imported.get(table):
+        # 1つ目が**読めなかった・0行**。手元は入れ替えない。3回続いたら手元に無い分だけ2つ目から足す(VER4.9.9)
+        why = "ファイルを開けません" if table in mine.unreadable else "ファイルが0行です"
+        first_unavailable(conn, table, second if second is not None and not _same_file(second, path) else None,
+                          why, mine)
+        result.merge(mine)
+        return
+    from . import lot_first_failures
+    lot_first_failures.succeeded(conn, table)
+    if table == "仕掛ロット":
         # 候補・コース不明の印は、**1つ目を読めて入れ替えたときだけ**作り直す(VER4.8.122。前は読む前に
         # 消していたので、読めなかった回に印だけ消えて、BOX か決められないロットを断れなくなった)
         with conn:
             conn.execute(f"DELETE FROM [{BOX_CHOICE_TABLE}]")
             conn.execute(f"DELETE FROM [{COURSE_UNKNOWN_TABLE}]")
+        if _lacks_course(path):
+            _mark_course_unknown(conn)            # 読んだ1つ目にも 設計_設備ｺｰｽ が無い
     if second is not None and not _same_file(second, path):
-        if table not in mine.imported:
-            # **入れ替えない。** 手元の前の中身を残し、手元に無いものだけ2つ目から足す(VER4.8.122)
-            log.warning("%s: 1つ目(%s)を読めなかったので手元は入れ替えず、手元に無いものだけ2つ目(%s)から足します",
-                        table, path, second)
-            mine.warnings.append(f"{table}: 1つ目の置き場所のファイルを読めなかったので、手元は入れ替えず、"
-                                 f"手元に無いものだけ2つ目({second})から足しました")
-            merge_second_lot(conn, table, second, mine)
-        else:
-            if table == "仕掛ロット" and mine.imported.get(table) and _lacks_course(path):
-                _mark_course_unknown(conn)        # 読んだ1つ目にも 設計_設備ｺｰｽ が無い
-            merge_second_lot(conn, table, second, mine)
-    elif table == "仕掛ロット" and mine.imported.get(table) and _lacks_course(path):
-        _mark_course_unknown(conn)                # 1つ目が無いと確かめ、2つ目を1つ目として読んだ
+        # 1つ目に**無いロット・受注**だけを2つ目から足す(もともとの決まり。1つ目を正とする)
+        merge_second_lot(conn, table, second, mine)
     result.merge(mine)
+
+
+def first_unavailable(conn: sqlite3.Connection, table: str, second: Optional[Path], why: str,
+                      result: ImportResult) -> None:
+    """1つ目(第1パス)の表を読めなかった(フォルダに届かない・ファイルが無い・開けない・0行)。VER4.9.9
+
+    **手元は入れ替えない。** 続けて読めなかった回数を数え(`lot_first_failures`。1分以上あけて1回)、
+    `THRESHOLD`(3)回続いたときだけ、2つ目から**手元に無いロット・受注だけ**を足す。それまでは2つ目を使わない
+    (現場の声:「すぐ第2パスに行くことは問題」。上流がファイルを置き換える数秒・一時のロックで2つ目へ行かない)。
+    """
+    from . import lot_first_failures as fails
+    count, counted = fails.failed(conn, table, why)
+    if second is not None and count >= fails.THRESHOLD:
+        if not counted:
+            return                       # 1分以内に続いた同じ失敗。2つ目はさっき見たばかり
+        result.warnings.append(f"{table}: 第1パスが {count}回続けて読めていません({why})。手元は入れ替えず、"
+                               f"手元に無い分だけ第2パス({second})から足しました")
+        merge_second_lot(conn, table, second, result)
+        return
+    rest = max(fails.THRESHOLD - count, 0)
+    result.warnings.append(f"{table}: 第1パスを読めません({why}。{count}回目)。手元はそのまま"
+                           + (f"、第2パスはまだ使いません(あと{rest}回続いたら、手元に無い分だけ第2パスから足します)"
+                              if second is not None else "(第2パスは設定されていません)"))
 
 
 def merge_second_lot(conn: sqlite3.Connection, table: str, path: Path,

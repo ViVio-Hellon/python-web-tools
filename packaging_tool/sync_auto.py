@@ -166,6 +166,13 @@ def _auto_import(conn: sqlite3.Connection, *, force: bool = False,
             for p in group:
                 mark_imported(conn, p)
 
+    # 第1パスに無い(フォルダに届かない・ファイルが無い)表。手元は入れ替えず、続けて読めない回を数え、
+    # 3回続いたら手元に無い分だけ第2パスから足す(VER4.9.9。`sync_import.first_unavailable`)
+    reachable = source_db.listing_of(config.lot_db_dir()) is not None
+    for table in [t for t in config.LOT_DB_FILES if t not in found]:
+        sync_import.first_unavailable(conn, table, second.get(table),
+                                      "ファイルがありません" if reachable else "フォルダに届きません", result)
+
     return result
 
 

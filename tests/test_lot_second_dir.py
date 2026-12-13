@@ -85,16 +85,35 @@ class SecondLotDirTests(unittest.TestCase):
         self.addCleanup(self.conn.close)
         self.addCleanup(source_db.sweep_old_copies)
 
+    def import3(self):
+        """第1パスが読めない回を3回続ける(1回と数える間隔 `GAP_SEC` はあけたことにする)。最後の結果を返す。
+
+        VER4.9.9: 第2パスは、第1パスが3回続けて読めなかった(無い・開けない・0行・届かない)ときだけ、
+        手元に無い分を足すのに使う(現場の判断「3回続けて無ければ第2パスへ」)。
+        """
+        from packaging_tool import lot_first_failures
+        result = None
+        for _ in range(lot_first_failures.THRESHOLD):
+            self.conn.execute(f'UPDATE "{lot_first_failures.TABLE}" SET 最後 = \'2000-01-01 00:00:00\'')\
+                if self.conn.execute("SELECT 1 FROM sqlite_master WHERE name = ?",
+                                     (lot_first_failures.TABLE,)).fetchone() else None
+            result = data_sync.import_lot_ledger(self.conn)
+            source_db.sweep_old_copies()
+        return result
+
     def local(self, sql: str) -> list:
         return [tuple(r) for r in self.conn.execute(sql)]
 
-    def test_1つ目に無いファイルは2つ目から読む(self) -> None:
+    def test_1つ目に無いファイルは3回続けて無ければ2つ目から足す(self) -> None:
+        """VER4.9.9。前は1回目からすぐ2つ目を1つ目として読み、手元をまるごと入れ替えていた。"""
         write_ledger(self.first, "SIKALOT.sqlite3", "仕掛ロット", [lot("A000001")])
         write_ledger(self.second, "SIKAHIKI.sqlite3", "仕掛引当", [hiki("A000001", "J1")])
         found = sync_sources.find_lot_dbs()
         self.assertEqual(found["仕掛ロット"].parent, self.first)
-        self.assertEqual(found["仕掛引当"].parent, self.second)
-        data_sync.import_lot_ledger(self.conn)
+        self.assertNotIn("仕掛引当", found)               # 2つ目を1つ目の代わりにしない
+        data_sync.import_lot_ledger(self.conn)             # 1回目: まだ2つ目を使わない
+        self.assertEqual(self.local("SELECT ロット番号, 受注番号 FROM 仕掛引当"), [])
+        self.import3()                                     # 3回続いた
         self.assertEqual(self.local("SELECT ロット番号, 受注番号 FROM 仕掛引当"), [("A000001", "J1")])
 
     def test_1つ目に無いロットは2つ目から足す(self) -> None:
@@ -128,10 +147,62 @@ class SecondLotDirTests(unittest.TestCase):
         (self.first / "SIKALOT.sqlite3").write_bytes(b"not sqlite" * 100)   # 読めなくなった
         write_ledger(self.second, "SIKALOT.sqlite3", "仕掛ロット", [lot("B000002")])
         result = data_sync.import_lot_ledger(self.conn)
+        # 1回目は2つ目を使わない(VER4.9.9)。A は消えない
+        self.assertEqual(self.local("SELECT ロット番号 FROM 仕掛ロット"), [("A000001",)])
+        self.assertTrue(any("第2パスはまだ使いません" in w for w in result.warnings), result.warnings)
+        result = self.import3()
         self.assertEqual(sorted(self.local("SELECT ロット番号 FROM 仕掛ロット")),
                          [("A000001",), ("B000002",)])               # A は消えず、B は足した
         self.assertTrue([e for e in result.errors if e.startswith("仕掛ロット:")], result.errors)  # 読めないと言う
         self.assertTrue(any("入れ替えず" in w for w in result.warnings), result.warnings)
+
+    def test_1分以内に続いた失敗は1回と数える(self) -> None:
+        """取り込みは画面を開くたびに走る。上流がファイルを置き換える数秒で3回に届かない(VER4.9.9)。"""
+        from packaging_tool import lot_first_failures
+        write_ledger(self.second, "SIKALOT.sqlite3", "仕掛ロット", [lot("B000002")])
+        for _ in range(5):
+            data_sync.import_lot_ledger(self.conn)
+        got = {i["table"]: i["count"] for i in lot_first_failures.current(self.conn)}
+        self.assertEqual(got["仕掛ロット"], 1)
+        self.assertEqual(self.local("SELECT ロット番号 FROM 仕掛ロット"), [])
+
+    def test_1つ目が読めたら数え直す(self) -> None:
+        from packaging_tool import lot_first_failures
+        write_ledger(self.second, "SIKALOT.sqlite3", "仕掛ロット", [lot("B000002")])
+        self.conn.execute("SELECT 1")
+        lot_first_failures.failed(self.conn, "仕掛ロット", "ファイルがありません")
+        write_ledger(self.first, "SIKALOT.sqlite3", "仕掛ロット", [lot("A000001")])
+        data_sync.import_lot_ledger(self.conn)
+        self.assertNotIn("仕掛ロット", {i["table"] for i in lot_first_failures.current(self.conn)})
+
+    def test_1つ目にファイルが無くても手元をまるごと入れ替えない(self) -> None:
+        """前は2つ目(圧縮版)を1つ目として読み、手元の表を入れ替えていた(VER4.9.9 で直した)。"""
+        write_ledger(self.first, "SIKALOT.sqlite3", "仕掛ロット", [lot("A000001")])
+        data_sync.import_lot_ledger(self.conn)
+        (self.first / "SIKALOT.sqlite3").unlink()                 # 上流が置き換えている最中
+        write_ledger(self.second, "SIKALOT.sqlite3", "仕掛ロット", [lot("B000002")])
+        self.import3()
+        # A は残り(入れ替えない)、B は手元に無いので足す
+        self.assertEqual(sorted(self.local("SELECT ロット番号 FROM 仕掛ロット")), [("A000001",), ("B000002",)])
+
+    def test_自動の取り込みでも3回続くまで2つ目を使わない(self) -> None:
+        from packaging_tool import lot_first_failures, sync_auto
+        write_ledger(self.first, "SIKALOT.sqlite3", "仕掛ロット", [lot("A000001")])
+        sync_auto.auto_import(self.conn, force=True)
+        (self.first / "SIKALOT.sqlite3").unlink()
+        write_ledger(self.second, "SIKALOT.sqlite3", "仕掛ロット", [lot("B000002")])
+        for i in range(lot_first_failures.THRESHOLD):
+            self.assertEqual(sorted(self.local("SELECT ロット番号 FROM 仕掛ロット")), [("A000001",)], i)
+            self.conn.execute(f'UPDATE "{lot_first_failures.TABLE}" SET 最後 = \'2000-01-01 00:00:00\'')
+            sync_auto.auto_import(self.conn)
+            source_db.sweep_old_copies()
+        self.assertEqual(sorted(self.local("SELECT ロット番号 FROM 仕掛ロット")), [("A000001",), ("B000002",)])
+
+    def test_いまの状態に続けて読めない回数が出る(self) -> None:
+        from packaging_tool import lot_first_failures
+        lot_first_failures.failed(self.conn, "仕掛ロット", "ファイルがありません")
+        item = lot_first_failures.current(self.conn)[0]
+        self.assertIn("第2パスはまだ使っていません", lot_first_failures.note(item))
 
     def test_1つ目のフォルダに届かなければ2つ目を1つ目の代わりにしない(self) -> None:
         from unittest import mock as _mock
@@ -158,15 +229,15 @@ class SecondLotDirTests(unittest.TestCase):
         write_ledger(self.second, "SIKAODR.sqlite3", "仕掛受注",
                      [order("J1", "2つ目"), order("J2", "2つ目")])
         found = sync_sources.find_lot_dbs()
-        self.assertEqual({t: p.parent for t, p in found.items()},
-                         {"仕掛ロット": self.second, "仕掛引当": self.first, "仕掛受注": self.second})
-        data_sync.import_lot_ledger(self.conn)
+        # 返すのは1つ目だけ(2つ目を1つ目の代わりにしない。VER4.9.9)
+        self.assertEqual({t: p.parent for t, p in found.items()}, {"仕掛引当": self.first})
+        self.import3()
         # X の引当は1つ目のまま(J1。2つ目の J9 で上書きしない)。Y は1つ目に無いので2つ目から
         self.assertEqual(sorted(self.local("SELECT ロット番号, 受注番号 FROM 仕掛引当")),
                          [("X000001", "J1"), ("Y000002", "J2")])
         self.assertTrue(lot_service.search_lot(self.conn, "Y000002").found)
 
-    def test_1つ目が空や表の無いファイルなら2つ目を読む(self) -> None:
+    def test_1つ目が空や表の無いファイルが3回続けば2つ目から足す(self) -> None:
         """「データが無い」も2つ目にある分が入る。
 
         表が無い・0バイトはファイルが無いときと同じ(2つ目を1つ目として読む)。**表はあるが0行**
@@ -186,7 +257,7 @@ class SecondLotDirTests(unittest.TestCase):
                     conn.close()
                 else:
                     path.write_bytes(b"")
-                data_sync.import_lot_ledger(self.conn)
+                self.import3()
                 self.assertEqual(self.local("SELECT ロット番号 FROM 仕掛ロット"), [("Y000002",)])
                 source_db.sweep_old_copies()
 
@@ -465,7 +536,7 @@ class SecondLotDirTests(unittest.TestCase):
     def test_1つ目にSIKALOTが無く圧縮版を読んだら全ロットで断る(self) -> None:
         from packaging_tool.presenters import lot as lot_presenter
         self.compressed("R6545E0", "L816X51")
-        data_sync.import_lot_ledger(self.conn)
+        self.import3()
         self.assertEqual(sorted(self.local("SELECT ロット番号 FROM 仕掛ロット_コース不明")),
                          [("L816X51",), ("R6545E0",)])
         self.assertIn("BOX かどうか分かりません",
@@ -474,13 +545,13 @@ class SecondLotDirTests(unittest.TestCase):
     def test_1つ目が読めず圧縮版を読んでも断る(self) -> None:
         (self.first / "SIKALOT.sqlite3").write_bytes(b"not sqlite" * 100)
         self.compressed("R6545E0")
-        data_sync.import_lot_ledger(self.conn)
+        self.import3()
         self.assertTrue(lot_service.search_lot(self.conn, "R6545E0").lot.course_unknown)
 
     def test_圧縮版に設計_設備ｺｰｽが入ればBOXとして扱い断らない(self) -> None:
         """後日、圧縮版に 設計_設備ｺｰｽ が入ったら、ツールを変えずに BOX の扱いになる。"""
         self.compressed("R6545E0", with_course=True)
-        data_sync.import_lot_ledger(self.conn)
+        self.import3()
         info = lot_service.search_lot(self.conn, "R6545E0").lot
         self.assertFalse(info.course_unknown)
         self.assertTrue(info.is_box)
@@ -514,7 +585,7 @@ class SecondLotDirTests(unittest.TestCase):
         self.assertEqual({t: p.name for t, p in extra.items()},
                          {"仕掛ロット": "SIKALOT_圧縮.sqlite3", "仕掛引当": "引当_2.db",
                           "仕掛受注": "SIKAODR.sqlite3"})
-        data_sync.import_lot_ledger(self.conn)
+        self.import3()
         self.assertEqual(sorted(self.local("SELECT ロット番号 FROM 仕掛ロット")),
                          [("A000001",), ("B000002",)])
         self.assertEqual(self.local("SELECT ロット番号, 受注番号 FROM 仕掛引当"), [("B000002", "J2")])
@@ -522,9 +593,8 @@ class SecondLotDirTests(unittest.TestCase):
     def test_1つ目に無いファイルは2つ目の名前で読む(self) -> None:
         self.name_second(仕掛ロット="SIKALOT_圧縮.sqlite3")
         write_ledger(self.second, "SIKALOT_圧縮.sqlite3", "仕掛ロット", [lot("B000002")])
-        found = sync_sources.find_lot_dbs()
-        self.assertEqual(found["仕掛ロット"], self.second / "SIKALOT_圧縮.sqlite3")
-        data_sync.import_lot_ledger(self.conn)
+        self.assertNotIn("仕掛ロット", sync_sources.find_lot_dbs())   # 1つ目の代わりにはしない(VER4.9.9)
+        self.import3()
         self.assertEqual(self.local("SELECT ロット番号 FROM 仕掛ロット"), [("B000002",)])
 
     def test_見つからないときは2つ目を2つ目の名前で言う(self) -> None:

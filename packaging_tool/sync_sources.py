@@ -202,19 +202,17 @@ def find_lot_dbs(directory: Optional[Path] = None) -> dict[str, Path]:
             if path is not None:
                 found[table] = path
         return found
-    second = find_second_lot_dbs()
-    # 1つ目のフォルダを**読めないとき**は、2つ目を1つ目の代わりにしない(VER4.8.122)。前は届かないのを
-    # 「無い」とみなし、2つ目(圧縮版)で手元の表をまるごと入れ替えていた。読めないときは、その表を
-    # 今回は取り込まない(手元はそのまま)。1つ目に**無いと確かめられた**ときだけ2つ目を読む
-    first_listing = source_db.listing_of(config.lot_db_dir())
+    # **1つ目だけを返す。2つ目を1つ目の代わりにしない**(VER4.9.9)。前は1つ目に「ファイルが無い」と
+    # 確かめられると、2つ目(圧縮版)で手元の表をまるごと入れ替えていた ── 上流がファイルを置き換える数秒に
+    # 当たると、全ロットが BOX か分からない扱いになった(現場の声:「すぐ第2パスに行くことは問題」)。
+    # 1つ目が読めない回が続いたときに、手元に無い分だけ2つ目から足すのは `sync_import` の仕事
+    # (`lot_first_failures`。3回続けて)
     for table, filename in config.LOT_DB_FILES.items():
         path = source_db.find(config.lot_db_dir(), filename)
-        if path is None and first_listing is not None:
-            path = second.get(table)
         if path is not None:
             found[table] = path
-    if first_listing is None:
-        log.warning("仕掛台帳の1つ目の置き場所を読めません(%s)。2つ目で手元を入れ替えません", config.lot_db_dir())
+    if source_db.listing_of(config.lot_db_dir()) is None:
+        log.warning("仕掛台帳の1つ目の置き場所を読めません(%s)", config.lot_db_dir())
     return found
 
 
