@@ -19,9 +19,10 @@
   - 本人が「やめる」「入力を消す」を選んだ(`done`)
   - 置いてから `MAX_AGE_MS` 過ぎた
 
-  置き場所はこの端末のブラウザ(`localStorage`)。ほかの端末には行かない。
+  置き場所はこの端末の手元の DB(`store.js`。前はブラウザの `localStorage`)。ほかの端末には行かない。
   パスワードの欄は**置かない**。
 */
+import { store as clientStore } from "./store.js";
 import { toast } from "./toast.js";
 
 const PREFIX = "pt.draft.";
@@ -32,7 +33,8 @@ let restoredNames = [];
 let restoreTimer = 0;
 
 function storage() {
-  try { return window.localStorage; } catch { return null; }
+  // 手元の DB(`store.js`。前は localStorage だけ)
+  return clientStore;
 }
 
 function read(key) {

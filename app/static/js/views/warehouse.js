@@ -13,6 +13,7 @@ import { api, tokenUrl } from "../api.js";
 import { confirmBox } from "../askbox.js";
 import { openWindow } from "../desktop.js";
 import * as draftStore from "../drafts.js";
+import { store as clientStore } from "../store.js";
 import * as nav from "../nav.js";
 import { toast, toastError } from "../toast.js";
 import * as tabs from "../tabs.js";
@@ -119,12 +120,12 @@ async function loadCuts() {
 //          (受け取った・切った・取り消しが間に合わなかった)。どこまで見たかは
 //          この端末の中だけの話なので、ブラウザに覚える(業務の事実ではない)
 // ------------------------------------------------------------------
-const CUT_SEEN_KEY = "warehouse:cutSeen";
+const CUT_SEEN_KEY = "warehouse:cutSeen";   // 手元の DB に覚える(`store.js`)
 let lastCuts = null;
 
 function readSeen() {
   try {
-    const raw = localStorage.getItem(CUT_SEEN_KEY);
+    const raw = clientStore.getItem(CUT_SEEN_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -133,7 +134,7 @@ function readSeen() {
 
 function writeSeen(map) {
   try {
-    localStorage.setItem(CUT_SEEN_KEY, JSON.stringify(map));
+    clientStore.setItem(CUT_SEEN_KEY, JSON.stringify(map));
   } catch {
     // 覚えられない環境(プライベートモード等)。光り方が少し変わるだけ
   }

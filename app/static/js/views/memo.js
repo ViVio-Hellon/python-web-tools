@@ -13,6 +13,7 @@ import { api, tokenUrl } from "../api.js";
 import { confirmBox, promptBox } from "../askbox.js";
 import { openWindow } from "../desktop.js";
 import * as nav from "../nav.js";
+import { store as clientStore } from "../store.js";
 import { toast, toastError } from "../toast.js";
 
 const DEFAULT_W = 80;
@@ -21,6 +22,40 @@ const SAVE_DELAY_MS = 800;
 const RETRY_MS = 10_000;
 const BACKUP_KEY = "memo.backup.";
 const LAST_KEY = "memo.lastSheet";
+
+// ------------------------------------------------------------------ 控え(手元のフォルダ。案A)
+// ブラウザの控え(localStorage)はアドレス(ポート)が変わると読めない。手元のフォルダ(`memo_backup`)にも置く。
+// **シートごとに1件ずつ順番に送る**(古い控えが新しい控えを追い越して上書きしない)。閉じる瞬間は sendBeacon
+const serverJobs = new Map();
+let serverBusy = false;
+function backupBody(rev, ops) { return JSON.stringify({ rev, ops, at: Date.now() }); }
+function sendServerBackup(id, rev, ops) {
+  serverJobs.set(id, backupBody(rev, ops));
+  if (!serverBusy) pumpServerBackup();
+}
+async function pumpServerBackup() {
+  serverBusy = true;
+  try {
+    while (serverJobs.size) {
+      const [id, body] = serverJobs.entries().next().value;
+      serverJobs.delete(id);
+      try {
+        await fetch(tokenUrl(`/api/memo/sheets/${id}/backup`),
+          { method: "POST", body, headers: { "Content-Type": "application/json" } });
+      } catch { /* 送れなくてもブラウザの控えは残る。次の変更でまた送る */ }
+    }
+  } finally { serverBusy = false; }
+}
+function beaconServerBackup(id, rev, ops) {
+  try {
+    navigator.sendBeacon(tokenUrl(`/api/memo/sheets/${id}/backup`),
+      new Blob([backupBody(rev, ops)], { type: "application/json" }));
+  } catch { /* 送れなくても直前に順番に送った控えがある */ }
+}
+function dropBackup(id) {
+  try { window.localStorage.removeItem(BACKUP_KEY + id); } catch { /* */ }
+  sendServerBackup(id, 0, []);
+}
 const BORDER = "1px solid #000";
 
 const el = {};
@@ -276,11 +311,12 @@ function status(text, level = "") {
 }
 
 function backup() {
+  const ops = [...(inflight || []), ...pending];
   try {
-    const ops = [...(inflight || []), ...pending];
-    if (ops.length) window.localStorage.setItem(BACKUP_KEY + sheet.id, JSON.stringify({ rev: sheet.rev, ops }));
+    if (ops.length) window.localStorage.setItem(BACKUP_KEY + sheet.id, JSON.stringify({ rev: sheet.rev, ops, at: Date.now() }));
     else window.localStorage.removeItem(BACKUP_KEY + sheet.id);
   } catch { /* 控えられなくても本体は DB に送る */ }
+  sendServerBackup(sheet.id, sheet.rev, ops);
 }
 
 export function dirty() {
@@ -356,6 +392,7 @@ function flushNow() {
   const ops = [...(inflight || []), ...pending];
   if (!ops.length) return;
   backup();
+  beaconServerBackup(sheet.id, sheet.rev, ops);
   const id = sheet.id;
   const body = JSON.stringify({ rev: sheet.rev, ops: pending });
   if (!pending.length || body.length > 60000) return;     // 送っている最中の分・大きいものは控えから次に戻す
@@ -363,7 +400,7 @@ function flushNow() {
     fetch(tokenUrl(`/api/memo/sheets/${id}/save`), {
       method: "POST", body, keepalive: true, headers: { "Content-Type": "application/json" },
     }).then((res) => {
-      if (res.ok && !inflight) { try { window.localStorage.removeItem(BACKUP_KEY + id); } catch { /* */ } }
+      if (res.ok && !inflight && !pending.length) dropBackup(id);
     }).catch(() => {});
   } catch { /* 控えから次に戻す */ }
 }
@@ -385,8 +422,11 @@ function wireLeave(signal) {
 }
 
 async function restoreBackup() {
-  let saved = null;
-  try { saved = JSON.parse(window.localStorage.getItem(BACKUP_KEY + sheet.id) || "null"); } catch { saved = null; }
+  // 手元のフォルダの控えと、ブラウザの控えの**新しいほう**(ポートが変わるとブラウザの方は読めない)
+  let local = null;
+  try { local = JSON.parse(window.localStorage.getItem(BACKUP_KEY + sheet.id) || "null"); } catch { local = null; }
+  const server = sheet.backup || null;
+  let saved = server && local ? ((Number(local.at) || 0) > (Number(server.at) || 0) ? local : server) : (server || local);
   if (!saved || !Array.isArray(saved.ops) || !saved.ops.length) return;
   // **もう保存されている分は訊かない。** 閉じる間際の送信は届いたが、控えを消す前にページが閉じた、がよくある
   // (モードの切替・タブを閉じる)。保存されている中身と同じセル・大きさは控えから外す
@@ -406,7 +446,7 @@ async function restoreBackup() {
       return differs ? op : null;
     }).filter((op) => op && (op.op !== "cells" || op.cells.length));
     if (!saved.ops.length) {
-      try { window.localStorage.removeItem(BACKUP_KEY + sheet.id); } catch { /* */ }
+      dropBackup(sheet.id);
       return;
     }
     // 残った分はいまの版に重ねて戻す(戻すと決めたのは利用者。自分の古い控えとぶつかったことにしない)
@@ -415,7 +455,7 @@ async function restoreBackup() {
   const n = saved.ops.reduce((s, op) => s + (op.op === "cells" ? op.cells.length : 1), 0);
   if (!(await confirmBox(`このシートに保存できなかった変更が残っています(${n}件)。戻して保存しますか?\n「やめる」で捨てます。`,
     { ok: "戻して保存する" }))) {
-    try { window.localStorage.removeItem(BACKUP_KEY + sheet.id); } catch { /* */ }
+    dropBackup(sheet.id);
     return;
   }
   for (const op of saved.ops) applyLocal(op);
@@ -828,7 +868,7 @@ async function openSheet(id, { keepSelection = false } = {}) {
   inflight = null;
   if (!keepSelection) { anchor = { r: 0, c: 0 }; focus = { r: 0, c: 0 }; el.mView.scrollTop = 0; el.mView.scrollLeft = 0; }
   measure();
-  try { window.localStorage.setItem(LAST_KEY, String(id)); } catch { /* */ }
+  try { clientStore.setItem(LAST_KEY, String(id)); } catch { /* */ }
   drawTabs();
   status(`保存されています(${(data.updated_at || "").slice(5, 16)})`, "ok");
   draw();
@@ -879,7 +919,7 @@ async function sheetAction(kind) {
         { ok: "削除する", danger: true }))) return;
       const i = sheets.findIndex((s) => s.id === sheet.id);
       const res = await api.post(`/api/memo/sheets/${sheet.id}/delete`, {});
-      try { window.localStorage.removeItem(BACKUP_KEY + sheet.id); } catch { /* */ }
+      dropBackup(sheet.id);
       sheet = null;
       await refreshSheets(res.sheets);
       await openSheet(res.sheets[Math.max(0, Math.min(i, res.sheets.length - 1))].id);
@@ -1061,13 +1101,28 @@ export async function start(initialSheets, givenLimits) {
   }, { signal });
   wireLeave(signal);
 
+  await importBrowserBackups();
   let first = sheets[0] && sheets[0].id;
   try {
-    const last = Number(window.localStorage.getItem(LAST_KEY));
+    const last = Number(clientStore.getItem(LAST_KEY));
     if (sheets.some((s) => s.id === last)) first = last;
   } catch { /* */ }
   drawTabs();
   if (first) await openSheet(first);
+}
+
+// 案B: ブラウザに残っている控え(memo.backup.<ID>)を手元のフォルダへ移す。手元にある控えは上書きしない。
+// ブラウザの控えは消さない(前の版へ戻したときも読めるように。保存が通れば今までどおり消える)
+async function importBrowserBackups() {
+  const items = {};
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith(BACKUP_KEY)) items[k.slice(BACKUP_KEY.length)] = window.localStorage.getItem(k);
+    }
+  } catch { return; }
+  if (!Object.keys(items).length) return;
+  try { await api.post("/api/memo/backup/import", { items }); } catch { /* 移せなくてもブラウザの控えで戻せる */ }
 }
 
 // 試験用

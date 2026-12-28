@@ -1530,8 +1530,20 @@ class ImportDiagReportTests(DataWebTestCase):
         self.assertIn("更新時刻が進んでいない", text)
         self.assertNotIn("Content-Disposition", res.headers)
 
+        # 保存はダウンロードにしない。書き出し先へ直接書き、同じ名前なら番号を付け、場所を返す(VER4.9.10)
+        import tempfile
+        from unittest import mock
+        from packaging_tool import config
+        out = Path(tempfile.mkdtemp())
+        with mock.patch.object(config, "export_dir", lambda: out):
+            first = self.client.post("/api/settings/import-diag/save", headers=self.auth()).get_json()
+            second = self.client.post("/api/settings/import-diag/save", headers=self.auth()).get_json()
+        self.assertTrue(Path(first["path"]).is_file())
+        self.assertEqual(Path(first["path"]).parent, out)
+        self.assertIn("(2)", Path(second["path"]).name)
+        self.assertIn("更新時刻が進んでいない", Path(second["path"]).read_text(encoding="utf-8"))
         saved = self.client.get("/report/import-diag?save=1", headers=self.auth())
-        self.assertIn("attachment", saved.headers["Content-Disposition"])
+        self.assertNotIn("Content-Disposition", saved.headers)
 
     def test_トークンが無ければ見せない(self) -> None:
         """記録にはファイルの置き場所やロット番号が入る。"""

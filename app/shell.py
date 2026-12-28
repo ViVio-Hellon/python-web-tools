@@ -215,7 +215,12 @@ def shell_context(active: str, *,
         plan_badge = _lot_plan_badge(grant)
         if plan_badge:
             badges["lot"] = plan_badge
+    from packaging_tool import client_store
+
+    from . import get_db
     return {
+        # 画面の覚え(VER4.9.10。前は localStorage。`store.js` が同期で読む)
+        "client_store": client_store.all_values(get_db()),
         "active": active,
         "nav": nav_items(mode, badges),
         "mode": mode,

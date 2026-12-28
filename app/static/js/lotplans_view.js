@@ -12,6 +12,7 @@
   開いているあいだは見張る(`WATCH_MS` ごと。共有が変わっていれば予定ロットだけ取り込み直す)。
   新しく届いたらトーストでも知らせる。レールの「ロット検索」の印(予N)も合わせる。
 */
+import { store as clientStore } from "./store.js";
 import { api } from "./api.js";
 import * as nav from "./nav.js";
 import * as datasync from "./datasync.js";
@@ -29,11 +30,11 @@ let last = null;              // いちばん新しい状態(開け閉めで出�
 const FOLD_KEY = "lotPlans.folded";
 
 function folded() {
-  try { return window.localStorage.getItem(FOLD_KEY) === "1"; } catch { return false; }
+  try { return clientStore.getItem(FOLD_KEY) === "1"; } catch { return false; }
 }
 
 function setFolded(value) {
-  try { window.localStorage.setItem(FOLD_KEY, value ? "1" : "0"); } catch { /* 覚えられなくても畳む */ }
+  try { clientStore.setItem(FOLD_KEY, value ? "1" : "0"); } catch { /* 覚えられなくても畳む */ }
   paintFold(value);
 }
 

@@ -566,7 +566,7 @@ export function start(state, jobState, masterFrame) {
                     "pathAuth", "pathPassword", "pathWhy",
                     "writeBack", "recompute", "savePaths", "refresh",
                     "dedupeRun",
-                    "importDiag", "importDiagSave",
+                    "importDiag", "importDiagSave", "importDiagWhere",
                     "job", "jobLabel", "jobState", "jobPct", "jobBar",
                     "jobMessage", "jobSummary", "jobLanes", "recentRows", "recentEmpty",
                     "settingsTabs"]) {
@@ -606,8 +606,15 @@ export function start(state, jobState, masterFrame) {
   // 取り込みの記録。ログフォルダは隠しフォルダの中なので、画面から開く
   el.importDiag.addEventListener("click", () =>
     openWindow(tokenUrl("/report/import-diag"), "取り込みの記録"));
-  el.importDiagSave.addEventListener("click", () => {
-    window.location.href = tokenUrl("/report/import-diag?save=1");
+  // 取り込みの記録の保存は、書き出し先へ直接書く(ダウンロードにしない。同じ名前なら番号を付ける)
+  el.importDiagSave.addEventListener("click", async () => {
+    el.importDiagSave.disabled = true;
+    try {
+      const res = await api.post("/api/settings/import-diag/save");
+      el.importDiagWhere.textContent = `保存した場所: ${res.path}`;
+      el.importDiagWhere.hidden = false;
+      toast(res.message, "ok");
+    } catch (err) { toastError(err); } finally { el.importDiagSave.disabled = false; }
   });
   el.recompute.addEventListener("click", () =>
     startJob("/api/settings/recompute", {}));

@@ -4,7 +4,7 @@
 """
 from __future__ import annotations
 
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, current_app, jsonify, render_template, request
 
 from packaging_tool import memo_store
 from packaging_tool.logging_utils import get_logger
@@ -56,9 +56,37 @@ def sheets():
 @bp.get("/api/memo/sheets/<int:sheet_id>")
 def sheet(sheet_id: int):
     try:
-        return jsonify(memo_store.get_sheet(get_db(), sheet_id).to_dict())
+        data = memo_store.get_sheet(get_db(), sheet_id).to_dict()
     except memo_store.MemoError as exc:
         return _refuse(exc)
+    # 手元に残っている未送信の変更の控え(VER4.9.10。開いた画面が「戻して保存しますか」を訊く)
+    from packaging_tool import memo_backup
+    data["backup"] = memo_backup.read(sheet_id)
+    return jsonify(data)
+
+
+@bp.post("/api/memo/sheets/<int:sheet_id>/backup")
+def backup(sheet_id: int):
+    """未送信の変更の控えを手元のフォルダに書く(`memo_backup`。`ops` が空なら消す)。
+
+    画面は打つたびに(送り終わるのを待たずに順番に)ここへ送る。閉じる瞬間は sendBeacon で送るので、
+    本文は JSON の文字列でも受ける(sendBeacon はヘッダを付けられない。トークンは本文の `t`)。
+    """
+    from packaging_tool import memo_backup
+    body = request.get_json(silent=True, force=True) or {}
+    try:
+        memo_backup.write(sheet_id, body.get("rev"), body.get("ops") or [], body.get("at"))
+    except (ValueError, OSError) as exc:
+        return _refuse(memo_store.MemoError(f"控えを書けません({exc})。"))
+    return jsonify({"ok": True})
+
+
+@bp.post("/api/memo/backup/import")
+def import_backups():
+    """ブラウザに残っていた控え(`memo.backup.<ID>`)を手元へ移す(案B)。手元にある控えは上書きしない。"""
+    from packaging_tool import memo_backup
+    body = request.get_json(silent=True) or {}
+    return jsonify({"moved": memo_backup.import_missing(body.get("items") or {})})
 
 
 @bp.post("/api/memo/sheets")
@@ -116,7 +144,8 @@ def print_page():
         else:
             data = [memo_store.get_sheet(conn, int(which)).to_dict()]
     except (memo_store.MemoError, ValueError):
-        return render_template("memo_print.html", data=[], rng=None,
+        return render_template("memo_print.html", data=[], rng=None, saved=_print_saved(conn),
+                               token=current_app.config["TOKEN"],
                                why="印刷するシートが見つかりません。メモの画面から開き直してください。")
     rng = None
     if request.args.get("range"):
@@ -125,4 +154,16 @@ def print_page():
             rng = [min(r0, r1), min(c0, c1), max(r0, r1), max(c0, c1)]
         except ValueError:
             rng = None
-    return render_template("memo_print.html", data=data, rng=rng, why="")
+    return render_template("memo_print.html", data=data, rng=rng, why="", saved=_print_saved(conn),
+                           token=current_app.config["TOKEN"])
+
+
+def _print_saved(conn) -> dict:
+    """メモの印刷の設定(画面の覚え `memo.print`。VER4.9.10。前は localStorage だけ)。"""
+    import json as _json
+
+    from packaging_tool import client_store
+    try:
+        return _json.loads(client_store.all_values(conn).get("memo.print") or "{}")
+    except ValueError:
+        return {}

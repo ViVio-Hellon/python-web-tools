@@ -20,6 +20,12 @@ export const api = { get(path) { globalThis.gets.push(path); return new Promise(
                      post() { return new Promise(() => {}); } };`);
 writeFileSync(join(work, "nav.js"), "export function onLeave() {}\nexport function planBadge() {}");
 writeFileSync(join(work, "toast.js"), "export function toast() {}\nexport function toastError() {}");
+// 画面の覚え(VER4.9.10 から localStorage ではなく store.js)。中身は localStorage と同じ口
+writeFileSync(join(work, "store.js"), `
+// 本物と同じく localStorage にも書く(試験はそちらを見る)
+const ls = () => globalThis.window.localStorage;
+export const store = { getItem(k) { return ls().getItem(k); }, setItem(k, v) { ls().setItem(k, v); },
+                       removeItem(k) { delete ls().store[k]; } };`);
 
 function makeEl() {
   const handlers = {};

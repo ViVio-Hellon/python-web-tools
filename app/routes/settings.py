@@ -349,12 +349,53 @@ def import_diag_report():
     except OSError as exc:
         return Response(f"記録を読めません: {path}\n{exc}\n", status=500,
                         mimetype="text/plain; charset=utf-8")
-    response = Response(body, mimetype="text/plain; charset=utf-8")
-    if request.args.get("save") == "1":
-        from urllib.parse import quote
-        response.headers["Content-Disposition"] = (
-            f"attachment; filename*=UTF-8''{quote(path.name)}")
-    return response
+    return Response(body, mimetype="text/plain; charset=utf-8")
+
+
+def unique_path(folder, name: str):
+    """`folder/name` が空いていればそのまま、あれば「名前(2).拡張子」… と番号を付ける。"""
+    from pathlib import Path
+    target = Path(folder) / name
+    stem, suffix = target.stem, target.suffix
+    n = 2
+    while target.exists():
+        target = Path(folder) / f"{stem}({n}){suffix}"
+        n += 1
+    return target
+
+
+@bp.post("/api/client-store")
+def client_store_write():
+    """画面の覚え(`client_store`)を書く。`{"set": {キー: 値}, "delete": [キー], "only_missing": bool}`。"""
+    from packaging_tool import client_store
+    body = request.get_json(silent=True) or {}
+    done = client_store.apply(get_db(), body.get("set") or {}, body.get("delete") or [],
+                              only_missing=bool(body.get("only_missing")))
+    return jsonify({"ok": True, "done": done})
+
+
+@bp.post("/api/settings/import-diag/save")
+def import_diag_save():
+    """取り込みの記録を**書き出し先へ直接書く**(VER4.9.10。前はブラウザのダウンロードだった)。
+
+    現場の決め:「決めたフォルダーへ直接書き、同じ名前があれば番号を付け、保存した場所を画面に出す」。
+    置き場所は設定の「書き出し先」(`config.export_dir`)。
+    """
+    import shutil
+    from packaging_tool import config, import_diag
+    path = import_diag.latest_path()
+    if path is None:
+        return jsonify(_error("no_diag", "まだ取り込みの記録がありません。取り込みを1回実行すると作られます。")), 404
+    folder = config.export_dir()
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        target = unique_path(folder, path.name)
+        shutil.copyfile(path, target)
+    except OSError as exc:
+        log.warning("取り込みの記録を書けません: %s → %s: %s", path, folder, exc)
+        return jsonify(_error("write_failed", f"書き出し先に書けません({folder}): {exc}")), 500
+    log.info("取り込みの記録を書き出しました: %s", target)
+    return jsonify({"ok": True, "path": str(target), "message": f"保存しました: {target}"})
 
 
 @bp.get("/api/settings/table-bring/plan")

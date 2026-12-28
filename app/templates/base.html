@@ -180,7 +180,9 @@
     // 管理者認証の世代。変わったら認証に関わるところを描き直す(`authsync.js`)
     authEpoch: {{ auth_epoch | tojson }},
     // マスタの世代。変わったらマスタで決まるところを引き直す(`datasync.js`)
-    dataEpoch: {{ data_epoch | tojson }}
+    dataEpoch: {{ data_epoch | tojson }},
+    // 画面の覚え(手元の DB。前は localStorage。`store.js`)
+    store: {{ client_store | tojson }}
   };
 </script>
 <script type="module" src="{{ url_for('static', filename='js/app.js') }}"></script>

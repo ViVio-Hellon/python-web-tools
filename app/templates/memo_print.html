@@ -71,7 +71,10 @@
   var MM = 96 / 25.4, DW = 80, DH = 22, FOOT_MM = 6;
   var $ = function (id) { return document.getElementById(id); };
   var KEY = "memo.print";
-  try { var saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+  var lastSent = "";
+  // 印刷の設定は手元の DB に覚える(画面の覚え)。無ければ前の版の localStorage
+  var SERVER = {{ saved | tojson }}, TOKEN = {{ token | tojson }};
+  try { var saved = Object.keys(SERVER).length ? SERVER : JSON.parse(localStorage.getItem(KEY) || "{}");
         ["paper", "orient", "margin", "fit", "scale"].forEach(function (k) { if (saved[k] != null) $(k).value = saved[k]; });
         if (saved.grid != null) $("grid").checked = saved.grid; } catch (e) {}
 
@@ -117,6 +120,13 @@
     var settings = { paper: $("paper").value, orient: $("orient").value, margin: margin, fit: fit,
                      scale: $("scale").value, grid: $("grid").checked };
     try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {}
+    var text = JSON.stringify(settings);
+    if (text !== lastSent) {
+      lastSent = text;
+      var sets = {}; sets[KEY] = text;
+      fetch("/api/client-store", { method: "POST", headers: { "Content-Type": "application/json", "X-Tool-Token": TOKEN },
+                                   body: JSON.stringify({ set: sets }) }).catch(function () {});
+    }
     // 紙は余白0(@page)で、余白はこちらで取る ── 画面の紙と刷る紙を同じ寸法にするため
     $("pageStyle").textContent = "@page { size: " + pw + "mm " + ph + "mm; margin: 0; }"
       + " .paper { width: " + pw + "mm; height: " + ph + "mm; }";
