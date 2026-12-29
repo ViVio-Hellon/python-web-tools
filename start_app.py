@@ -441,7 +441,31 @@ def _stop_children() -> None:
         log().warning("子プロセスを止められませんでした: %s", exc)
 
 
-def start_bridge(mode: str, *, token: str = "", server_factory) -> int:
+def _legacy_browser(on_existing) -> bool:
+    """4.9.10 以前のブラウザ版(ポートで待ち受ける Python。`field.lock`・`material.lock`)が動いていれば、そちらを使う。
+
+    版が違えば `launch_guard.check_existing` が終わらせる(そのときは合流しない)。合流したら True。
+    """
+    if on_existing is None:
+        return False
+    import launch_guard
+    from packaging_tool import modes
+    for each in modes.KEYS:
+        try:
+            if launch_guard.read_lock(each) is None:
+                continue
+            guard = launch_guard.check_existing(each)
+        except Exception as exc:                  # noqa: BLE001 - 確かめられなくても起動は続ける
+            log().warning("前の版のブラウザ版を確かめられませんでした: %s", exc)
+            continue
+        if not guard.should_start and guard.existing is not None:
+            log().info("前の版のブラウザ版が動いているので、そちらを使います: pid=%s", guard.existing.pid)
+            on_existing(guard.url, int(guard.existing.pid or 0))
+            return True
+    return False
+
+
+def start_bridge(mode: str, *, token: str = "", server_factory, on_existing=None) -> int:
     """デスクトップ版の起動(`bridge.py` から)。**ポートもロックも使わない。**
 
     多重起動の防止・窓・終了は外枠(Rust/Tauri)が持つ。ここでするのは
@@ -453,6 +477,10 @@ def start_bridge(mode: str, *, token: str = "", server_factory) -> int:
     import launch_guard
     import server as server_module
 
+    from packaging_tool import shell
+
+    if _legacy_browser(on_existing):
+        return 0
     auto = mode in ("", AUTO)
     mode = resolve_mode(mode)
     log_environment(mode)
@@ -470,12 +498,13 @@ def start_bridge(mode: str, *, token: str = "", server_factory) -> int:
             srv.build()
         except Exception as exc:                  # noqa: BLE001 - 画面に出して継続
             log().exception("アプリを組み立てられませんでした")
-            srv.boot.mark_error(f"アプリを組み立てられませんでした: {exc}")
+            srv.mark_error(f"アプリを組み立てられませんでした: {exc}")
             _watch_remote_stop(srv, kind="desktop")       # 理由の画面のままでも、お願いで止まる
             _hold_until_stopped(srv, thread)
             return 1
-        # 窓を閉じたら外枠が終わらせるので、心拍による自動終了は使わない
-        _initialize(srv, watch_idle=False)
+        # 窓を閉じたら外枠が終わらせるので、窓では心拍による自動終了は使わない。
+        # ブラウザ版(VER4.10.0 から外枠の --browser)は、画面が居なくなったら終わる(表 3分・裏 12時間)
+        _initialize(srv, watch_idle=shell.kind() == shell.BROWSER)
         _hold_until_stopped(srv, thread)
         log().info("終了しました: mode=%s(デスクトップ版)", mode)
         return 0
@@ -530,6 +559,14 @@ def _initialize(srv, *, watch_idle: bool = True) -> None:
     # 入れ替えた新しい版が動かない
     if watch_idle:
         _watch_for_idle(srv)
+
+    # 新しい版で最初に開いたときの一言(VER4.10.0。外枠から起こされたときだけ)
+    try:
+        from packaging_tool import shell, version_notice
+        if shell.kind():
+            version_notice.tell_once()
+    except Exception:                             # noqa: BLE001 - 一言で起動を止めない
+        log().warning("新しい版の一言を出せませんでした", exc_info=True)
 
     # 取り込み元の自己診断。**結果はログに残す。**
     # 「読めません」の問い合わせが来たとき、ここを見れば原因が分かる
@@ -628,7 +665,12 @@ def _blocked_by_remote_stop(srv, thread) -> bool:
         return False
     if not why:
         return False
-    srv.boot.mark_error(why)
+    if hasattr(srv, "tell"):
+        # 外枠(連携契約 v1)へ: 起動を断る理由は data_unavailable(照合報告 9)
+        srv.boot.mark_error(why)
+        srv.tell("failed", message="管理者が更新のため停止中です", hint=why, code="data_unavailable")
+    else:
+        srv.boot.mark_error(why)
     timer = threading.Timer(remote_stop.BLOCK_SHOW_SEC, srv.stop)
     timer.daemon = True
     timer.start()

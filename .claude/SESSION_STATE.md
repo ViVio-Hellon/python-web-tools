@@ -7,6 +7,7 @@
 - VER4.9.0 メモページの Windows CI を確かめる。現場での実機確認待ち(Excel 往復コピー・WebView2・プリンター)
 
 ## 完了した作業(直近のみ)
+- VER4.10.0 指示3の(3)(4): src-tauri/core(Coil-tools とそろえた外枠)・control_state.py・shell.py・起動ファイル5本・tools/(memo_loss_check・browser_click_check・make_trial・check_trial)・contract/。Windows Actions の結果待ち。次は (5) docs/Rust移行台帳.md
 - VER4.9.10 指示3の(1)(2): memo_backup.py(控えをファイルに)・client_store.py(画面の覚え)・store.js・取り込みの記録を書き出し先へ。次は第1段の実装(Coil-tools の最新を見てそろえる)
 - VER4.9.9 第1パスが読めないとき: 2つ目で入れ替えない・3回続けて(1分以上あけて1回)読めなければ手元に無い分だけ2つ目から(lot_first_failures.py)・いまの状態に表示
 - VER4.9.8 日報(all-tools の 日報データ.sqlite3 の T_日報明細_<ライン>)から予定ロットを自動で作業済み(nippou_done.py。後ろに別ロットの行があれば。5分に1回・予定欄の見張りのついで)。設定 取り込み元「日報データ」・配布設定

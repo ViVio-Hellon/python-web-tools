@@ -295,14 +295,16 @@ class VersionTests(unittest.TestCase):
     def test_本文の上限と言い分は外枠と同じ(self) -> None:
         """外枠は送る前に断り、Python は届いたものを断る。上限と文を食い違わせない(VER4.8.82)。"""
         import re
-        rs = (ROOT / "src-tauri" / "src" / "bridge.rs").read_text(encoding="utf-8")
+        rs = (ROOT / "src-tauri" / "core" / "src" / "bridge.rs").read_text(encoding="utf-8")
         self.assertIn("pub const MAX_BODY: usize = 512 * 1024 * 1024;", rs)
         if not os.environ.get("PACKAGING_TOOL_BRIDGE_MAX_BODY"):
             self.assertEqual(bridge.MAX_BODY, 512 * 1024 * 1024)
         message = re.search(r'TOO_LARGE_MESSAGE: &str =\s*"([^"]+)"', rs).group(1)
         self.assertEqual(message, bridge.TOO_LARGE_MESSAGE)
-        main_rs = (ROOT / "src-tauri" / "src" / "main.rs").read_text(encoding="utf-8")
-        self.assertIn("request.body().len() > bridge::MAX_BODY", main_rs)
+        # 外枠の振り分け(VER4.10.0 から core/src/router.rs)は、上限を超えた本文を Python へ渡さずに断る
+        router_rs = (ROOT / "src-tauri" / "core" / "src" / "router.rs").read_text(encoding="utf-8")
+        self.assertIn("const BODY_LIMIT: usize = crate::bridge::MAX_BODY;", router_rs)
+        self.assertIn("crate::bridge::TOO_LARGE_MESSAGE", router_rs)
 
     def test_画面の宛先の名前は外枠と同じ(self) -> None:
         from packaging_tool import app_config

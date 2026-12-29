@@ -15,6 +15,7 @@ from typing import Optional
 from flask import Blueprint, current_app, jsonify, redirect, request
 
 from packaging_tool import app_config, modes, screen_lock
+from packaging_tool import shell as exe_shell
 from packaging_tool.logging_utils import get_logger
 
 from .. import shell
@@ -110,7 +111,8 @@ def health():
         "app_root": str(app_config.APP_ROOT),
         "mode": config["MODE"],
         "port": config["PORT"],
-        "pid": os.getpid(),
+        # 外枠(PackagingTool.exe)から起こされていれば外枠の番号(連携契約 v1 §4。`packaging_tool/shell.py`)
+        "pid": exe_shell.pid(),
         "ready": bool(config["READY"]),
         "stage": config["STAGE"],
         # どの段に居るか。**待機画面が段を組み立て直さない**ための鍵
@@ -418,6 +420,18 @@ def _number(value) -> float:
         return max(0.0, float(value))
     except (TypeError, ValueError):
         return 0.0
+
+
+@bp.post("/api/control/stop")
+def control_stop():
+    """外枠の `--stop` が訊く「止めてよいか」(VER4.10.0。`packaging_tool/control_state.py`)。
+
+    **画面に確認の窓は出さない。** 答えを返すだけで、止めるのは外枠(0 を返したら外枠が終わる)。
+    外枠しか呼ばない(合言葉は外枠が付ける)。
+    """
+    from packaging_tool import control_state
+    force = bool((request.get_json(silent=True) or {}).get("force"))
+    return jsonify(control_state.answer(force))
 
 
 @bp.post("/api/shutdown")

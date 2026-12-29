@@ -195,5 +195,6 @@ def _json(start_response: Callable, body: dict, *, status: str = "200 OK") -> li
 
 
 def _pid() -> int:
-    import os
-    return os.getpid()
+    """出す番号。外枠(PackagingTool.exe)から起こされていれば外枠の番号(`packaging_tool/shell.py`)。"""
+    from packaging_tool import shell
+    return shell.pid()

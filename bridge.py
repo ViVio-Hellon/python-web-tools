@@ -21,10 +21,15 @@ Flask は「URL を関数に振り分ける部品」として使い続ける(画
 本文を JSON に埋めない(base64 にしない)のは、資材選択の応答が 1 回 400KB を
 超えるため。見出しと生のバイト列を分ければ、余計な変換が要らない。
 
-【知らせ】
-    started  … 待ち受けを始めた(待機画面を出せる)
+【知らせ】(VER4.10.0 から窓もブラウザ版(`--browser`)も同じ。外枠が連携契約 v1 の通知に直す)
+    started  … 受け付けを始めた(待機画面を出せる)
+    stage    … 準備の何をしているか(`text`)
+    ready    … 業務画面を開ける(1回だけ)
+    state    … 残っているもの(`left`)と、管理者以外停止中か(`admin_stop`)。変わるたびに
+    failed   … 起動できない。理由の画面は Python が出し続ける(`message` `hint` `code`)
+    existing … 4.9.10 以前のブラウザ版が動いている(`url` `pid`)。そちらを使う
     quit     … 終了してよい(画面の「終了」・閉じる確認を通った)
-    fatal    … 起動できない(`message` `hint` `log_dir`)。外枠が理由を画面に出す
+    fatal    … 起動できず、もう答えない(`message` `hint` `log_dir` `code`)。外枠が理由を画面に出す
 
 【標準出力を守る】
 やりとりに使う標準出力へ、ほかの誰かが1文字でも書くと、以降すべてずれる。
@@ -190,6 +195,7 @@ def make_server_class():
     違うのは「どう待ち受けて、どう止めるか」だけ。ここで遅れて読むのは、
     `server` が `packaging_tool` を読むので、標準出力を守ったあとにしたいから。
     """
+    from packaging_tool import control_state, shell
     from server import AppServer
 
     class BridgeServer(AppServer):
@@ -203,18 +209,42 @@ def make_server_class():
             import werkzeug  # noqa: F401
             import werkzeug.datastructures  # noqa: F401
             import werkzeug.test  # noqa: F401
-            super().__init__(mode, 0, token=token)
-            # 要求は外枠(exe)からしか来ない。待機画面の「終了」もトークン無しで通す
+            super().__init__(mode, shell.port(), token=token)
+            # 要求は外枠(exe)からしか来ない(ブラウザ版も外枠が入口を確かめてから渡す)
             self.boot.trusted = True
             self.writer = writer
             self.reader = reader
-            self.url = f"http://{DEFAULT_HOST}/"
+            self.url = (f"http://127.0.0.1:{self.port}/" if self.port else f"http://{DEFAULT_HOST}/")
+            self._told_ready = False
+
+        def tell(self, event: str, **fields: Any) -> None:
+            """外枠へ知らせる。外枠が先に終わっていれば何もしない。"""
+            try:
+                self.writer.event(event, **fields)
+            except (BrokenPipeError, OSError):
+                pass
 
         def build(self) -> None:
             super().build()
-            # 画面は外枠の窓から来る。Host の確認(DNS リバインディング対策)は
-            # TCP の待ち受けのためのものなので、外枠の宛先名を足すだけにする
-            self.app.config["BRIDGE"] = True
+            # 窓の画面は外枠の中だけの宛先(app.localhost)から来る。Host の確認に宛先名を足す。
+            # ブラウザ版は 127.0.0.1(Host・Origin は外枠も確かめている)
+            self.app.config["BRIDGE"] = shell.kind() != shell.BROWSER
+
+        def mark_stage(self, stage: str, key: str = "prepare") -> None:
+            super().mark_stage(stage, key)
+            self.tell("stage", text=stage)
+
+        def mark_ready(self, ready: bool = True, *, stage: str = "起動完了") -> None:
+            super().mark_ready(ready, stage=stage)
+            if ready and self.app is not None and not self._told_ready:
+                self._told_ready = True
+                # 残っているものを先に(ready を受けてすぐ --status を呼ばれても食い違わない)
+                self.tell("state", left=control_state.left(), admin_stop=control_state.admin_stop())
+                self.tell("ready")
+
+        def mark_error(self, message: str, *, code: str = "internal") -> None:
+            super().mark_error(message)
+            self.tell("failed", message=message, hint="", code=code)
 
         def serve_forever(self) -> None:
             """標準入力から要求を読み、別スレッドで答える。相手が閉じたら終わる。"""
@@ -237,6 +267,8 @@ def make_server_class():
 
             log.info("外枠からの要求を受け付けます(ポートは使いません)")
             self.writer.event("started")
+            watch = control_state.start(
+                lambda left, admin_stop: self.writer.event("state", left=left, admin_stop=admin_stop))
             try:
                 while not self._stop_requested:
                     try:
@@ -272,6 +304,7 @@ def make_server_class():
                         bring.kill_children()
                     except Exception:            # noqa: BLE001
                         log.exception("子プロセスを止められませんでした")
+                watch.set()
                 pool.shutdown(wait=True, cancel_futures=False)
                 self._stop_requested = True
                 self._stopped.set()
@@ -282,10 +315,7 @@ def make_server_class():
                 if self._stop_requested:
                     return
                 self._stop_requested = True
-            try:
-                self.writer.event("quit")
-            except (BrokenPipeError, OSError):
-                pass
+            self.tell("quit")
             self._stopped.set()
 
     return BridgeServer
@@ -311,16 +341,22 @@ def main(argv: Optional[list[str]] = None) -> int:
             start_app.log().error("起動に失敗: %s / %s", error, error.hint)
         except Exception:                         # noqa: BLE001
             pass
-        writer.event("fatal", message=str(error), hint=error.hint, log_dir=log_dir)
+        writer.event("fatal", message=str(error), hint=error.hint, log_dir=log_dir,
+                     code=getattr(error, "code", "") or "internal")
         return 1
 
     try:
         start_app.run_environment_checks(bridge=True)
+    except start_app.StartupError as exc:
+        exc.code = "config_error"
+        return fatal(exc)
+    try:
         return start_app.start_bridge(
             os.environ.get("PACKAGING_TOOL_MODE", start_app.AUTO),
             token=os.environ.get("PACKAGING_TOOL_TOKEN", ""),
             server_factory=lambda mode, token: make_server_class()(
-                mode, token, writer, reader))
+                mode, token, writer, reader),
+            on_existing=lambda url, pid: writer.event("existing", url=url, pid=pid))
     except start_app.StartupError as exc:
         return fatal(exc)
     except Exception as exc:                      # noqa: BLE001 - 理由を外枠へ渡す

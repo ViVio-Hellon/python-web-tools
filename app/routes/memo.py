@@ -65,6 +65,13 @@ def sheet(sheet_id: int):
     return jsonify(data)
 
 
+@bp.get("/api/memo/sheets/<int:sheet_id>/backup")
+def backup_read(sheet_id: int):
+    """控えを読む。外枠(VER4.10.0)の下では外枠が答える(`src-tauri/core/src/memo.rs`)。これは外枠なしで動くとき用。"""
+    from packaging_tool import memo_backup
+    return jsonify({"backup": memo_backup.read(sheet_id)})
+
+
 @bp.post("/api/memo/sheets/<int:sheet_id>/backup")
 def backup(sheet_id: int):
     """未送信の変更の控えを手元のフォルダに書く(`memo_backup`。`ops` が空なら消す)。

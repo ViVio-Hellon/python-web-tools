@@ -46,7 +46,11 @@ log = get_logger("idle_exit")
 # タブを閉じたときは「閉じました」が届いて `GRACE_SEC` で終わるので、ここが効くのは
 # 合図なしに画面が消えた(ブラウザが落ちた)ときだけ。その残り時間は短くなくてよい
 # (同じ版なら次の起動はこのプロセスへ合流し、違う版なら古いほうを止めて立て直す: `launch_guard`)
-IDLE_SEC = 600.0
+#
+# **VER4.10.0 から表の画面は 3分、裏の画面は 12時間**(連携契約 v1 §10。照合報告 10 の決め。Coil-tools と同じ)。
+# 次の起動は外枠の --browser が動いている方へ合流する(reused)ので、先に終わっていても困らない
+IDLE_SEC = 180.0
+HIDDEN_SEC = 12 * 60 * 60.0
 
 # 「閉じました」を受けてから終わるまで(秒)。
 # 再読込でも閉じた合図は飛ぶので、戻ってくるぶんを待つ
@@ -101,6 +105,7 @@ class IdleWatch:
                  busy: Callable[[], bool],
                  *, unsaved: Optional[Callable[[], bool]] = None,
                  idle_sec: float = IDLE_SEC,
+                 hidden_sec: float = HIDDEN_SEC,
                  grace_sec: float = GRACE_SEC,
                  tick_sec: float = TICK_SEC,
                  sleep_gap_sec: float = SLEEP_GAP_SEC) -> None:
@@ -109,6 +114,7 @@ class IdleWatch:
         self._unsaved = unsaved or (lambda: False)
         self._kept = False                      # 保存していない図のために残している
         self.idle_sec = idle_sec
+        self.hidden_sec = hidden_sec
         self.grace_sec = grace_sec
         self.tick_sec = tick_sec
         self.sleep_gap_sec = sleep_gap_sec
@@ -264,7 +270,9 @@ class IdleWatch:
                     del self._screens[key]      # 閉じた画面はもう数えない
                     continue
                 if s.hidden:
-                    return None                 # 裏に回っている。心拍が止まっても待つ
+                    if now - s.seen < self.hidden_sec:
+                        return None             # 裏に回っている。12時間は心拍が止まっても待つ
+                    continue
                 # 番号の無い要求(画面そのもの・静的ファイル)は、番号の付いた画面が
                 # 居るなら、ページを読み込むあいだの橋渡しだけ。閉じたあとの猶予と
                 # 同じ長さで切れる(でないと、全部閉じても 90秒 残る)

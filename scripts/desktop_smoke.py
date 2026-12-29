@@ -247,6 +247,12 @@ def main() -> int:
             # **stop.bat で止める**(VER4.8.126)。業務ツール統合ランチャー 1.8.9 の「更新のため全 PC で止める」は
             # stop.bat を STOP_NOPAUSE=1 で呼ぶ。stop.bat は窓に「閉じて」と頼む(見えている窓に WM_CLOSE。
             # 下の `ask_to_close` と同じ頼み方)。本物の cmd で stop.bat の書き方ごと通す
+            # VER4.10.0 から stop.bat は exe --stop を呼ぶだけ(状態のファイルで止める頼みを渡す)。
+            # stop.bat は自分の隣の exe を呼ぶので、隣に置く(リポジトリには入れない: .gitignore)
+            beside = ROOT / "PackagingTool.exe"
+            if Path(args.exe).resolve() != beside.resolve():
+                import shutil
+                shutil.copy2(args.exe, beside)
             stop = subprocess.run(["cmd", "/c", str(ROOT / "stop.bat")],
                                   env=dict(env, STOP_NOPAUSE="1"), cwd=str(ROOT),
                                   capture_output=True, timeout=120)
@@ -255,9 +261,9 @@ def main() -> int:
                 code = app.wait(timeout=30)
             except subprocess.TimeoutExpired:
                 code = None
-            if stop.returncode == 0 and code == 0 and "停止要求を受け付けました" in latest_log(work):
+            if stop.returncode == 0 and code == 0:
                 closed = True
-                print("[OK] stop.bat(STOP_NOPAUSE=1)で、窓が終了の確かめを通って自分で終わりました(戻り値 0)")
+                print("[OK] stop.bat(STOP_NOPAUSE=1)で、窓が止めてよいかを Python に確かめて自分で終わりました(戻り値 0)")
             else:
                 print(f"[NG] stop.bat で止まりませんでした(stop.bat の戻り値 {stop.returncode}・exe の戻り値 {code})")
                 print(out[-2000:])

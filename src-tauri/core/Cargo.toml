@@ -1,0 +1,22 @@
+# 外枠のうち、窓(Tauri)と関係の無い部分。Linux でも `cargo test` で確かめられる。
+# 起動・停止・状態(連携契約 v1)、Python(bridge.py)との通り道、要求の振り分け(Axum)、メモの控え
+[package]
+name = "pt-core"
+version = "4.10.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "pt_core"
+
+# 窓を持たない同じ入口(ブラウザ版・--status・--stop)。Linux の通し試験で使う。配らない
+[[bin]]
+name = "pt-headless"
+path = "src/bin/pt_headless.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+open = { version = "5", features = ["shellexecute-on-windows"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "macros"] }
+tower = { version = "0.5", features = ["util"] }

@@ -6,6 +6,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
@@ -43,6 +44,12 @@ class MakeDistTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
         self.out = self.tmp / "dist"
+        # exe は必須(VER4.10.0)。試験では偽の exe を見つけさせる
+        fake = self.tmp / "PackagingTool.exe"
+        fake.write_bytes(b"MZ")
+        patcher = mock.patch.object(make_dist, "find_exe", lambda: fake)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def test_配るものだけを写す(self) -> None:
         out, _lines = make_dist.build(self.out, with_settings=False)
@@ -114,10 +121,12 @@ class MakeDistTests(unittest.TestCase):
         self.assertIn(make_dist.EXE_NAME, memo)
         self.assertFalse((out / "src-tauri").exists())
 
-    def test_exeが無ければブラウザ版だけと書く(self) -> None:
-        out, lines = make_dist.build(self.out, with_settings=False, exe=self.tmp / "無い.exe")
-        self.assertFalse((out / make_dist.EXE_NAME).exists())
-        self.assertIn("デスクトップ版(exe)は入っていません", "\n".join(lines))
+    def test_exeが無ければ作らない(self) -> None:
+        """VER4.10.0 から入口は exe 1つ(Start.vbs も exe を呼ぶ)。exe の無い一式は動かないので配らない。"""
+        with self.assertRaises(SystemExit) as caught:
+            make_dist.build(self.out, with_settings=False, exe=self.tmp / "無い.exe")
+        self.assertIn("exe がありません", str(caught.exception))
+        self.assertFalse(self.out.exists())
 
     def test_バッチは英字だけ(self) -> None:
         """cmd.exe はコンソールのコードページで読むので、日本語を入れない。"""
@@ -180,7 +189,9 @@ class ShortcutScriptTests(unittest.TestCase):
 
     def test_配布フォルダに入る(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            out, _lines = make_dist.build(Path(tmp) / "dist", with_settings=False)
+            fake = Path(tmp) / "PackagingTool.exe"
+            fake.write_bytes(b"MZ")
+            out, _lines = make_dist.build(Path(tmp) / "dist", with_settings=False, exe=fake)
             self.assertEqual((out / "scripts" / "make_shortcuts.vbs").read_bytes(),
                              self.PATH.read_bytes())
 

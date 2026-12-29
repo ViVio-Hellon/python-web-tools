@@ -400,6 +400,13 @@ class IdleWatchTests(unittest.TestCase):
         w.hidden("A")
         self.assertIsNone(w.overdue(), "裏に回った画面は落とさない")
 
+    def test_裏の画面も12時間音沙汰が無ければ落とす(self):
+        """連携契約 v1 §10(VER4.10.0)。裏のままブラウザが落ちたとき、前はいつまでも残っていた。"""
+        w = self.watch(idle_sec=0.0, hidden_sec=0.0)
+        w.beat("A", visible=True)
+        w.hidden("A")
+        self.assertIsNotNone(w.overdue())
+
     def test_裏の画面の業務の要求は表にしない(self):
         """裏のタブも一覧の見張りなどで要求を出す。表か裏かは言わないので変えない。"""
         w = self.watch(idle_sec=0.0)
@@ -513,10 +520,11 @@ class IdleWatchTests(unittest.TestCase):
                     w.cancel()
                 self.assertFalse(stopped.is_set(), label)
 
-    def test_表のまま黙った画面を待つのは10分(self):
-        """90秒では、PCは起きたままブラウザだけ止まったときに使っている最中に終わっていた。
-        閉じたときは「閉じました」が届くので、こちらは短くなくてよい。"""
-        self.assertGreaterEqual(idle_exit.IDLE_SEC, 600.0)
+    def test_表のまま黙った画面は3分_裏は12時間(self):
+        """連携契約 v1 §10(照合報告 10 の決め。VER4.10.0)。前は表 10分・裏は無期限だった。
+        閉じたときは「閉じました」が届いて猶予のあと終わるのは変えない。"""
+        self.assertEqual(idle_exit.IDLE_SEC, 180.0)
+        self.assertEqual(idle_exit.HIDDEN_SEC, 12 * 60 * 60.0)
         self.assertLessEqual(idle_exit.GRACE_SEC, 10.0)          # 閉じたらすぐ終わるのは変えない
 
     def test_1度も繋がっていなければ落とさない(self):

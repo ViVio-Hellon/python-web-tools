@@ -1,9 +1,14 @@
-# デスクトップ版の外枠(Rust/Tauri)。業務の処理は Python(`bridge.py`)が持つ。
-# ここが持つのは: 窓・Python の起動と監視・多重起動の防止・終了の確認・帳票の窓。
+# 梱包資材総合ツールの外枠(Rust/Tauri)。窓もブラウザ版(--browser)もこの1つの exe(VER4.10.0)。
+# ここが持つのは窓まわりだけ: 窓・終了の確認・帳票の窓・社内サイトを既定のブラウザで開く。
+# 起動・停止・状態・要求の振り分け・Python との通り道は core/(pt-core)。
+# 業務の処理はまだ Python(`bridge.py`)が持つ(docs/Rust移行台帳.md の順に移す)。
 # 詳しくは docs/デスクトップ版.md
+[workspace]
+members = ["core"]
+
 [package]
 name = "packaging-tool-desktop"
-version = "4.9.10"
+version = "4.10.0"
 edition = "2021"
 publish = false
 
@@ -20,6 +25,8 @@ custom-protocol = ["tauri/custom-protocol"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+# 窓と関係の無い部分(起動・停止・状態・振り分け・Python との通り道)
+pt-core = { path = "core" }
 tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-dialog = "2"

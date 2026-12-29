@@ -5,17 +5,17 @@
 //! ```text
 //! 要求  {"id": 7, "method": "POST", "path": "/api/x", "query": "", "headers": [[k, v]], "len": 12}\n<本文>
 //! 応答  {"id": 7, "status": 200, "headers": [[k, v]], "len": 345}\n<本文>
-//! 知らせ {"event": "started" | "quit" | "fatal", ...}\n
+//! 知らせ {"event": "started" | "static" | "stage" | "ready" | "state" | "failed" | "existing" | "quit" | "fatal", ...}\n
 //! ```
 //!
-//! **ポートは使わない。** 画面(WebView)からの要求は、Tauri の独自の宛先
-//! (`app://`)で受けて、ここから Python へ渡す。
+//! **Python はポートを開かない**(窓もブラウザ版も同じ)。画面からの要求は外枠が受けて
+//! (窓は独自の宛先 `app://`、ブラウザ版は Axum)、ここから Python へ渡す。
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
@@ -26,8 +26,7 @@ use serde_json::{json, Value};
 /// 標準エラーの末尾を何行覚えておくか(起動に失敗したとき画面に出す)
 const STDERR_LINES: usize = 60;
 
-/// 1件の本文の上限。Python 側(`bridge.py` の `MAX_BODY`)と同じ値。
-/// 超えるものは送る前に断る(送ると Python が読み捨てるまで待たせるだけ。VER4.8.82)
+/// 1件の本文の上限(`bridge.py` の `MAX_BODY` と同じ値)。「表を持ってくる」の Access ファイルが数十MBになる
 pub const MAX_BODY: usize = 512 * 1024 * 1024;
 /// 上限を超えたときの言い分(`bridge.py` の `TOO_LARGE_MESSAGE` と同じ文)
 pub const TOO_LARGE_MESSAGE: &str =
@@ -49,7 +48,42 @@ pub struct Failure {
     pub message: String,
     pub hint: String,
     pub log_dir: String,
+    /// 連携契約の error の code(`internal` / `config_error` / `data_unavailable` ほか)
+    pub code: String,
 }
+
+/// Python からの知らせ・Python の生き死に
+#[derive(Clone, Debug)]
+pub enum Event {
+    /// 準備の何をしているか
+    Stage(String),
+    /// 業務画面を開ける
+    Ready,
+    /// 残っているもの(処理中・保存していない入力)と、管理者以外停止モードか
+    Left(Vec<String>, bool),
+    /// 起動できなかった
+    Failed(Failure),
+    /// 1.2.83 以前のブラウザ版が動いていて、止められない(url, pid)
+    Existing(String, u32),
+    /// 「終了してよい」と言われた
+    Quit,
+    /// 言われもせずに居なくなった
+    Lost,
+}
+
+/// Python に渡す、外枠の種類と身元
+#[derive(Clone, Debug)]
+pub struct Shell {
+    /// desktop / browser
+    pub kind: &'static str,
+    /// ブラウザ版の待ち受けポート(窓は 0)
+    pub port: u16,
+    /// 細かいログまで残す(`--diagnostic`)
+    pub diagnostic: bool,
+}
+
+/// 静的ファイルの経路の頭と、そのフォルダ(Python が `static` の知らせで教える)
+pub type StaticMap = Vec<(String, PathBuf)>;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Phase {
@@ -80,12 +114,15 @@ pub struct Bridge {
     pending: Pending,
     next_id: AtomicU64,
     stderr: Arc<Mutex<VecDeque<String>>>,
-    on_quit: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
-    on_lost: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
+    on_event: Mutex<Option<Arc<dyn Fn(Event) + Send + Sync>>>,
+    shell: Shell,
+    /// 終わり始めた(候補を変えて起こし直さない)
+    closing: AtomicBool,
+    statics: Mutex<StaticMap>,
 }
 
 impl Bridge {
-    pub fn new(root: PathBuf, token: String) -> Arc<Self> {
+    pub fn new(root: PathBuf, token: String, shell: Shell) -> Arc<Self> {
         Arc::new(Self {
             root,
             token,
@@ -100,8 +137,10 @@ impl Bridge {
             pending: Arc::new(Mutex::new(HashMap::new())),
             next_id: AtomicU64::new(1),
             stderr: Arc::new(Mutex::new(VecDeque::new())),
-            on_quit: Mutex::new(None),
-            on_lost: Mutex::new(None),
+            on_event: Mutex::new(None),
+            shell,
+            closing: AtomicBool::new(false),
+            statics: Mutex::new(Vec::new()),
         })
     }
 
@@ -109,15 +148,22 @@ impl Bridge {
         &self.root
     }
 
-    /// 「終了してよい」と言われたときに呼ぶもの(窓を閉じてアプリを終える)
-    pub fn set_on_quit(&self, f: impl Fn() + Send + Sync + 'static) {
-        *self.on_quit.lock().unwrap() = Some(Box::new(f));
+    /// Python からの知らせを受けるもの。`start` の前に登録する
+    pub fn set_on_event(&self, f: impl Fn(Event) + Send + Sync + 'static) {
+        *self.on_event.lock().unwrap() = Some(Arc::new(f));
     }
 
-    /// 受け付けていた Python が、言われもせずに居なくなったときに呼ぶもの
-    /// (窓を読み直して、理由の画面を出す)
-    pub fn set_on_lost(&self, f: impl Fn() + Send + Sync + 'static) {
-        *self.on_lost.lock().unwrap() = Some(Box::new(f));
+    fn tell(&self, event: Event) {
+        // 錠を離してから呼ぶ(呼んだ先が長くかかっても、ほかを待たせない)
+        let f = self.on_event.lock().unwrap().clone();
+        if let Some(f) = f {
+            f(event);
+        }
+    }
+
+    fn fail(&self, failure: Failure) {
+        self.set_phase(Phase::Ended, Some(failure.clone()));
+        self.tell(Event::Failed(failure));
     }
 
     pub fn phase(&self) -> Phase {
@@ -130,6 +176,11 @@ impl Bridge {
 
     pub fn python(&self) -> String {
         self.state.lock().unwrap().python.clone()
+    }
+
+    /// 静的ファイルの置き場所(まだ教わっていなければ空 = Python に任せる)
+    pub fn statics(&self) -> StaticMap {
+        self.statics.lock().unwrap().clone()
     }
 
     pub fn stderr_tail(&self) -> Vec<String> {
@@ -170,16 +221,14 @@ impl Bridge {
     pub fn start(self: &Arc<Self>) {
         let script = self.root.join("bridge.py");
         if !script.is_file() {
-            self.set_phase(
-                Phase::Ended,
-                Some(Failure {
+            self.fail(Failure {
+                    code: "config_error".into(),
                     message: format!("bridge.py が見つかりません: {}", script.display()),
                     hint: "PackagingTool.exe は、アプリ一式が入ったフォルダの中に置いてください\
                            (ショートカットを作るのは大丈夫です)。"
                         .into(),
                     log_dir: String::new(),
-                }),
-            );
+            });
             return;
         }
         let mut tried = Vec::new();
@@ -196,16 +245,15 @@ impl Bridge {
             }
             let spoke = state.phase == Phase::Started || state.failure.is_some();
             drop(state);
-            if spoke {
+            if spoke || self.closing.load(Ordering::SeqCst) {
                 return;
             }
             // 何も言わずに終わった。次の候補へ
             let mut state = self.state.lock().unwrap();
             state.phase = Phase::Starting;
         }
-        self.set_phase(
-            Phase::Ended,
-            Some(Failure {
+        self.fail(Failure {
+                code: "config_error".into(),
                 message: "Python が見つかりません(または起動できません)".into(),
                 hint: format!(
                     "https://www.python.org/downloads/ から Python 3.9 以上を入れてください。\
@@ -215,11 +263,11 @@ impl Bridge {
                     tried.join(" / ")
                 ),
                 log_dir: String::new(),
-            }),
-        );
+        });
     }
 
     fn spawn(self: &Arc<Self>, program: &str, args: &[String], script: &Path) -> std::io::Result<()> {
+        // 動かし方は 4.9.10 までの窓と同じ(UTF-8 モード・カレントはアプリの置き場所)
         let mut command = Command::new(program);
         command
             .args(args)
@@ -228,9 +276,12 @@ impl Bridge {
             .arg(script)
             .current_dir(&self.root)
             .env("PACKAGING_TOOL_TOKEN", &self.token)
-            // 窓(この exe)の番号。stop.bat が窓に「閉じて」と頼む相手(VER4.8.126)。
+            .env("PACKAGING_TOOL_KIND", self.shell.kind)
+            // 画面・確認(/api/health)に出す番号は外枠のもの(止める・見張る相手は外枠)。
             // Python の親は py.exe のこともあるので、親の番号ではなくこれを使う
             .env("PACKAGING_TOOL_EXE_PID", std::process::id().to_string())
+            .env("PACKAGING_TOOL_SHELL_PORT", self.shell.port.to_string())
+            .env("PACKAGING_TOOL_DIAGNOSTIC", if self.shell.diagnostic { "1" } else { "" })
             .env("PYTHONIOENCODING", "utf-8")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -243,11 +294,7 @@ impl Bridge {
             command.creation_flags(CREATE_NO_WINDOW);
         }
         let mut child = command.spawn()?;
-        // **Python とその子(Access の変換など)を、この exe の終わりと一緒に止める**(VER4.8.84)。
-        // 前は exe が止めるのは直接の子だけで、変換中に閉じると孫の Python が残り、
-        // アプリのフォルダを掴み続けた(all-tools と共通の不具合 ⑤)
-        #[cfg(windows)]
-        job::kill_with_this_exe(&child);
+        crate::process::tie_to_me(&child);
         let stdout = child.stdout.take().expect("stdout");
         let stderr = child.stderr.take().expect("stderr");
         *self.stdin.lock().unwrap() = child.stdin.take();
@@ -255,14 +302,27 @@ impl Bridge {
         self.state.lock().unwrap().python = program.to_string();
 
         // 標準エラー: 末尾だけ覚える(Python のログもここに出る)
-        //
-        // **UTF-8 でない行が来ても読み続ける**(VER4.8.115)。前は `lines()` が UTF-8 でない行
-        // (子の変換が Shift_JIS で書いた一言など)で失敗した時点で読むのをやめていた。読む側が
-        // 居なくなると管が詰まり、Python がログを1行書くところで止まる(アプリ全体のフリーズ)
         let tail = self.stderr.clone();
         thread::Builder::new()
             .name("python-stderr".into())
-            .spawn(move || keep_tail(stderr, &tail))?;
+            .spawn(move || {
+                // 読めない字(UTF-8 でない行)が混じっても読み続ける(`lines()` はそこで止まる)
+                let mut reader = BufReader::new(stderr);
+                let mut buf = Vec::new();
+                loop {
+                    buf.clear();
+                    match reader.read_until(b'\n', &mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => {}
+                    }
+                    let line = String::from_utf8_lossy(&buf).trim_end_matches(['\r', '\n']).to_string();
+                    let mut tail = tail.lock().unwrap();
+                    if tail.len() >= STDERR_LINES {
+                        tail.pop_front();
+                    }
+                    tail.push_back(line);
+                }
+            })?;
 
         // 標準出力: 応答と知らせを読む
         let me = self.clone();
@@ -324,40 +384,114 @@ impl Bridge {
         self.pending.lock().unwrap().clear();
         self.set_phase(Phase::Ended, None);
         if was_started && !said_quit {
-            if let Some(f) = self.on_lost.lock().unwrap().as_ref() {
-                f();
-            }
+            self.tell(Event::Lost);
         }
     }
 
     fn on_event(&self, event: &str, head: &Value) {
         match event {
             "started" => self.set_phase(Phase::Started, None),
-            "fatal" => {
-                let text = |key: &str| head.get(key).and_then(Value::as_str).unwrap_or("").to_string();
-                self.set_phase(
-                    Phase::Ended,
-                    Some(Failure { message: text("message"), hint: text("hint"), log_dir: text("log_dir") }),
-                );
+            "static" => {
+                // 経路の頭とフォルダ。フォルダは実在するものだけ(正しい形に直して持つ)
+                let map: StaticMap = head
+                    .get("static")
+                    .and_then(Value::as_array)
+                    .map(|items| {
+                        items
+                            .iter()
+                            .filter_map(|pair| {
+                                let pair = pair.as_array()?;
+                                let prefix = pair.first()?.as_str()?.to_string();
+                                let folder = PathBuf::from(pair.get(1)?.as_str()?).canonicalize().ok()?;
+                                (prefix.starts_with('/') && prefix.ends_with('/')).then_some((prefix, folder))
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                *self.statics.lock().unwrap() = map;
             }
-            "quit" => {
-                if let Some(f) = self.on_quit.lock().unwrap().as_ref() {
-                    f();
+            "fatal" | "failed" => {
+                let text = |key: &str| head.get(key).and_then(Value::as_str).unwrap_or("").to_string();
+                let code = Some(text("code")).filter(|c| !c.is_empty()).unwrap_or_else(|| "internal".into());
+                let failure = Failure { message: text("message"), hint: text("hint"), log_dir: text("log_dir"), code };
+                if event == "fatal" {
+                    self.fail(failure); // もう答えない
+                } else {
+                    self.tell(Event::Failed(failure)); // 理由の画面は Python が出し続ける
                 }
             }
+            "stage" => self.tell(Event::Stage(head["text"].as_str().unwrap_or("").to_string())),
+            "ready" => self.tell(Event::Ready),
+            "state" => self.tell(Event::Left(
+                head["left"]
+                    .as_array()
+                    .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+                    .unwrap_or_default(),
+                head["admin_stop"].as_bool().unwrap_or(false),
+            )),
+            "existing" => {
+                // このあと Python は終わる。候補を変えて起こし直さない
+                self.set_phase(
+                    Phase::Ended,
+                    Some(Failure {
+                        code: "already_running_other_mode".into(),
+                        message: "前の版のブラウザ版が動いています".into(),
+                        hint: String::new(),
+                        log_dir: String::new(),
+                    }),
+                );
+                self.tell(Event::Existing(
+                    head["url"].as_str().unwrap_or("").to_string(),
+                    head["pid"].as_u64().unwrap_or(0) as u32,
+                ));
+            }
+            "quit" => self.tell(Event::Quit),
             _ => {}
         }
     }
 
+    /// 合言葉(外枠が Python へ渡す要求に付ける)
+    pub fn token(&self) -> &str {
+        &self.token
+    }
+
+    /// 外枠自身が Python に頼む(画面からではない)。合言葉を付け、待つ上限を決める
+    pub fn ask(&self, path: &str, body: &Value, limit: Duration) -> Result<Value, String> {
+        let host = if self.shell.port == 0 { "app.localhost".to_string() } else { format!("127.0.0.1:{}", self.shell.port) };
+        let headers = vec![("Content-Type".to_string(), "application/json".to_string()), ("Host".to_string(), host)];
+        let reply = self.call_within("POST", path, "", self.with_token(headers), body.to_string().as_bytes(), limit)?;
+        match serde_json::from_slice::<Value>(&reply.body) {
+            Ok(v) if reply.status == 200 => Ok(v),
+            _ => Err(format!("HTTP {}", reply.status)),
+        }
+    }
+
+    /// 合言葉を付ける。窓の要求と、入口の確かめ(Host・Origin・Sec-Fetch-Site)を通ったブラウザ版の要求に付ける
+    /// (照合報告 3 の決め。ブラウザ版の URL に `?t=` を載せない)
+    pub fn with_token(&self, mut headers: Vec<(String, String)>) -> Vec<(String, String)> {
+        headers.retain(|(k, _)| !k.eq_ignore_ascii_case("x-tool-token"));
+        headers.push(("X-Tool-Token".into(), self.token.clone()));
+        headers
+    }
+
     /// 要求を1件渡して、応答を待つ。
     pub fn call(&self, method: &str, path: &str, query: &str, headers: Vec<(String, String)>, body: &[u8]) -> Result<Reply, String> {
+        self.call_within(method, path, query, headers, body, REPLY_TIMEOUT)
+    }
+
+    fn call_within(
+        &self,
+        method: &str,
+        path: &str,
+        query: &str,
+        headers: Vec<(String, String)>,
+        body: &[u8],
+        limit: Duration,
+    ) -> Result<Reply, String> {
         if self.phase() != Phase::Started {
             return Err("Python が動いていません".into());
         }
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
-        let mut headers = headers;
-        headers.retain(|(k, _)| !k.eq_ignore_ascii_case("x-tool-token"));
-        headers.push(("X-Tool-Token".into(), self.token.clone()));
         let head = json!({
             "id": id,
             "method": method,
@@ -382,7 +516,7 @@ impl Bridge {
                 return Err(format!("Python へ渡せませんでした: {e}"));
             }
         }
-        receiver.recv_timeout(REPLY_TIMEOUT).map_err(|_| {
+        receiver.recv_timeout(limit).map_err(|_| {
             self.pending.lock().unwrap().remove(&id);
             "Python から応答がありません".to_string()
         })
@@ -390,6 +524,7 @@ impl Bridge {
 
     /// 終える。標準入力を閉じて Python に終わってもらい、終わらなければ止める。
     pub fn shutdown(&self, grace: Duration) {
+        self.closing.store(true, Ordering::SeqCst);
         self.stdin.lock().unwrap().take(); // 閉じる = 「もう要求は来ない」
         let mut child = self.child.lock().unwrap();
         if let Some(child) = child.as_mut() {
@@ -407,7 +542,7 @@ impl Bridge {
 }
 
 /// 試す Python の順番。`PACKAGING_TOOL_PYTHON` があればそれだけを使う。
-fn python_candidates() -> Vec<(String, Vec<String>)> {
+pub fn python_candidates() -> Vec<(String, Vec<String>)> {
     if let Ok(path) = std::env::var("PACKAGING_TOOL_PYTHON") {
         if !path.trim().is_empty() {
             return vec![(path, vec![])];
@@ -418,33 +553,6 @@ fn python_candidates() -> Vec<(String, Vec<String>)> {
         vec![("python.exe".into(), vec![]), ("py.exe".into(), vec!["-3".into()])]
     } else {
         vec![("python3".into(), vec![]), ("python".into(), vec![])]
-    }
-}
-
-/// 標準エラーを読み続け、末尾 `STDERR_LINES` 行だけ覚える。
-///
-/// **UTF-8 でない行が来ても読み続ける**(VER4.8.115。読めない字は置き換える)。
-/// 読むのをやめるのは管が閉じた・読めなくなったときだけ。
-fn keep_tail(stream: impl Read, tail: &Mutex<VecDeque<String>>) {
-    let mut reader = BufReader::new(stream);
-    let mut buf = Vec::new();
-    loop {
-        buf.clear();
-        match reader.read_until(b'\n', &mut buf) {
-            Ok(0) => break,
-            Ok(_) => {
-                let line = String::from_utf8_lossy(&buf)
-                    .trim_end_matches(|c| c == '\r' || c == '\n')
-                    .to_string();
-                let mut tail = tail.lock().unwrap();
-                if tail.len() >= STDERR_LINES {
-                    tail.pop_front();
-                }
-                tail.push_back(line);
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(_) => break,
-        }
     }
 }
 
@@ -468,28 +576,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn 標準エラーはutf8でない行が来ても読み続ける() {
-        // 前は `lines()` が Shift_JIS の行で失敗した時点で読むのをやめ、管が詰まって Python が止まった
-        let tail = Mutex::new(VecDeque::new());
-        keep_tail(std::io::Cursor::new(b"first\n\x82\xa0 sjis\r\nlast\n".to_vec()), &tail);
-        let got: Vec<String> = tail.lock().unwrap().iter().cloned().collect();
-        assert_eq!(got.len(), 3);
-        assert_eq!(got[0], "first");
-        assert!(got[1].ends_with(" sjis"));
-        assert_eq!(got[2], "last");
-    }
-
-    #[test]
-    fn 標準エラーは末尾だけ覚える() {
-        let tail = Mutex::new(VecDeque::new());
-        let text: String = (0..STDERR_LINES + 5).map(|i| format!("{i}\n")).collect();
-        keep_tail(std::io::Cursor::new(text.into_bytes()), &tail);
-        let got = tail.lock().unwrap();
-        assert_eq!(got.len(), STDERR_LINES);
-        assert_eq!(got.back().unwrap(), &format!("{}", STDERR_LINES + 4));
-    }
-
-    #[test]
     fn 合言葉は毎回違い十分に長い() {
         let a = new_token();
         let b = new_token();
@@ -502,109 +588,5 @@ mod tests {
         std::env::set_var("PACKAGING_TOOL_PYTHON", "/opt/py/bin/python3");
         assert_eq!(python_candidates(), vec![("/opt/py/bin/python3".to_string(), vec![])]);
         std::env::remove_var("PACKAGING_TOOL_PYTHON");
-    }
-}
-
-/// Windows のジョブ(プロセスのまとまり)。**exe が終わると、まとまりの中のプロセスを全部止める**。
-///
-/// 子(Python)を入れると、子が起こした孫(Access の変換の Python・`py.exe` が起こす本物の Python)も
-/// 同じまとまりに入る。exe が × で閉じても、落ちても、タスクマネージャーで止められても、OS がジョブの
-/// 握りを閉じたときに残りを止める(`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`)。
-/// 追加の部品(crate)は使わず、kernel32 を直接呼ぶ。
-#[cfg(windows)]
-mod job {
-    use std::ffi::c_void;
-    use std::os::windows::io::AsRawHandle;
-    use std::process::Child;
-
-    type Handle = *mut c_void;
-
-    const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x0000_2000;
-    /// `JobObjectExtendedLimitInformation`
-    const EXTENDED_LIMIT_INFORMATION: i32 = 9;
-
-    /// `JOBOBJECT_BASIC_LIMIT_INFORMATION`
-    #[repr(C)]
-    #[derive(Default)]
-    struct BasicLimit {
-        per_process_user_time_limit: i64,
-        per_job_user_time_limit: i64,
-        limit_flags: u32,
-        minimum_working_set_size: usize,
-        maximum_working_set_size: usize,
-        active_process_limit: u32,
-        affinity: usize,
-        priority_class: u32,
-        scheduling_class: u32,
-    }
-
-    /// `IO_COUNTERS`
-    #[repr(C)]
-    #[derive(Default)]
-    struct IoCounters {
-        read_operation_count: u64,
-        write_operation_count: u64,
-        other_operation_count: u64,
-        read_transfer_count: u64,
-        write_transfer_count: u64,
-        other_transfer_count: u64,
-    }
-
-    /// `JOBOBJECT_EXTENDED_LIMIT_INFORMATION`
-    #[repr(C)]
-    #[derive(Default)]
-    struct ExtendedLimit {
-        basic: BasicLimit,
-        io: IoCounters,
-        process_memory_limit: usize,
-        job_memory_limit: usize,
-        peak_process_memory_used: usize,
-        peak_job_memory_used: usize,
-    }
-
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn CreateJobObjectW(attributes: *mut c_void, name: *const u16) -> Handle;
-        fn SetInformationJobObject(job: Handle, class: i32, info: *mut c_void, length: u32) -> i32;
-        fn AssignProcessToJobObject(job: Handle, process: Handle) -> i32;
-        fn CloseHandle(handle: Handle) -> i32;
-    }
-
-    /// 子をジョブに入れる。**ジョブの握りは閉じずに持ち続ける**(exe が終わるときに OS が閉じ、そこで止まる)。
-    /// 入れられなくても起動は止めない(前と同じ動きになるだけ)。
-    pub fn kill_with_this_exe(child: &Child) {
-        unsafe {
-            let job = CreateJobObjectW(std::ptr::null_mut(), std::ptr::null());
-            if job.is_null() {
-                eprintln!("ジョブを作れませんでした(閉じたときに子が残ることがあります)");
-                return;
-            }
-            let mut info = ExtendedLimit::default();
-            info.basic.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-            let ok = SetInformationJobObject(
-                job,
-                EXTENDED_LIMIT_INFORMATION,
-                &mut info as *mut ExtendedLimit as *mut c_void,
-                std::mem::size_of::<ExtendedLimit>() as u32,
-            );
-            if ok == 0 || AssignProcessToJobObject(job, child.as_raw_handle() as Handle) == 0 {
-                eprintln!("子をジョブに入れられませんでした(閉じたときに子が残ることがあります)");
-                CloseHandle(job);
-            }
-            // 入れられたときは握りを閉じない(閉じると、その場で子が止まる)
-        }
-    }
-
-    #[cfg(test)]
-    mod tests {
-        use super::*;
-
-        #[test]
-        fn layout_matches_windows() {
-            // 64ビットの Windows での大きさ(winnt.h)。食い違うと SetInformationJobObject が断る
-            assert_eq!(std::mem::size_of::<BasicLimit>(), 64);
-            assert_eq!(std::mem::size_of::<IoCounters>(), 48);
-            assert_eq!(std::mem::size_of::<ExtendedLimit>(), 144);
-        }
     }
 }

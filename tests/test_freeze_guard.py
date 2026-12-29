@@ -426,7 +426,7 @@ class AsyncLogTests(unittest.TestCase):
         """デスクトップ版では標準エラーが外枠への管。詰まっても書いたスレッドを止めない。"""
         src = (_ROOT / "packaging_tool" / "logging_utils.py").read_text(encoding="utf-8")
         self.assertIn('_AsyncWriter(console_targets, name="log-console", console=True, takeover=False)', src)
-        rust = (_ROOT / "src-tauri" / "src" / "bridge.rs").read_text(encoding="utf-8")
+        rust = (_ROOT / "src-tauri" / "core" / "src" / "bridge.rs").read_text(encoding="utf-8")
         self.assertIn("read_until(b'\\n'", rust)
         self.assertIn("from_utf8_lossy", rust)
         self.assertNotIn("lines().map_while(Result::ok)", rust,

@@ -1,14 +1,21 @@
 # デスクトップ版(Windows)を作って確かめる
 #
-# 作るもの: PackagingTool.exe(成果物 "PackagingTool-windows" から取れる)。
+# 作るもの: PackagingTool.exe(成果物 "PackagingTool-windows" から取れる)と、
+# 展開して「試しに起動.bat」をダブルクリックするだけの一式(成果物 "PackagingTool-trial")。
 # 配るときは、ツールのフォルダの直下に置いてから scripts\make_dist.bat を流す
-# (make_dist が「梱包資材総合ツール.exe」の名前で入れる)。
+# (make_dist が「梱包資材総合ツール.exe」の名前で入れる。VER4.10.0 から exe は必須)。
 #
-# 確かめること:
-#   - Python の試験(Windows の上で。標準入出力のやりとりは OS で違いが出やすい)
-#   - Rust の試験
+# 確かめること(ラインPCと同じ Windows の上で):
+#   - Python の試験(標準入出力のやりとりは OS で違いが出やすい)
+#   - Rust の試験(外枠の core と窓の側。--workspace)
 #   - 作った exe を本当に起動し、画面が Python から届くこと・ポートで待ち受けないこと・
 #     止めたら Python も終わること(scripts/desktop_smoke.py)
+#   - 標準出力がランチャーのパイプ・bat で取れること(contract/stdout_probe.ps1)と、
+#     連携契約 v1 の確認(contract/contract_check.ps1。原本はランチャーのリポジトリ。直さない)
+#   - ブラウザ版(同じ exe の --browser)の画面を本物のブラウザで押して確かめる(tools/browser_click_check.py)
+#   - メモの未送信の変更を、--stop --force・Python が落ちた・電源が切れた・ポートが変わったときにも
+#     失わないこと(tools/memo_loss_check.py)
+#   - 「試しに起動.bat」の一式が、写しだけで起動・停止できること(tools/make_trial.py)
 name: デスクトップ版(Windows)
 
 on:
@@ -18,7 +25,10 @@ on:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       # Node.js 24 で動く版(Node.js 20 の版は 2026 年に打ち切り。試験 test_ci_workflow で固定)
       - uses: actions/checkout@v5
@@ -31,31 +41,99 @@ jobs:
         run: python -m pip install -r requirements.txt pytest
 
       - name: Python の試験
-        env:
-          PYTHONIOENCODING: utf-8
         run: python -m pytest -q -p no:cacheprovider
 
       - uses: dtolnay/rust-toolchain@stable
+        if: success() || failure()
 
       - uses: Swatinem/rust-cache@v2
+        if: success() || failure()
         with:
           workspaces: src-tauri
 
       - name: Rust の試験
+        if: success() || failure()
         working-directory: src-tauri
-        run: cargo test --release
+        run: cargo test --release --workspace
 
       - name: exe を作る
+        id: build
+        if: success() || failure()
         working-directory: src-tauri
         run: cargo build --release
 
       - name: 作った exe を起動して確かめる
-        env:
-          PYTHONIOENCODING: utf-8
+        if: (success() || failure()) && steps.build.outcome == 'success'
         run: python scripts/desktop_smoke.py --exe src-tauri/target/release/PackagingTool.exe
 
       - uses: actions/upload-artifact@v6
+        if: (success() || failure()) && steps.build.outcome == 'success'
         with:
           name: PackagingTool-windows
           path: src-tauri/target/release/PackagingTool.exe
+          if-no-files-found: error
+
+      # ---- 連携契約 v1(-Modes は省く。既定でデスクトップ版とブラウザ版の両方)
+      # run: の中は英数字だけ(Actions の一時スクリプトは BOM が無く、日本語が化ける)
+      - name: 標準出力がパイプと bat で取れる(契約 2・8)
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        shell: powershell
+        env:
+          PACKAGING_TOOL_QUIET: "1"
+          PACKAGING_TOOL_ROOT: ${{ github.workspace }}
+          PACKAGING_TOOL_LOCAL_DIR: ${{ runner.temp }}\probe
+        run: |
+          New-Item -ItemType Directory -Force dist-probe | Out-Null
+          Copy-Item src-tauri/target/release/PackagingTool.exe dist-probe/
+          Copy-Item launcher_*.bat dist-probe/
+          powershell -NoProfile -ExecutionPolicy Bypass -File contract/stdout_probe.ps1 -Dir dist-probe
+          exit $LASTEXITCODE
+
+      - name: 連携契約 v1 の確認(デスクトップ版・ブラウザ版)
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        shell: powershell
+        env:
+          PACKAGING_TOOL_QUIET: "1"
+          PACKAGING_TOOL_LOCAL_DIR: ${{ runner.temp }}\contract
+          LOCALAPPDATA: ${{ runner.temp }}\contract-local
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File contract/contract_check.ps1 -Exe src-tauri/target/release/PackagingTool.exe -AppId nlm.packaging-tool -Strict
+          exit $LASTEXITCODE
+
+      - name: ブラウザの部品を入れる(画面の試験用。配らない)
+        id: pw
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+
+      - name: ブラウザ版の画面を押して確かめる
+        if: (success() || failure()) && steps.pw.outcome == 'success'
+        env:
+          PACKAGING_TOOL_QUIET: "1"
+        run: python tools/browser_click_check.py --exe src-tauri/target/release/PackagingTool.exe
+
+      - name: メモの未送信の変更を失わない(--stop --force・Python が落ちた・電源が切れた・ポートが変わった)
+        if: (success() || failure()) && steps.pw.outcome == 'success'
+        env:
+          PACKAGING_TOOL_QUIET: "1"
+        run: python tools/memo_loss_check.py --exe src-tauri/target/release/PackagingTool.exe
+
+      - name: 試しの一式を作る
+        id: trial
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        run: python tools/make_trial.py --exe src-tauri/target/release/PackagingTool.exe --out trial
+
+      - name: 試しの一式が写しだけで起動・停止できる
+        if: (success() || failure()) && steps.trial.outcome == 'success'
+        env:
+          PACKAGING_TOOL_QUIET: "1"
+          LOCALAPPDATA: ${{ runner.temp }}\trial-home
+        run: python tools/check_trial.py --trial trial
+
+      - uses: actions/upload-artifact@v6
+        if: (success() || failure()) && steps.trial.outcome == 'success'
+        with:
+          name: PackagingTool-trial
+          path: trial
           if-no-files-found: error

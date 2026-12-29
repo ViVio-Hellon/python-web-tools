@@ -40,6 +40,8 @@ sys.path.insert(0, str(ROOT))
 INCLUDE: tuple[str, ...] = (
     "README.md", "requirements.txt",
     "Start.vbs", "start.bat", "stop.bat",
+    # ランチャー(連携契約 v1)の入口。VER4.10.0
+    "launcher_check.bat", "launcher_stop.bat",
     "start_app.py", "server.py", "boot_server.py", "launch_guard.py",
     "process_manager.py",
     # デスクトップ版の入口(exe が子として起動する)
@@ -50,7 +52,7 @@ INCLUDE: tuple[str, ...] = (
 # リポジトリには置くが配らないもの(デスクトップ版の外枠のソースと、それを作る仕組み)。
 # 配るのは作った exe だけ(下の `EXE_NAME`)
 # .claude は Claude Code の開発環境の設定(クラウドのセッション開始時に試験の部品を入れる)。現場には要らない
-DEV_ONLY: tuple[str, ...] = ("src-tauri", ".github", ".claude")
+DEV_ONLY: tuple[str, ...] = ("src-tauri", ".github", ".claude", "contract", "tools")
 
 # デスクトップ版の exe。GitHub Actions(Windows)が作る `PackagingTool.exe` を、
 # 配るときはこの名前でフォルダの直下に置く(押す物が分かる名前にする)
@@ -172,16 +174,15 @@ def build(out: Path, *, with_settings: bool = True, force: bool = False,
     settings_src = ROOT / SETTINGS
     lines = [f"配布用フォルダを作りました: {out}", f"版: VER{_version()}"]
 
-    # デスクトップ版の exe(あれば)。無くてもブラウザ版(Start.vbs)で動く
+    # exe は**必須**(VER4.10.0。窓もブラウザ版も、入口はこの exe 1つ。Start.vbs も exe を呼ぶだけ)
     exe = exe if exe is not None else find_exe()
-    if exe is not None and exe.is_file():
-        shutil.copy2(exe, out / EXE_NAME)
-        lines.append(f"デスクトップ版を入れました: {EXE_NAME}(元: {exe})")
-    else:
-        lines.append("デスクトップ版(exe)は入っていません。GitHub Actions の"
-                     "「デスクトップ版(Windows)」で作った PackagingTool.exe を、"
-                     "ツールのフォルダの直下に置いてから作り直してください"
-                     "(無くてもブラウザ版の Start.vbs で動きます)。")
+    if exe is None or not exe.is_file():
+        shutil.rmtree(out)
+        raise SystemExit("exe がありません。GitHub Actions の「デスクトップ版(Windows)」で作った "
+                         "PackagingTool.exe を、ツールのフォルダの直下に置くか --exe で指定してから作り直してください"
+                         "(VER4.10.0 から、ブラウザ版の Start.vbs も exe を呼びます)。")
+    shutil.copy2(exe, out / EXE_NAME)
+    lines.append(f"exe を入れました: {EXE_NAME}(元: {exe})")
     if with_settings and settings_src.is_dir():
         shutil.copytree(settings_src, out / SETTINGS, ignore=_ignore)
         lines.append(f"{SETTINGS} フォルダを入れました(配った先が起動時に読み込みます):")
@@ -227,7 +228,7 @@ def _memo(lines: list[str]) -> str:
         "  2. Python 3.9 以降と、Flask・waitress が入っているか確かめる",
         "     (入っていなければ: python -m pip install -r requirements.txt)",
         f"  3. {EXE_NAME} で起動する(デスクトップ版。ポートを使いません)。",
-        "     exe が無いとき・動かないときは Start.vbs(ブラウザ版)で起動できます。",
+        "     ブラウザで使うときは Start.vbs(中身は exe --browser)。",
         "     配布設定があれば、このとき読み込みます",
         "  4. 設定画面の「動作」で拠点を選ぶ(拠点はラインごとに違います)",
         "",

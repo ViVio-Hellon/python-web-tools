@@ -1457,6 +1457,10 @@ class RepoRootTests(unittest.TestCase):
     ALLOWED = {
         ".gitattributes", ".gitignore", "README.md", "requirements.txt",
         "Start.vbs", "start.bat", "stop.bat",
+        # ランチャー(連携契約 v1)の入口(VER4.10.0)
+        "launcher_check.bat", "launcher_stop.bat",
+        # 連携契約 v1 の確認(原本はランチャーのリポジトリ)と、試しの一式・Windows の確認の道具。配らない
+        "contract", "tools",
         "start_app.py", "server.py", "boot_server.py", "launch_guard.py",
         "process_manager.py",
         "app", "config", "docs", "packaging_tool", "scripts", "tests",

@@ -862,6 +862,11 @@ async function openSheet(id, { keepSelection = false } = {}) {
     toastError(err);
     return;
   }
+  // 控えは外枠が直接ファイルに書く(Python が落ちても残る)。読むのも外枠の口から(外枠が無いときは Python が答える)
+  try {
+    const kept = (await api.get(`/api/memo/sheets/${id}/backup`)).backup;
+    if (kept && (!data.backup || (Number(kept.at) || 0) >= (Number(data.backup.at) || 0))) data.backup = kept;
+  } catch { /* 読めなければ、シートと一緒に返った控えとブラウザの控えで戻す */ }
   sheet = data;
   cells = new Map(data.cells.map((c) => [key(c.r, c.c), { v: c.v, ...(c.f ? { f: c.f } : {}) }]));
   pending = [];

@@ -40,7 +40,15 @@ sys.path.insert(0, str(_ROOT))
 # 無い ── 分けていたころは、資材の端末で現場のほうを押して
 # 「発注一覧が出ない」を権限の問題として調べることになっていた。
 # **入口を増やすほど、同じ不具合が別の経路に残る。**
-BATCH_FILES = ("start.bat", "stop.bat")
+#
+# VER4.10.0(連携契約 v1)から、どれも中身は `PackagingTool.exe` の呼び出しだけ。ランチャー用の
+# 入口を2本足した(質問も一時停止もせず、exe の終了コードをそのまま返す):
+#
+#   launcher_check.bat … 状態(exe --status --text)
+#   launcher_stop.bat  … 停止(exe --stop。--force を付けて呼ばれれば強制)
+BATCH_FILES = ("start.bat", "stop.bat", "launcher_check.bat", "launcher_stop.bat")
+EXE = "PackagingTool.exe"
+DIST_EXE = "梱包資材総合ツール.exe"
 VBS_FILES = ("Start.vbs",)
 LAUNCH_FILES = BATCH_FILES + VBS_FILES
 
@@ -200,29 +208,17 @@ class BatchTests(unittest.TestCase):
                 self.assertLess(data.find(CHCP.encode("ascii")),
                                 first_non_ascii(data))
 
-    def test_共有フォルダでも移動できる(self) -> None:
-        """`cd /d` は UNCパス(\\\\サーバ\\...)を現在地にできない。
-
-        アプリ本体を共有フォルダに置く運用があるので `pushd` を使う。
-        """
+    def test_exeを置き場所の絶対パスで呼ぶ(self) -> None:
+        """共有フォルダ(UNC)から実行されても動くように、現在地を移さず `%~dp0` で exe を呼ぶ。"""
         for name in BATCH_FILES:
             with self.subTest(name=name):
-                text = read_text(name)
-                self.assertIn('pushd "%~dp0"', text)
-                # 注釈で `cd /d` に触れることはあるので、実行される行だけ見る
-                for lineno, line in enumerate(_commands(text), 1):
-                    self.assertNotIn("cd /d", line,
-                                     f"{name}: cd /d ではUNCパスで動きません")
-
-    def test_pushdとpopdの数が合う(self) -> None:
-        """割り当てたドライブ文字を放置しない。"""
-        for name in BATCH_FILES:
-            with self.subTest(name=name):
-                text = read_text(name)
-                pushd = len(re.findall(r"^\s*pushd\b", text, re.MULTILINE))
-                popd = len(re.findall(r"^\s*popd\b", text, re.MULTILINE))
-                self.assertGreaterEqual(popd, pushd,
-                                        f"{name}: popd が足りません")
+                commands = _commands(read_text(name))
+                # 配る名前(make_dist の EXE_NAME)を先に、Actions が作る名前を次に探す
+                self.assertEqual(commands[commands.index(f'set "EXE=%~dp0{DIST_EXE}"') + 1],
+                                 f'if not exist "%EXE%" set "EXE=%~dp0{EXE}"')
+                for line in commands:
+                    self.assertNotIn("cd /d", line, f"{name}: cd /d ではUNCパスで動きません")
+                    self.assertFalse(re.match(r"python\b", line), f"{name}: Python を直接呼ばない(exe が呼ぶ)")
 
     def test_括弧の中に括弧を書かない(self) -> None:
         """`if ( ... )` の中の `)` はブロックの終わりとして読まれる。
@@ -245,39 +241,26 @@ class BatchTests(unittest.TestCase):
                     depth = max(depth, 0)
 
     def test_失敗したら理由を読ませてから閉じる(self) -> None:
-        """`pause` が無いと、窓が一瞬で消えて何も読めない。"""
-        for name in BATCH_FILES:
+        """`pause` が無いと、窓が一瞬で消えて何も読めない(人が押すものだけ。ランチャー用は止まらない)。"""
+        for name in ("start.bat", "stop.bat"):
             with self.subTest(name=name):
                 self.assertIn("pause", read_text(name))
 
-    def test_呼び出す先が実在する(self) -> None:
-        for name, target in (("start.bat", "start_app.py"),
-                             ("stop.bat", "process_manager.py")):
+    def test_ランチャー用は質問も一時停止もせず終了コードを返す(self) -> None:
+        """連携契約 v1 §8。`start "" /b /wait` で待ち、exe の終了コードをそのまま返す。"""
+        for name, args in (("launcher_check.bat", "--status --text"), ("launcher_stop.bat", "--stop %*")):
             with self.subTest(name=name):
-                self.assertIn(target, read_text(name))
-                self.assertTrue((_ROOT / target).exists())
-
-    def test_起動するモジュールが実在する(self) -> None:
-        """`python -m ...` の綴りを間違えても、実行するまで気づけない。"""
-        import importlib.util
-        for name in BATCH_FILES:
-            for module in re.findall(r"^python -m ([\w.]+)",
-                                     read_text(name), re.MULTILINE):
-                with self.subTest(name=name, module=module):
-                    self.assertIsNotNone(importlib.util.find_spec(module),
-                                         f"{module} がありません")
+                commands = _commands(read_text(name))
+                self.assertIn(f'start "" /b /wait "%EXE%" {args}', commands)
+                self.assertEqual(commands[-1], "exit /b %errorlevel%")
+                self.assertFalse(any("pause" in c or "set /p" in c for c in commands))
 
     def test_モードの対応表を二重に持たない(self) -> None:
-        """バッチ側でモードを解釈しない。
-
-        以前は `start.bat` が `material` / `warehouse` を自前で読み替えて
-        `--mode` を組み立てていた。**同じ対応表が2か所にある**ので、
-        片方だけ直すと資材モードが黙って現場モードで起動する。
-        いまは引数をそのまま `start_app.py` へ渡すだけにしてある。
-        """
+        """バッチ側でモードを解釈しない。どのモードで開くかはアクセス権限マスタが決める。"""
         text = read_text("start.bat")
         self.assertNotIn("set MODE", text)
-        self.assertIn("python start_app.py %*", text)
+        self.assertNotIn("--mode", text)
+        self.assertIn('start "" /b /wait "%EXE%" --browser --console %*', _commands(text))
 
 
 # ==================================================================
@@ -311,13 +294,7 @@ class VbsTests(unittest.TestCase):
             with self.subTest(name=name):
                 text = read_text(name)
                 self.assertIn("FileExists", text)
-                self.assertIn("start_app.py", text)
-
-    def test_pythonwの有無も確かめる(self) -> None:
-        """python はあるのに pythonw が無い入れ方がある。"""
-        for name in VBS_FILES:
-            with self.subTest(name=name):
-                self.assertIn("cmd /c pythonw", read_text(name))
+                self.assertIn(EXE, text)
 
     def test_絶対パスで渡す(self) -> None:
         """共有フォルダから実行されると、作業フォルダ頼みでは見つからない。"""
@@ -368,8 +345,8 @@ class LauncherContractTests(unittest.TestCase):
         VER4.7.0 で一度渡すようにしたが、この理由で戻した。注釈にもその語を書かない。"""
         text = read_text("Start.vbs")
         self.assertNotIn("wscript.arguments", text.lower())
-        run = next(line for line in _commands(text) if line.startswith("cmd = "))
-        self.assertEqual(run, 'cmd = "pythonw " & Chr(34) & script & Chr(34)')
+        run = next(line for line in _commands(text) if line.startswith("shell.Run "))
+        self.assertEqual(run, 'shell.Run Chr(34) & exe & Chr(34) & " --browser", 1, False')
 
     def test_ブラウザを開かない指定を受け付ける(self) -> None:
         """ランチャーはツールのフォルダの .py に `--no-browser` の文字があるかも見る。"""
@@ -383,29 +360,42 @@ class LauncherContractTests(unittest.TestCase):
         self.assertEqual(opened, [False, True])
 
     def test_起動ファイルの隣に止めるファイルがある(self) -> None:
-        """ランチャーは起動ファイルの隣の `stop.bat` を使い、「強制終了する」のときは
-        `--force` を付けて呼ぶ。引数を `process_manager.py` へ渡していること。"""
+        """ランチャーは起動ファイルの隣の `stop.bat` を使い、「強制終了する」のときは `--force` を付けて呼ぶ。
+        引数は exe --stop へそのまま渡す(4.9.10 以前の版が動いていれば exe が process_manager.py に任せる)。"""
         commands = _commands(read_text("stop.bat"))
-        self.assertTrue(any(c.startswith('python "%~dp0process_manager.py" --all %ARGS%')
-                            for c in commands), commands)
+        self.assertIn('start "" /b /wait "%EXE%" --stop %*', commands)
 
-    def test_stop_batは_nopause_と_STOP_NOPAUSE_で一時停止を飛ばす(self) -> None:
+    def test_stop_batは_nopause_と_STOP_NOPAUSE_で一時停止も質問も飛ばす(self) -> None:
         """ランチャー 1.8.9 は STOP_NOPAUSE=1 を付けて呼ぶ。pause はどれもその条件の下に置く(VER4.8.125)。"""
         commands = _commands(read_text("stop.bat"))
-        self.assertIn('set "NOPAUSE=%STOP_NOPAUSE%"', commands)
-        self.assertTrue(any('/i "%~1"=="/nopause"' in c for c in commands))
+        self.assertIn('if "%STOP_NOPAUSE%"=="1" set "NOPAUSE=1"', commands)
+        self.assertTrue(any('/i "%%~A"=="/nopause"' in c for c in commands))
         pauses = [c for c in commands if c.split()[-1].lower() == "pause"]
         self.assertTrue(pauses)
         for line in pauses:
             self.assertEqual(line, 'if not "%NOPAUSE%"=="1" pause')
+        ask = commands.index(next(c for c in commands if c.startswith('set /p "ANSWER=')))
+        self.assertLess(commands.index('if "%NOPAUSE%"=="1" goto :end'), ask, "質問より前に飛ばす")
+
+    def test_stop_batは3のときだけ人に強制終了を訊き_既定はN(self) -> None:
+        """照合報告 8 の決め: 3 が返ったら理由を見せて「強制終了しますか (Y/N)」。Y のときだけ --force。
+        キーを押せない状態(--can-ask が 1)なら訊かずに 3 を返す。"""
+        commands = _commands(read_text("stop.bat"))
+        order = [commands.index(c) for c in (
+            'if not "%CODE%"=="3" goto :failed',
+            'start "" /b /wait "%EXE%" --can-ask',
+            'if errorlevel 1 goto :end',
+            'if /i not "%ANSWER%"=="Y" goto :end',
+            'start "" /b /wait "%EXE%" --stop --force')]
+        self.assertEqual(order, sorted(order))
+        self.assertTrue(any("強制終了しますか (Y/N)" in c for c in commands))
 
     def test_stop_batは戻り値をそのまま返す(self) -> None:
-        """0 = 止めた / 1 = 止められなかった / 3 = 止めなかった(処理中。VER4.8.125。前は 2)。
-        以前は 0 以外を全部 1 にしていた。
-        `endlocal` のあとに `%RC%` を読むと空になるので、同じ行で返す。"""
+        """0 = 止めた / 1 = 止められなかった / 3 = 止めなかった(処理中・未保存)。
+        `endlocal` のあとに `%CODE%` を読むと空になるので、同じ行で返す。"""
         commands = _commands(read_text("stop.bat"))
-        self.assertIn('set "RC=%errorlevel%"', commands)
-        self.assertEqual(commands[-1], "endlocal & exit /b %RC%")
+        self.assertIn('set "CODE=%errorlevel%"', commands)
+        self.assertIn("endlocal & exit /b %CODE%", commands)
 
     def test_appjsonにランチャーが読む値がある(self) -> None:
         """［＋ ツールを追加］が読むアプリID・表示名・ポート(最初の役割)。"""
