@@ -1,0 +1,91 @@
+# Rust 移行台帳(第2段)
+
+最終目標は、梱包資材総合ツールを全部 Rust にして、ラインPC の Python・Flask の有無に左右されなくすることです。
+**一度に置き換えません。** この台帳は、いま何が Python に残っているか、どの単位で切り替えるか、何をもって
+「同じ」と言うかを決めるものです。作りと決まりは Coil-tools の `docs/Rust移行台帳.md` とそろえてあります。
+第2段では**コードを変えていません**(区切りの順番は、直す用事の出方で入れ替えてよい)。
+
+## 1. 切り替えの決まり
+
+1. 振り分け(`src-tauri/core/src/router.rs`)は「Rust にある道は Rust、無ければ Python へ中継」。窓とブラウザ版で同じ
+2. **作業状態の持ち主を2つにしない。** 下の表の「区切り」は、同じ状態(メモリの作業状態・手元DB の表・共有DB)を読み書きする道を
+   まとめたもの。区切りの中は一度に切り替える
+3. 直す用事のあった区切りから切り替える(第3段)。直しと切替を同じ版でするときも、コミットは分ける
+4. 切り替える前に、いまの Python の答えを**見本**として固める(入力 → 応答の本文・手元DB・帳票の HTML)。Rust の答えと1文字ずつ比べる
+5. 切り替えた版では、Python の側の処理を**1版だけ残す**(戻せるように)。次の版で消す
+6. app_id・保存先・DB の形・画面・帳票・印刷の位置は変えない。Access は cscript → VBScript → ADODB → ACE のまま
+   (Rust から同じ `.vbs` を起こす)。ラインPC の Python に追加の部品は要らないまま
+7. **別の PC で現場と資材が同時に動くときの、共有DBへの書き込みの守り**(書き込みの錠・送り直しの順番・重複の除き方)は、
+   区切りをまたいで1か所に置き、切り替えた区切りも同じものを使う(Python と Rust が別々に守りを持たない)
+
+## 2. いまの大きさ(VER4.10.0。試験を除く .py の行数)
+
+| まとまり | 行数 | 主なもの |
+|---|---|---|
+| 業務の処理(`packaging_tool/`) | 約 49,300 | 選定・配置・取り込み・書き戻し・倉庫連携・権限・管理者以外停止 |
+| 画面の道(`app/`) | 約 15,000 | 16 の Blueprint(ルート)・画面の組み立て |
+| 試験(`tests/`) | 160 ファイル・約 4,600 件 | VBA の結果との照合・見本・画面の流れ |
+
+画面の JS・CSS・テンプレートの見た目は移しません(HTML を組み立てる側だけが Rust になる)。
+
+## 3. 区切り(切り替える単位)
+
+「重さ」は 小・中・大。「見本」は、同じ結果かを確かめるために今あるもの。
+
+### 済んでいるもの(第1段。VER4.10.0)
+
+| 番号 | 中身 | いまの場所 |
+|---|---|---|
+| 済1 | 窓・帳票の窓・起動・2つ目の判断・`--status`・`--stop`・通知(連携契約 v1) | `src-tauri/src/` `src-tauri/core/` |
+| 済2 | ブラウザ版の待ち受け・Host・Origin・Sec-Fetch-Site の確認・合言葉の付け足し | `web.rs` `router.rs` |
+| 済3 | メモの未送信の変更の控え(書く・読む・ブラウザからの移し) | `memo.rs` |
+
+### 土台(どの機能より先に要る)
+
+| 番号 | 中身 | 道 | Python の元 | 状態の持ち主 | 見本 | 重さ |
+|---|---|---|---|---|---|---|
+| 土1 | 数の丸め・文字の扱い(VBA の決まり) | なし(部品) | `vba_compat.py` ほか | なし | `test_no_truncation` `test_board_selection_algorithm`(VBA の丸め) | 小 |
+| 土2 | 取り込み元の読み方(第1・第2パス・3回見る・写してから読む) | なし(部品) | `source_db.py` `sync_sources.py` `lot_first_failures.py` | `%TEMP%` の写し | `test_source_db*` `test_lot_second_dir` `test_unreadable` | 中 |
+| 土3 | 手元DB の開き方・壊れたときの戻し方・表の形 | なし(部品) | `db.py` `master_schema.py` | 手元DB | `test_db*` `test_pattern_sync` | 中 |
+| 土4 | ログ・操作の記録・エラーの記録 | `/log` `/api/log/*` `/api/trace/*` `/api/client-error` | `logging_utils.py` `trace_log.py` `user_log.py` | ログのファイル | `test_log*` `test_trace*` `test_freeze_guard` | 中 |
+| 土5 | 設定・配布設定・管理パスワードの照合・権限(値は文書・コードに書かない) | なし(部品) | `user_settings.py` `distribution.py` `access_control.py` `auth_state.py` | 設定 JSON・共有のマスタ | `test_settings*` `test_access*` `test_auth_state` | 中 |
+| 土6 | **共有DBへの書き込みの守り**(送り直し・重複の除き・書き込みの錠) | なし(部品) | `outbox_sync.py` `sync_writeback.py` `dedupe.py` | 手元DB の送り箱・共有DB | `test_outbox*` `test_data_sync` `test_dedupe*` `test_board_usage_shared` | 大 |
+
+### 業務の区切り
+
+| 番号 | 中身 | 道 | Python の元 | 状態の持ち主 | 見本 | 重さ |
+|---|---|---|---|---|---|---|
+| 業1 | マスタを見る・直す(マスタ管理) | `/api/master/*` | `master_admin.py` `master_common.py` | 共有のマスタ | `test_master*` | 中 |
+| 業2 | 取り込み(起動時・手で・記録) | `/api/settings/import*` `/report/import-diag` | `sync_import.py` `import_specs.py` `data_sync.py` `import_diag.py` | 手元DB の台帳・マスタの表 | `test_import*` `test_sync*` | 大 |
+| 業3 | Lot 一覧・予定ロット・Lot 印刷 | `/lot` `/api/lot/*` `/report/<name>`(Lot) | `lot_service.py` `lot_query.py` `lot_plans.py` `reports.py` `printing.py` | 手元DB・共有の予定 | `test_web_lot*` `test_lot*` `test_report*` `test_print*` | 大 |
+| 業4 | 資材選択(パレット・ふた・板・角材・特例) | `/selection` `/api/selection/*` | `selection_session.py` `pallet_service.py` `board_selection_*.py` `special_packaging.py` `fit_setting.py` | **メモリの作業状態**と手元DB | **VBA との照合の試験**・`test_web_selection` `test_selection*` `test_board*` | 大 |
+| 業5 | 配置(配置図・自動配置・印刷) | `/layout` `/api/layout/*` | `layout_session.py` `placement_*.py` `tiling_algorithm.py` | **メモリの作業状態**(保存していない図) | `test_web_layout` `test_placement_*` `test_tiling*` `test_unsaved_maps` | 大 |
+| 業6 | パレット選定の別枠 | `/pallet-fit` `/api/pallet-fit/*` | `pallet_threshold.py` `pallet_list.py` | 手元DB | `test_web_pallet_fit` | 中 |
+| 業7 | 簡易在庫・保管位置マップ | `/inventory` `/api/inventory/*` | `location_service.py` `pallet_map_session.py` `map_data.py` | **メモリの作業状態**(保存していない図)・共有 | `test_web_inventory` `test_location*` `test_pallet_map` `test_map_*` | 中 |
+| 業8 | 倉庫連携(発注・受払・切断依頼・コメント) | `/warehouse` `/api/warehouse/*` `/report/cut-sent/*` | `warehouse_service.py` `cut_requests.py` `work_context.py` | 手元DB の送り箱・共有DB | `test_web_warehouse` `test_warehouse*` `test_cut*` | 大 |
+| 業9 | 包装仕様書 | `/api/spec-sheet/*` | `spec_sheet.py` | 共有の画像 | `test_spec_sheet*` | 小 |
+| 業10 | メモ(シート・印刷) | `/memo` `/api/memo/*`(控えは済3) | `memo_store.py` | 手元DB | `test_memo*` | 小 |
+| 業11 | 作業済みの印(日報) | なし(取り込みの中) | `nippou_done.py` | all-tools の日報DB | `test_nippou_done` | 小 |
+| 業12 | 表を持ってくる(Access の変換) | `/api/settings/table-bring*` | `table_bring.py`(`.vbs` はそのまま) | 一時ファイル | `test_bundled_access_reader` `test_converter_children` `test_table_*` | 中 |
+
+### 最後に残るもの(画面の組み立てと起動の中身)
+
+| 番号 | 中身 | 道 | Python の元 | 重さ |
+|---|---|---|---|---|
+| 終1 | 管理者以外停止・止めてよいかの判定・自動終了 | `/api/control/stop` `/api/alive` `/api/shutdown` | `remote_stop.py` `stop_keep.py` `control_state.py` `idle_exit.py` | 中 |
+| 終2 | 画面の組み立て(テンプレート)・設定画面・待機画面・モードの切替 | `/settings` `/` `/api/mode` `/api/health` | `app/` `boot_server.py` `boot_screen.py` `shell.py` | 大 |
+| 終3 | Python をやめる(bridge.py・start_app.py・launch_guard.py・process_manager.py を消す) | なし | 起動まわり | 中 |
+
+## 4. 区切り方の案(順番)
+
+1. **土1・土3・土4**(部品だけ。道が無いので画面は変わらない)
+2. **業10・業9・業11**(小さく、状態の持ち主が手元DB だけ)で、切り替えの手順(見本・1版残す)を固める
+3. **土6** を先に移してから **業8・業2**(共有DB へ書くものは守りを1か所にしてから)
+4. **業3・業6・業1**
+5. **業4・業5・業7**(メモリの作業状態を持つもの。区切りの中を一度に)
+6. **土2・土5・業12・終1・終2・終3**
+
+## 5. 実機で見ること(区切りごと)
+
+- 見本との1文字ずつの照合は試験で。帳票の印刷の位置は、ライン PC のプリンタで1枚刷って前の版と重ねる
+- 共有DB へ書く区切り(土6・業2・業8)は、別の PC で現場と資材を同時に動かして、書き込みがぶつからないこと
