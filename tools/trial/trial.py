@@ -46,7 +46,13 @@ MAX_FILE = 300 * 1024 * 1024
 
 
 def say(text: str) -> None:
-    print(text, flush=True)
+    try:
+        print(text, flush=True)
+    except UnicodeEncodeError:
+        # コンソールが日本語を出せない(英語の Windows など)。表示できない字は置き換えて続ける
+        data = (text + "\n").encode(sys.stdout.encoding or "ascii", "replace")
+        sys.stdout.buffer.write(data)
+        sys.stdout.flush()
 
 
 def local_copy() -> Path:
