@@ -41,11 +41,20 @@ def main(argv=None) -> int:
     for k in [k for k in env if k.startswith("PACKAGING_TOOL_") and k != "PACKAGING_TOOL_QUIET"]:
         env.pop(k)
     if os.name == "nt":
-        run = ["cmd", "/c", str(trial / "試しに起動.bat"), "--browser"]
+        # ダブルクリックと同じ形(引用の付け方は cmd の決まりどおり。Coil-tools の check_windows と同じ)
+        run = 'cmd.exe /d /s /c ""%s" --browser"' % (trial / "試しに起動.bat")
     else:
         run = [sys.executable, str(trial / "中身" / "trial.py"), "--browser"]
-    first = subprocess.run(run, env=env, cwd=str(trial), capture_output=True, timeout=600)
-    print(first.stdout.decode("cp932" if os.name == "nt" else "utf-8", "replace"))
+    with tempfile.TemporaryFile() as out:
+        first = subprocess.run(run, env=env, cwd=str(trial), stdin=subprocess.DEVNULL, stdout=out,
+                               stderr=subprocess.STDOUT, timeout=600)
+        out.seek(0)
+        data = out.read()
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        text = data.decode("cp932", "replace")
+    print(f"試しに起動(戻り値 {first.returncode}):\n{text}")
     status_cmd = [sys.executable, str(trial / "中身" / "trial.py"), "--status"]
     ok = False
     for _ in range(150):
@@ -60,6 +69,10 @@ def main(argv=None) -> int:
     after = {**digest(home), **digest(share)}
     same = before == after
     print("[OK]" if same else "[NG]", "元の設定と共有のファイルは変わっていない")
+    conf = trial / "試し用データ" / "手元の写し" / "PackagingTool" / "data" / "user_config.json"
+    if not conf.is_file():
+        print("[NG] 写しの設定がありません:", conf)
+        return 1
     copied = json.loads((trial / "試し用データ" / "手元の写し" / "PackagingTool" / "data" / "user_config.json")
                         .read_text(encoding="utf-8"))
     inside = all(str(trial / "試し用データ") in str(copied[k])

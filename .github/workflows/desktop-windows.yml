@@ -28,7 +28,6 @@ jobs:
     timeout-minutes: 90
     env:
       PYTHONIOENCODING: utf-8
-      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       # Node.js 24 で動く版(Node.js 20 の版は 2026 年に打ち切り。試験 test_ci_workflow で固定)
       - uses: actions/checkout@v5
