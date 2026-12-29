@@ -36,7 +36,8 @@ def main(argv=None) -> int:
     (share / "梱包資材マスタ.sqlite3").write_bytes(b"sample")
     (home / "PackagingTool" / "data" / "user_config.json").write_text(json.dumps(
         {"master_db_dir": str(share), "lot_db_dir": str(share), "auto_import_on_start": False}), encoding="utf-8")
-    before = {**digest(home), **digest(share)}
+    # 比べるのはツールの設定と共有だけ(開いたブラウザは仮の LOCALAPPDATA に自分の作業ファイルを書く)
+    before = {**digest(home / "PackagingTool"), **digest(share)}
     env = dict(os.environ, LOCALAPPDATA=str(home), XDG_DATA_HOME=str(home), PACKAGING_TOOL_QUIET="1")
     for k in [k for k in env if k.startswith("PACKAGING_TOOL_") and k != "PACKAGING_TOOL_QUIET"]:
         env.pop(k)
@@ -66,7 +67,7 @@ def main(argv=None) -> int:
     stop = subprocess.run([sys.executable, str(trial / "中身" / "trial.py"), "--stop", "--force"],
                           env=env, capture_output=True, timeout=120)
     print("[OK]" if stop.returncode == 0 else "[NG]", "止めた", stop.returncode)
-    after = {**digest(home), **digest(share)}
+    after = {**digest(home / "PackagingTool"), **digest(share)}
     same = before == after
     print("[OK]" if same else "[NG]", "元の設定と共有のファイルは変わっていない")
     conf = trial / "試し用データ" / "手元の写し" / "PackagingTool" / "data" / "user_config.json"
