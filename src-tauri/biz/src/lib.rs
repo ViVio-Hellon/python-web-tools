@@ -18,3 +18,6 @@ pub mod sqlite_util;
 pub mod source_db;
 pub mod sync_sources;
 pub mod lot_first_failures;
+// 土3 手元DB(元: packaging_tool/db.py)
+pub mod local_db;
+pub mod sqlite_toolkit;

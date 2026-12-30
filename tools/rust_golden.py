@@ -416,10 +416,235 @@ def source_quote(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
+# ------------------------------------------------------------------
+# 土3 手元DB(packaging_tool/db.py)
+# ------------------------------------------------------------------
+DATA = ROOT / "src-tauri" / "biz" / "data"
+
+
+def local_schema_data() -> dict:
+    """Rust 版が持つ手元DB の決まりのデータ(初期値・あとから足す列・表の作り方)。Python の定数から作る。
+
+    **Rust の側のデータ**(src-tauri/biz/data/local_schema.json)。Python の値を直したら作り直す
+    (`--check` が食い違いを見つける)。schema.sql は同じファイルを Rust がそのまま読む。
+    """
+    import sqlite3
+
+    from packaging_tool import (config, db, kanban_shelves as ks, memo_store, outbox_sync, outsource_rules,
+                                pallet_limit_rules as pl, pallet_threshold, pattern_store, protec_rules, sync_writeback)
+
+    def rows(seq):
+        return [[[k, enc(v)] for k, v in r.items()] for r in seq]
+
+    seeds = [{"table": n, "quote": "[]", "rows": rows(r)} for n, r in pallet_threshold.SEED.items()]
+    seeds.append({"table": protec_rules.TABLE, "quote": '"', "rows": rows(protec_rules.SEED)})
+    seeds.append({"table": pl.TABLE, "quote": '"', "rows": rows(pl.SEED)})
+    seeds.append({"table": ks.TABLE, "quote": '"', "rows": rows(ks.SEED)})
+    seeds.append({"group": "outsource", "table": outsource_rules.TABLE, "quote": '"', "rows": rows(outsource_rules.SEED)})
+    seeds.append({"group": "outsource", "table": outsource_rules.DETAIL_TABLE, "quote": '"',
+                  "rows": rows(outsource_rules.DETAIL_SEED)})
+    # 表を作る文(pattern_store・memo_store の ensure_tables が流すもの)
+    traced: list = []
+    conn = sqlite3.connect(":memory:")
+    conn.set_trace_callback(traced.append)
+    pattern_store.ensure_tables(conn)
+    pattern_ddl = [s for s in traced if s.lstrip().upper().startswith("CREATE")]
+    traced.clear()
+    memo_store.ensure_tables(conn)
+    memo_ddl = [s for s in traced if s.lstrip().upper().startswith("CREATE")]
+    conn.close()
+    return {
+        "seeds": seeds,
+        "pattern_ddl": pattern_ddl,
+        "memo_ddl": memo_ddl,
+        "order_added_columns": [list(x) for x in db._ORDER_ADDED_COLUMNS],
+        "writeback": [[s.sqlite_table, s.origin_column, s.key_column] for s in sync_writeback.WRITEBACK_SPECS],
+        "sync_log_table": outbox_sync.SYNC_LOG_TABLE, "sync_done": outbox_sync.SYNC_DONE,
+        "origin_local": outbox_sync.ORIGIN_LOCAL, "origin_imported": outbox_sync.ORIGIN_IMPORTED,
+        "pallet_limit": {"table": pl.TABLE, "added": [list(x) for x in pl.ADDED_COLUMNS],
+                         "new": pl.DELIVERY_COLUMN, "old": pl.OLD_DELIVERY_COLUMN},
+        "kanban": {"table": ks.TABLE, "added": [list(x) for x in ks.ADDED_COLUMNS], "l1_4_8_68": ks.L1_SHELVES_4_8_68,
+                   "l1": ks.L1_SHELVES, "l1_remark": ks.SEED[0]["備考"], "added_rows": rows(ks.ADDED_ROWS)},
+        "lot_plan_table": config.TBL_LOT_PLAN,
+        "provisional": [[old, getattr(config, attr), attr == "TBL_PT_HEADER"]
+                        for old, attr in pattern_store._PROVISIONAL_NAMES.items()],
+        "pt_format_ver": config.PT_FORMAT_VER,
+    }
+
+
+# 古い形の手元DB の作り方(apply_schema が作り直す・足す場面)
+OLD_SHAPES = {
+    "新しく作る": [],
+    "古い仕掛ロット": ['CREATE TABLE "仕掛ロット" (ロット番号 TEXT PRIMARY KEY, x)', "INSERT INTO \"仕掛ロット\" VALUES ('L1', 1)"],
+    "列の足りない仕掛ロット": ['CREATE TABLE "仕掛ロット" (管理番号 INTEGER PRIMARY KEY, ロット番号 TEXT)'],
+    "古い仕掛引当": ['CREATE TABLE "仕掛引当" (引当番号 REAL, 検査番号 TEXT)'],
+    "古いボード使用実績": [
+        'CREATE TABLE "ボード使用実績" (ボード幅 INTEGER, ボード丈 INTEGER, ボードタイプ TEXT, 使用回数 INTEGER, 最終使用日時 TEXT)',
+        "INSERT INTO \"ボード使用実績\" VALUES (900, 1800, 'A', 3, '2026-01-02 03:04:05')",
+        "INSERT INTO \"ボード使用実績\" VALUES (900, 1800, 'B', 0, '2026-01-02 03:04:05')"],
+    "古いコメント既読": ['CREATE TABLE "発注コメント既読" (コメントID INTEGER PRIMARY KEY)',
+                       'INSERT INTO "発注コメント既読" VALUES (5)', 'INSERT INTO "発注コメント既読" VALUES (9)'],
+    "列の足りない注文管理": ['CREATE TABLE "資材パレット注文管理" (管理番号 INTEGER PRIMARY KEY AUTOINCREMENT, ロット番号 TEXT)',
+                          "INSERT INTO \"資材パレット注文管理\" (ロット番号) VALUES ('L9')"],
+    "納入先の列が2つ": None,     # 下で作る(パレット限定条件の今の列 + 納入先)
+    "納入先だけ": None,
+    "前の版の看板置き場": None,
+    "仮の名前の実績": None,
+}
+
+
+def golden_local_db(many: int) -> dict:
+    import sqlite3
+    from datetime import datetime as real_datetime
+
+    from packaging_tool import db, kanban_shelves as ks, pallet_limit_rules as pl
+
+    data = local_schema_data()
+    base = Path(tempfile.mkdtemp(prefix="pt-local-"))
+    # 今の形の表の定義(古い形を作るのに使う)
+    fresh = sqlite3.connect(":memory:")
+    db.apply_schema(fresh)
+
+    def ddl_of(table):
+        return fresh.execute("SELECT sql FROM sqlite_master WHERE name = ?", (table,)).fetchone()[0]
+
+    shapes = dict(OLD_SHAPES)
+    limit_cols = [r[1] for r in fresh.execute(f'PRAGMA table_info("{pl.TABLE}")')]
+    base_cols = [c for c in limit_cols if c not in {x for x, _ in pl.ADDED_COLUMNS}]
+    cols_sql = ", ".join(f'"{c}"' for c in base_cols)
+    shapes["納入先の列が2つ"] = [
+        f'CREATE TABLE "{pl.TABLE}" ({cols_sql}, "納入先名称" TEXT, "納入先" TEXT)',
+        f'INSERT INTO "{pl.TABLE}" ("納入先名称", "納入先") VALUES (NULL, \'A社\')',
+        f'INSERT INTO "{pl.TABLE}" ("納入先名称", "納入先") VALUES (\'B社\', \'C社\')',
+        f'INSERT INTO "{pl.TABLE}" ("納入先名称", "納入先") VALUES (\'\', \'\')']
+    shapes["納入先だけ"] = [f'CREATE TABLE "{pl.TABLE}" ({cols_sql}, "納入先" TEXT)',
+                          f'INSERT INTO "{pl.TABLE}" ("納入先") VALUES (\'D社\')']
+    kcols = [r[1] for r in fresh.execute(f'PRAGMA table_info("{ks.TABLE}")') if r[1] not in ("幅", "丈")]
+    kcols_sql = ", ".join(f'"{c}"' if c != "ID" else '"ID" INTEGER PRIMARY KEY AUTOINCREMENT' for c in kcols)
+    shapes["前の版の看板置き場"] = [
+        f'CREATE TABLE "{ks.TABLE}" ({kcols_sql})',
+        f'INSERT INTO "{ks.TABLE}" ("看板", "資材の注記", "置き場") VALUES (\'看板_L1\', \'\', \'{ks.L1_SHELVES_4_8_68}\')',
+        f'INSERT INTO "{ks.TABLE}" ("看板", "資材の注記", "置き場") VALUES (\'看板_ＬＶＣ\', NULL, \'lblItem23\')',
+        f'INSERT INTO "{ks.TABLE}" ("看板", "資材の注記", "置き場") VALUES (\'看板_L1\', \'大板棚\', \'lblItem14\')']
+    header = ddl_of("パレット実績ヘッダ").replace('"パレット実績ヘッダ"', '"実績ヘッダ"', 1)
+    if '"実績ヘッダ"' not in header:
+        header = header.replace("パレット実績ヘッダ", "実績ヘッダ", 1)
+    shapes["仮の名前の実績"] = [header, 'INSERT INTO "実績ヘッダ" (実績ID, 取込元実績ID, 保存形式) VALUES (3, 77, 1)']
+
+    def dump(conn):
+        out = []
+        for name, kind, sql in conn.execute(
+                "SELECT name, type, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name"):
+            item = {"name": name, "type": kind, "sql": sql}
+            if kind == "table":
+                cur = conn.execute(f'SELECT * FROM "{name}" ORDER BY rowid')
+                item["rows"] = [[enc(v) for v in r] for r in cur.fetchall()]
+            out.append(item)
+        return out
+
+    cases = []
+    for name, sqls in shapes.items():
+        conn = sqlite3.connect(":memory:")
+        for sql in sqls:
+            conn.execute(sql)
+        conn.commit()
+        try:
+            db.apply_schema(conn)
+            error = None
+        except sqlite3.Error as exc:                # 作れない古い形は、そこで止まる(止まり方も同じにする)
+            error = str(exc)
+        again = dump(conn)
+        if error is None:
+            db.apply_schema(conn)                   # 2回流しても変わらない
+        cases.append({"name": name, "sql": sqls, "error": error, "dump": again, "same_twice": dump(conn) == again})
+        conn.close()
+
+    # 壊れた手元DB: 退けて作り直す(時刻を決める)
+    class Fake(real_datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return real_datetime(2026, 12, 30, 9, 8, 7)
+
+    import datetime as dt_mod
+    saved = dt_mod.datetime
+    dt_mod.datetime = Fake
+    broken = []
+    try:
+        for label, raw in (("壊れている", b"not a database at all, really" * 10), ("正しい", None), ("空", b"")):
+            path = base / f"{label}.db"
+            if raw is not None:
+                path.write_bytes(raw)
+                Path(str(path) + "-wal").write_bytes(b"x")
+            try:
+                said = db.prepare(path)
+            except Exception as exc:                # noqa: BLE001
+                said = {"err": str(exc)}
+            left = sorted(p.name for p in base.iterdir() if p.name.startswith(label))
+            broken.append({"label": label, "raw": None if raw is None else raw.hex(), "said": said, "files": left})
+    finally:
+        dt_mod.datetime = saved
+    corrupt = [[m, db.is_corrupt(sqlite3.DatabaseError(m))] for m in
+               ("file is not a database", "database disk image is malformed", "malformed database schema (x)",
+                "file is encrypted or is not a database", "database is locked", "no such table: x")]
+    return {"cases": cases, "broken": broken, "corrupt": corrupt}
+
+
+def golden_kit(many: int) -> dict:
+    """手元DB の読み書きの手助け(packaging_tool/sqlite_toolkit.py)。"""
+    import sqlite3
+
+    from packaging_tool import sqlite_toolkit as kit
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    first = ["CREATE TABLE t (id INTEGER PRIMARY KEY, 名 TEXT UNIQUE, 値 REAL)", "INSERT INTO t VALUES (1, 'あ', 1.5)",
+             "INSERT INTO t VALUES (2, 'い', NULL)"]
+    for sql in first:
+        conn.execute(sql)
+    conn.commit()
+    R = dict(max_retry=0, retry_wait_sec=0)
+
+    def ex(r):
+        return [r.ok, r.rowcount, r.error]
+    ops = []
+    for how, *a in [["insert", {"名": "う", "値": 3}], ["insert", {"名": "う", "値": 3}], ["insert", {"無い列": 1}],
+                    ["key", "id", 1, {"値": 9.5, "名": "え"}], ["key", "id", 99, {"値": 1}], ["key", "id", 2, {"名": "う"}],
+                    ["where", "値 > ?", [5], {"値": 0}], ["where", "無い = 1", [], {"値": 0}],
+                    ["exec", "DELETE FROM t WHERE 名 = ?", ["え"]], ["exec", "CREATE TABLE u (x)", []],
+                    ["exec", "壊れた文", []], ["all", "SELECT * FROM t ORDER BY id", []], ["all", "SELECT * FROM t WHERE id > 50", []],
+                    ["all", "SELECT * FROM 無い", []], ["one", "SELECT 名, 値 FROM t ORDER BY id DESC", []],
+                    ["one", "SELECT 名 FROM t WHERE 0", []]]:
+        if how == "insert":
+            r = ex(kit.insert_record(conn, "t", a[0], **R))
+        elif how == "key":
+            u = kit.update_record(conn, "t", a[0], a[1], a[2], **R)
+            r = [u.ok, u.rowcount, u.reason, u.error]
+        elif how == "where":
+            u = kit.update_record(conn, "t", "", None, a[2], where_clause=a[0], where_params=a[1], **R)
+            r = [u.ok, u.rowcount, u.reason, u.error]
+        elif how == "exec":
+            r = ex(kit.execute_with_retry(conn, a[0], a[1], **R))
+        elif how == "all":
+            rows = kit.fetch_all(conn, a[0], a[1], **R)
+            r = None if rows is None else [[list(x) for x in dict(row).items()] for row in rows]
+        else:
+            row = kit.fetch_one(conn, a[0], a[1], **R)
+            r = None if row is None else [list(x) for x in dict(row).items()]
+        ops.append([enc([how] + a), enc(r)])
+    conn.close()
+    marks = ["file is not a database", "database disk image is malformed", "database is locked",
+             "database table is locked", "DATABASE IS BUSY", "no such table: t", "disk I/O error"]
+    locks = [[m, kit.is_lock_error(sqlite3.OperationalError(m))] for m in marks]
+    texts = ["", "a\tb", "a\r\nb", "a\rb\nc", "  前後  ", "\t\n", "改行\n\nふたつ", "\u3000全角\u3000"]
+    sanitize = [[s, kit.sanitize_for_db(s)] for s in texts]
+    return {"first": first, "ops": ops, "locks": locks, "sanitize": sanitize}
+
+
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
     "土2_取り込み元.json": golden_sources,
     "土2_選び方.json": golden_pick,
+    "土3_手元DB.json": golden_local_db,
+    "土3_読み書き.json": golden_kit,
 }
 
 
@@ -442,9 +667,18 @@ def main(argv=None) -> int:
     if args.check:
         bad = [name for name, data in made.items()
                if not (OUT / name).is_file() or (OUT / name).read_text(encoding="utf-8").replace("\r\n", "\n") != dump(data)]
+        data_file = DATA / "local_schema.json"
+        if not data_file.is_file() or data_file.read_text(encoding="utf-8").replace("\r\n", "\n") != dump(local_schema_data()):
+            bad.append("data/local_schema.json(Rust の側のデータ)")
         for name in bad:
             print("見本と Python の答えが違います:", name)
         return 1 if bad else 0
+    data_text = dump(local_schema_data())
+    if args.check:
+        pass
+    elif not args.out:
+        DATA.mkdir(parents=True, exist_ok=True)
+        (DATA / "local_schema.json").write_text(data_text, encoding="utf-8", newline="\n")
     out.mkdir(parents=True, exist_ok=True)
     for name, data in made.items():
         (out / name).write_text(dump(data), encoding="utf-8", newline="\n")

@@ -25,3 +25,5 @@
 
 # Rust の見本(tools/rust_golden.py が LF で書く)。Windows でも LF のまま取り出す
 src-tauri/biz/tests/golden/*.json text eol=lf
+
+src-tauri/biz/data/*.json text eol=lf

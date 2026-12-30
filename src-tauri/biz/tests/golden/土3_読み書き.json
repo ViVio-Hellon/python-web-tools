@@ -1,0 +1,319 @@
+{
+ "first": [
+  "CREATE TABLE t (id INTEGER PRIMARY KEY, 名 TEXT UNIQUE, 値 REAL)",
+  "INSERT INTO t VALUES (1, 'あ', 1.5)",
+  "INSERT INTO t VALUES (2, 'い', NULL)"
+ ],
+ "ops": [
+  [
+   [
+    "insert",
+    {
+     "名": "う",
+     "値": 3
+    }
+   ],
+   [
+    true,
+    1,
+    null
+   ]
+  ],
+  [
+   [
+    "insert",
+    {
+     "名": "う",
+     "値": 3
+    }
+   ],
+   [
+    false,
+    0,
+    "UNIQUE constraint failed: t.名"
+   ]
+  ],
+  [
+   [
+    "insert",
+    {
+     "無い列": 1
+    }
+   ],
+   [
+    false,
+    0,
+    "table t has no column named 無い列"
+   ]
+  ],
+  [
+   [
+    "key",
+    "id",
+    1,
+    {
+     "値": {
+      "f": "9.5"
+     },
+     "名": "え"
+    }
+   ],
+   [
+    true,
+    1,
+    "success",
+    null
+   ]
+  ],
+  [
+   [
+    "key",
+    "id",
+    99,
+    {
+     "値": 1
+    }
+   ],
+   [
+    false,
+    0,
+    "not_found",
+    null
+   ]
+  ],
+  [
+   [
+    "key",
+    "id",
+    2,
+    {
+     "名": "う"
+    }
+   ],
+   [
+    false,
+    0,
+    "error",
+    "UNIQUE constraint failed: t.名"
+   ]
+  ],
+  [
+   [
+    "where",
+    "値 > ?",
+    [
+     5
+    ],
+    {
+     "値": 0
+    }
+   ],
+   [
+    true,
+    1,
+    "success",
+    null
+   ]
+  ],
+  [
+   [
+    "where",
+    "無い = 1",
+    [],
+    {
+     "値": 0
+    }
+   ],
+   [
+    false,
+    0,
+    "error",
+    "no such column: 無い"
+   ]
+  ],
+  [
+   [
+    "exec",
+    "DELETE FROM t WHERE 名 = ?",
+    [
+     "え"
+    ]
+   ],
+   [
+    true,
+    1,
+    null
+   ]
+  ],
+  [
+   [
+    "exec",
+    "CREATE TABLE u (x)",
+    []
+   ],
+   [
+    true,
+    -1,
+    null
+   ]
+  ],
+  [
+   [
+    "exec",
+    "壊れた文",
+    []
+   ],
+   [
+    false,
+    0,
+    "near \"壊れた文\": syntax error"
+   ]
+  ],
+  [
+   [
+    "all",
+    "SELECT * FROM t ORDER BY id",
+    []
+   ],
+   [
+    [
+     [
+      "id",
+      2
+     ],
+     [
+      "名",
+      "い"
+     ],
+     [
+      "値",
+      null
+     ]
+    ],
+    [
+     [
+      "id",
+      3
+     ],
+     [
+      "名",
+      "う"
+     ],
+     [
+      "値",
+      {
+       "f": "3.0"
+      }
+     ]
+    ]
+   ]
+  ],
+  [
+   [
+    "all",
+    "SELECT * FROM t WHERE id > 50",
+    []
+   ],
+   []
+  ],
+  [
+   [
+    "all",
+    "SELECT * FROM 無い",
+    []
+   ],
+   null
+  ],
+  [
+   [
+    "one",
+    "SELECT 名, 値 FROM t ORDER BY id DESC",
+    []
+   ],
+   [
+    [
+     "名",
+     "う"
+    ],
+    [
+     "値",
+     {
+      "f": "3.0"
+     }
+    ]
+   ]
+  ],
+  [
+   [
+    "one",
+    "SELECT 名 FROM t WHERE 0",
+    []
+   ],
+   null
+  ]
+ ],
+ "locks": [
+  [
+   "file is not a database",
+   false
+  ],
+  [
+   "database disk image is malformed",
+   false
+  ],
+  [
+   "database is locked",
+   true
+  ],
+  [
+   "database table is locked",
+   true
+  ],
+  [
+   "DATABASE IS BUSY",
+   true
+  ],
+  [
+   "no such table: t",
+   false
+  ],
+  [
+   "disk I/O error",
+   false
+  ]
+ ],
+ "sanitize": [
+  [
+   "",
+   ""
+  ],
+  [
+   "a\tb",
+   "a b"
+  ],
+  [
+   "a\r\nb",
+   "a b"
+  ],
+  [
+   "a\rb\nc",
+   "a b c"
+  ],
+  [
+   "  前後  ",
+   "前後"
+  ],
+  [
+   "\t\n",
+   ""
+  ],
+  [
+   "改行\n\nふたつ",
+   "改行  ふたつ"
+  ],
+  [
+   "　全角　",
+   "全角"
+  ]
+ ]
+}

@@ -10,8 +10,10 @@ publish = false
 name = "pt_biz"
 
 [dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 encoding_rs = "0.8"
 # bundled: SQLite を中に持つ(ラインPC に何も足さない)
 rusqlite = { version = "0.32", features = ["bundled"] }
 # preserve_order: 設定の JSON の並びを変えない(Python の json と同じ)
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+unicode-normalization = "0.1"
