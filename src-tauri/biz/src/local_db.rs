@@ -144,7 +144,8 @@ fn q(name: &str) -> String {
 /// 表の形を整える(起動のたびに通る。何度流しても同じ)
 pub fn apply_schema(conn: &Connection) -> Result<(), String> {
     migrate_before_schema(conn)?;
-    conn.execute_batch(SCHEMA_SQL).map_err(e)?;
+    // Python は文字として読む(改行は \n にそろう)。Windows の取り出しで \r\n になっていても同じ形で作る
+    conn.execute_batch(&SCHEMA_SQL.replace("\r\n", "\n")).map_err(e)?;
     migrate_after_schema(conn)?;
     seed_thresholds(conn)
 }

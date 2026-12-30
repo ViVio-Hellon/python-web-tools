@@ -24,7 +24,7 @@ import os
 import random
 import sys
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src-tauri" / "biz" / "tests" / "golden"
@@ -319,7 +319,7 @@ def golden_sources(many: int) -> dict:
                 "duplicate column name: x", "table x already exists", "no such table: x", "no such column: y", "other"]
     kinds = [[m, s.is_lock_error(m), s.is_duplicate_error(m), s.is_already_exists_error(m), s.is_missing_error(m)]
              for m in messages]
-    uris = [[str(p), s.to_uri(Path(p))] for p in ("/tmp/a b/梱包.sqlite3", "/x/%25/y#?.db")]
+    uris = [[str(p), s.to_uri(PurePosixPath(p))] for p in ("/tmp/a b/梱包.sqlite3", "/x/%25/y#?.db")]
     uris_unc = [[p, s.to_uri(Path(p))] for p in ("\\\\srv\\共有\\x.sqlite3", "//srv/share/y z.db")]
     quotes = [[n, s.quote_identifier(n)] for n in ("a", 'we"ird', "日本語", "")]
     return {"sources": SOURCES, "ledger_stems": stems, "files": files, "writes": writes, "stale_write": stale_write,
