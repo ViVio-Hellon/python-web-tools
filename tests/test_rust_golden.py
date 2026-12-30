@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
+@unittest.skipIf(os.name == "nt", "見本は Linux で作る(置き場所の区切りが OS で違う)。Windows では Rust の試験が見本と比べる")
 class RustGoldenTest(unittest.TestCase):
     def test_見本はいまのPythonの答えと同じ(self):
         done = subprocess.run([sys.executable, str(ROOT / "tools" / "rust_golden.py"), "--check"],

@@ -57,7 +57,10 @@ impl Diff {
         Diff(Vec::new())
     }
     pub fn eq(&mut self, what: &str, input: &J, got: J, want: &J) {
-        if &got != want {
+        // 見本は Linux で作る。Windows では置き場所の区切り(\ と /)だけ違うので、そろえてから比べる
+        let same = &got == want
+            || (cfg!(windows) && got.to_string().replace("\\\\", "/") == want.to_string().replace("\\\\", "/"));
+        if !same {
             self.0.push(format!("{what}({input}): Rust {got} / Python {want}"));
         }
     }
