@@ -639,12 +639,212 @@ def golden_kit(many: int) -> dict:
     return {"first": first, "ops": ops, "locks": locks, "sanitize": sanitize}
 
 
+# ------------------------------------------------------------------
+# 土4 ログ・エラーの記録
+# ------------------------------------------------------------------
+def golden_logs(many: int) -> dict:
+    import logging as lg
+    from datetime import date, datetime
+
+    from packaging_tool import config, log_names as ln, logging_utils as lu, trace_log as tl, user_log as ul
+
+    out: dict = {}
+    out["safe"] = [[n, ln.safe(n)] for n in ["PC01", "a/b:c*?\"<>|d", "", "  ", " 端末 ", "x\\y"]]
+    d, w = date(2026, 12, 30), datetime(2026, 12, 30, 9, 8, 7)
+    out["names"] = {"day": ln.day_log(d, "PC1"), "error": ln.error_log(w, "PC1"), "diag": ln.diag_log(d, "PC1"),
+                    "old_day": ln.old_day_log(d)}
+    names = ["packagingtool_PC1_20261230.log", "packagingtool_P_C_1_20261230.log", "packagingtool_取り込み診断_PC1_20261230.log",
+             "packagingtool_エラー記録_PC1_202612.jsonl", "packagingtool_PC1_2026123.log", "packagingtool__20261230.log",
+             "packagingtool_エラー記録_PC1_20261230.log", "packaging_tool_20261230.log", "取り込み診断_20261230.log",
+             "packaging_tool_取り込み診断_20261230.log", "エラー記録_202612.jsonl", "packaging_tool_エラー記録_202612.jsonl",
+             "packagingtool_PC1_２０２６１２３０.log", "other_PC1_20261230.log", "packagingtool_PC1_20261230.log.bak"]
+    pats = {"Day": (ln.NEW_DAY, ln.OLD_DAY), "Diag": (ln.NEW_DIAG, ln.OLD_DIAG), "Error": (ln.NEW_ERROR, ln.OLD_ERROR)}
+    match = []
+    for n in names:
+        row = {"name": n}
+        for k, (new, old) in pats.items():
+            m = new.match(n)
+            row[k] = [[m.group("pc"), m.groups()[-1]] if m else None, (old.match(n).groups()[-1] if old.match(n) else None)]
+        match.append(row)
+    out["match"] = match
+
+    # 1行の形
+    fmt = lg.Formatter(lu.LINE_FORMAT, lu.DATE_FORMAT)
+    lines = []
+    for level, op_id, ref, msg in [(lg.INFO, "", "", "ふつう"), (lg.WARNING, "a1b2c3", "", "操作つき"),
+                                   (lg.ERROR, "a1b2c3", "E261230-090807-ab", "エラー\n2行目"), (lg.ERROR, "", "E1-x", "番号だけ")]:
+        rec = lg.LogRecord("packaging_tool.x", level, "f.py", 1, msg, None, None)
+        rec.created = w.timestamp()
+        rec.msecs = 0
+        rec.op_id = op_id
+        rec.ref = ref
+        rec.recent_lines = []
+        lu._OpFilter().filter(rec)
+        lines.append({"level": lg.getLevelName(level), "op_id": op_id, "ref": ref, "message": msg, "line": fmt.format(rec)})
+    out["lines"] = lines
+
+    # エラーの番号(乱数は決めた並びにする)
+    seq = iter(["0a", "0a", "ff", "10", "0a"] + [f"{i:02x}" for i in range(256)] + ["0a0b", "0a0b", "0c0d"])
+    saved = lu.secrets.token_hex
+    widths = []
+
+    def fake(n):
+        widths.append(n)
+        return next(seq)
+    lu.secrets.token_hex = fake
+    lu._refs_used.clear()
+    refs = [lu.new_error_ref(datetime(2026, 12, 30, 9, 8, 7)) for _ in range(3)]
+    refs += [lu.new_error_ref(datetime(2026, 12, 30, 9, 8, 8))]
+    for _ in range(255):
+        lu.new_error_ref(datetime(2026, 12, 30, 9, 9, 0))
+    refs += [lu.new_error_ref(datetime(2026, 12, 30, 9, 9, 0)), lu.new_error_ref(datetime(2026, 12, 30, 9, 9, 0))]
+    lu.secrets.token_hex = saved
+    picks = list(widths)
+    out["refs"] = {"picks": ["0a", "0a", "ff", "10", "0a"] + [f"{i:02x}" for i in range(256)] + ["0a0b", "0a0b", "0c0d"],
+                   "widths": picks, "refs": refs}
+
+    # エラー記録の1件
+    base = Path(tempfile.mkdtemp(prefix="pt-log-"))
+    handler = lu._ErrorRecordHandler()
+    # 身元(PC・利用者・版)は端末で変わるので、決めた値にする
+    lu._who = lambda: {"pc": "PC1", "login": "u1", "version": "9.9.9"}
+    who = lu._who()
+    entries = []
+    for i, (level, kind, keep, detail, op, recent) in enumerate([
+            (lg.ERROR, "", False, "", {"id": "a1", "path": "/api/x", "method": "POST"}, ["前の行", "E26-x を含む行"]),
+            (lg.WARNING, "共有を読めない(切り分け)", True, "細かく", {}, []),
+            (lg.ERROR, "業務", False, "x\ty", None, ["r%d" % k for k in range(60)])]):
+        rec = lg.LogRecord("packaging_tool.y", level, "f.py", 1, "起きた: %s", ("値",), None)
+        rec.created = w.timestamp()
+        rec.ref = "E26-x"
+        rec.kind = kind
+        rec.keep = keep
+        rec.detail = detail
+        rec.recent_lines = recent
+        if op is not None:
+            rec.operation = op
+        rec.log_dir = base / f"e{i}"
+        (base / f"e{i}").mkdir()
+        handler.emit(rec)
+        text = next((base / f"e{i}").iterdir()).read_text(encoding="utf-8")
+        entries.append({"level": lg.getLevelName(level), "kind": kind, "error": level >= lg.ERROR, "detail": detail,
+                        "operation": op or {}, "recent": recent, "line": text.rstrip("\n")})
+    out["entries"] = {"who": [[k, v] for k, v in who.items()], "items": entries}
+
+    # どこを見るか・古いものを消す・読む
+    local = base / "local" / "logs" / "packagingtool"
+    shared_base = base / "共有ログ"
+    active = shared_base / "packagingtool"
+    for folder in (local, active, local.parent, shared_base / "PC1", shared_base / "packaging_tool" / "PC1",
+                   shared_base / "packaging_tool" / "PC2"):
+        folder.mkdir(parents=True, exist_ok=True)
+    files = {
+        active: ["packagingtool_PC1_20261230.log", "packagingtool_PC2_20261230.log", "packagingtool_PC1_20260901.log",
+                 "packagingtool_エラー記録_PC1_202612.jsonl", "packagingtool_エラー記録_PC2_202612.jsonl",
+                 "packagingtool_エラー記録_PC1_202411.jsonl", "packagingtool_エラー記録_PC1_202412.jsonl",
+                 "packagingtool_エラー記録_PC1_202510.jsonl", "packagingtool_エラー記録_PC1_202511.jsonl",
+                 "packagingtool_取り込み診断_PC1_20260930.log", "packagingtool_取り込み診断_PC1_20261001.log"],
+        local: ["packagingtool_PC1_20261229.log", "packagingtool_エラー記録_PC1_202612.jsonl"],
+        local.parent: ["packaging_tool_20260101.log", "エラー記録_202612.jsonl"],
+        shared_base / "packaging_tool" / "PC2": ["エラー記録_202612.jsonl"],
+    }
+    rec = lambda ref, at, **kw: json.dumps({"ref": ref, "at": at, **kw}, ensure_ascii=False)   # noqa: E731
+    bodies = {
+        "packagingtool_エラー記録_PC1_202612.jsonl": "\n".join([
+            rec("E1", "2026/12/30 09:00:00", message="一つ目\n続き", where="packaging_tool.a", level="ERROR",
+                operation={"id": "op1", "path": "/api/lot", "method": "GET"}, detail="詳しく", recent=["a", "b"]),
+            "書きかけ{", rec("E2", "2026/12/30 09:00:00", message="同じ時刻", level="WARNING", operation={"client": 1, "page": "/lot"}),
+            json.dumps({"ref": "", "at": "x"}), rec("E3", "2026/12/29 10:00:00", kind="注意", operation={"job": "取り込み"},
+                                                    message="パスワード", detail="token が見えた")]) + "\n",
+        "packagingtool_エラー記録_PC2_202612.jsonl": rec("E9", "2026/12/30 10:00:00", message="ほかの端末") + "\n",
+        "エラー記録_202612.jsonl": rec("E5", "2026/12/28 08:00:00", message="前の場所", pc="PCX") + "\r\n",
+        "packagingtool_PC1_20261230.log": "2026/12/30 08:59:59 | packaging_tool.a | INFO | [op1] 操作 GET /api/lot → 200 (5ms)\n"
+                                         "2026/12/30 09:00:00 | packaging_tool.a | ERROR | [op1] <E1> 一つ目\n"
+                                         "2026/12/30 09:00:01 | packaging_tool.a | INFO | [op2] ほか\n",
+    }
+    for folder, names_ in files.items():
+        for n in names_:
+            (folder / n).write_text(bodies.get(n, rec("Eold-" + n[-14:-6], "2024/11/01 00:00:00")), encoding="utf-8")
+    config.LOG_DIR = local
+    config._active_log_dir = active
+    tl.configured_text = lambda: str(shared_base)
+    ln._pc_cache = "PC1"
+
+    def places():
+        return {"current": str(config.log_dir()), "default": str(config.LOG_DIR), "shared": config._active_log_dir is not None,
+                "configured_base": str(tl._configured_base()) if tl._configured_base() else None, "pc": "PC1"}
+
+    def rel(v):
+        if isinstance(v, str):
+            return v.replace(str(base), "<D>")
+        if isinstance(v, list):
+            return [rel(x) for x in v]
+        if isinstance(v, dict):
+            return {k: rel(x) for k, x in v.items()}
+        return v
+    lu.flush_logs = lambda timeout=2.0: True
+    out["places"] = rel(places())
+    out["sources"] = {str(e): rel([[str(s.folder), s.new, s.pc] for s in tl.sources(everyone=e)]) for e in (False, True)}
+    out["records"] = rel(tl._read_records(True))
+    out["records_mine"] = rel(tl._read_records(False))
+    out["list"] = {q: rel([i.to_dict() for i in tl.list_errors(everyone=True, query=q)]) for q in ("", "ＰＣ２", "token", "注意", "無い")}
+    out["list_limit"] = rel([i.to_dict() for i in tl.list_errors(everyone=True, limit=2)])
+    found = tl.find_error("E1")
+    out["find"] = rel(found)
+    out["op_lines_limit"] = tl.operation_lines({"operation": {"id": "op1"}, "at": "2026/12/30 09:00:00",
+                                                "_folder": str(active), "_log_pc": "PC1"}, limit=1)
+    out["why"] = [tl.why_why_text(r) for r in tl._read_records(True)]
+    out["prune"] = sorted(tl.prune(date(2026, 12, 30)))
+    out["after_prune"] = rel(sorted(str(p.relative_to(base)) for p in base.rglob("*") if p.is_file()))
+
+    values = [None, "", {}, [], 0, False, "短い", "長" * 130, {"password": "x", "Token": 1, "名": "あ" * 200, "深": {"a": {"b": {"c": {"d": {"e": 1}}}}}},
+              list(range(25)), {"pw_old": 1, "暗証番号": 2, "ok": [1.5, None, True]}, "x" * 700, [{"secret": 1}] * 3]
+    out["mask"] = [[enc(v), enc(tl.mask_input(v)), tl.describe_input(v)] for v in values]
+    log_lines = [
+        "2026/12/30 08:00:00 | packaging_tool.app | INFO | 起動: 版 4.10.0 / ...",
+        "2026/12/30 08:00:05 | packaging_tool.app | INFO | [ab12] 操作 GET /api/lot/list?x=1 → 200 (1500ms)",
+        "2026/12/30 08:00:06 | packaging_tool.app | INFO | [ab13] 操作 GET /api/lot/list → 200 (20ms)",
+        "2026/12/30 08:00:07 | packaging_tool.app | INFO | [ab14] 操作 GET /api/lot/list → 200 (2500ms)",
+        "2026/12/30 08:00:08 | packaging_tool.app | INFO | 断り POST /api/settings/save → 403 拒否 (3000ms)",
+        "2026/12/30 08:00:09 | packaging_tool.app | INFO | [ab15] 操作 POST /selection → 200 (999ms)",
+        "2026/12/30 08:10:00 | packaging_tool.app | INFO | 起動: 版 4.10.0",
+        "2026/12/30 08:10:05 | packaging_tool.app | INFO | 操作 GET /report/plan → 200 (1200ms)",
+        "2026/12/30 08:10:05 | packaging_tool.app | INFO | 操作 PUT /x → 200 (1200ms)",
+        "壊れた行", "2026/12/30 08:10:06 | a b | INFO | 操作 GET /y → 200 (1200ms)",
+        "2026/12/30 08:10:07 | packaging_tool.app | INFO | 操作 GET /api/warehouse/refresh → 200 (abcms)",
+    ]
+    slow_path = config.log_dir() / ln.day_log(date(2026, 12, 31), "PC1")
+    slow_path.write_text("\n".join(log_lines) + "\n", encoding="utf-8")
+    out["slow"] = {"lines": log_lines, "result": tl.slow_operations(date(2026, 12, 31)),
+                   "result_500": tl.slow_operations(date(2026, 12, 31), threshold_ms=500, limit=2)}
+    out["slow_none"] = tl.slow_operations(date(2026, 1, 1))
+
+    # 利用者向けの記録
+    ul._IDENTITY = ("u1", "PC1")
+    log = ul.UserLog(max_entries=3)
+    steps = []
+    for text_ in ["一", "二", "三", "四", "五"]:
+        log.log(text_, emphasis=text_ == "三")
+        steps.append([e.text for e in log.entries])
+    rl = ul.UserLog()
+    rej = ul.RejectLog(rl, limit=2)
+    for i in range(5):
+        rej.log(f"却下{i}")
+    rej.flush("却下")
+    rej.flush("却下")
+    out["user_log"] = {"steps": steps, "text": log.text, "last_seq": log.last_seq,
+                       "since": [e.seq for e in log.entries_since(3)], "who": [e.who() for e in log.entries],
+                       "rejects": [e.text for e in rl.entries]}
+    return out
+
+
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
     "土2_取り込み元.json": golden_sources,
     "土2_選び方.json": golden_pick,
     "土3_手元DB.json": golden_local_db,
     "土3_読み書き.json": golden_kit,
+    "土4_ログ.json": golden_logs,
 }
 
 

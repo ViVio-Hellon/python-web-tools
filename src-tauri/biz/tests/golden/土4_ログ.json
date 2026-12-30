@@ -1,0 +1,1925 @@
+{
+ "safe": [
+  [
+   "PC01",
+   "PC01"
+  ],
+  [
+   "a/b:c*?\"<>|d",
+   "a_b_c______d"
+  ],
+  [
+   "",
+   "この端末"
+  ],
+  [
+   "  ",
+   "この端末"
+  ],
+  [
+   " 端末 ",
+   "端末"
+  ],
+  [
+   "x\\y",
+   "x_y"
+  ]
+ ],
+ "names": {
+  "day": "packagingtool_PC1_20261230.log",
+  "error": "packagingtool_エラー記録_PC1_202612.jsonl",
+  "diag": "packagingtool_取り込み診断_PC1_20261230.log",
+  "old_day": "packaging_tool_20261230.log"
+ },
+ "match": [
+  {
+   "name": "packagingtool_PC1_20261230.log",
+   "Day": [
+    [
+     "PC1",
+     "20261230"
+    ],
+    null
+   ],
+   "Diag": [
+    null,
+    null
+   ],
+   "Error": [
+    null,
+    null
+   ]
+  },
+  {
+   "name": "packagingtool_P_C_1_20261230.log",
+   "Day": [
+    [
+     "P_C_1",
+     "20261230"
+    ],
+    null
+   ],
+   "Diag": [
+    null,
+    null
+   ],
+   "Error": [
+    null,
+    null
+   ]
+  },
+  {
+   "name": "packagingtool_取り込み診断_PC1_20261230.log",
+   "Day": [
+    null,
+    null
+   ],
+   "Diag": [
+    [
+     "PC1",
+     "20261230"
+    ],
+    null
+   ],
+   "Error": [
+    null,
+    null
+   ]
+  },
+  {
+   "name": "packagingtool_エラー記録_PC1_202612.jsonl",
+   "Day": [
+    null,
+    null
+   ],
+   "Diag": [
+    null,
+    null
+   ],
+   "Error": [
+    [
+     "PC1",
+     "202612"
+    ],
+    null
+   ]
+  },
+  {
+   "name": "packagingtool_PC1_2026123.log",
+   "Day": [
+    null,
+    null
+   ],
+   "Diag": [
+    null,
+    null
+   ],
+   "Error": [
+    null,
+    null
+   ]
+  },
+  {
+   "name": "packagingtool__20261230.log",
+   "Day": [
+    null,
+    null
+   ],
+   "Diag": [
+    null,
+    null
+   ],
+   "Error": [
+    null,
+    null
+   ]
+  },
+  {
+   "name": "packagingtool_エラー記録_PC1_20261230.log",
+   "Day": [
+    null,
+    null
+   ],
+   "Diag": [
+    null,
+    null
+   ],
+   "Error": [
+    null,
+    null
+   ]
+  },
+  {
+   "name": "packaging_tool_20261230.log",
+   "Day": [
+    null,
+    "20261230"
+   ],
+   "Diag": [
+    null,
+    null
+   ],
+   "Error": [
+    null,
+    null
+   ]
+  },
+  {
+   "name": "取り込み診断_20261230.log",
+   "Day": [
+    null,
+    null
+   ],
+   "Diag": [
+    null,
+    "20261230"
+   ],
+   "Error": [
+    null,
+    null
+   ]
+  },
+  {
+   "name": "packaging_tool_取り込み診断_20261230.log",
+   "Day": [
+    null,
+    null
+   ],
+   "Diag": [
+    null,
+    "20261230"
+   ],
+   "Error": [
+    null,
+    null
+   ]
+  },
+  {
+   "name": "エラー記録_202612.jsonl",
+   "Day": [
+    null,
+    null
+   ],
+   "Diag": [
+    null,
+    null
+   ],
+   "Error": [
+    null,
+    "202612"
+   ]
+  },
+  {
+   "name": "packaging_tool_エラー記録_202612.jsonl",
+   "Day": [
+    null,
+    null
+   ],
+   "Diag": [
+    null,
+    null
+   ],
+   "Error": [
+    null,
+    "202612"
+   ]
+  },
+  {
+   "name": "packagingtool_PC1_２０２６１２３０.log",
+   "Day": [
+    [
+     "PC1",
+     "２０２６１２３０"
+    ],
+    null
+   ],
+   "Diag": [
+    null,
+    null
+   ],
+   "Error": [
+    null,
+    null
+   ]
+  },
+  {
+   "name": "other_PC1_20261230.log",
+   "Day": [
+    null,
+    null
+   ],
+   "Diag": [
+    null,
+    null
+   ],
+   "Error": [
+    null,
+    null
+   ]
+  },
+  {
+   "name": "packagingtool_PC1_20261230.log.bak",
+   "Day": [
+    null,
+    null
+   ],
+   "Diag": [
+    null,
+    null
+   ],
+   "Error": [
+    null,
+    null
+   ]
+  }
+ ],
+ "lines": [
+  {
+   "level": "INFO",
+   "op_id": "",
+   "ref": "",
+   "message": "ふつう",
+   "line": "2026/12/30 09:08:07 | packaging_tool.x | INFO | ふつう"
+  },
+  {
+   "level": "WARNING",
+   "op_id": "a1b2c3",
+   "ref": "",
+   "message": "操作つき",
+   "line": "2026/12/30 09:08:07 | packaging_tool.x | WARNING | [a1b2c3] 操作つき"
+  },
+  {
+   "level": "ERROR",
+   "op_id": "a1b2c3",
+   "ref": "E261230-090807-ab",
+   "message": "エラー\n2行目",
+   "line": "2026/12/30 09:08:07 | packaging_tool.x | ERROR | [a1b2c3] <E261230-090807-ab> エラー\n2行目"
+  },
+  {
+   "level": "ERROR",
+   "op_id": "",
+   "ref": "E1-x",
+   "message": "番号だけ",
+   "line": "2026/12/30 09:08:07 | packaging_tool.x | ERROR | <E1-x> 番号だけ"
+  }
+ ],
+ "refs": {
+  "picks": [
+   "0a",
+   "0a",
+   "ff",
+   "10",
+   "0a",
+   "00",
+   "01",
+   "02",
+   "03",
+   "04",
+   "05",
+   "06",
+   "07",
+   "08",
+   "09",
+   "0a",
+   "0b",
+   "0c",
+   "0d",
+   "0e",
+   "0f",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15",
+   "16",
+   "17",
+   "18",
+   "19",
+   "1a",
+   "1b",
+   "1c",
+   "1d",
+   "1e",
+   "1f",
+   "20",
+   "21",
+   "22",
+   "23",
+   "24",
+   "25",
+   "26",
+   "27",
+   "28",
+   "29",
+   "2a",
+   "2b",
+   "2c",
+   "2d",
+   "2e",
+   "2f",
+   "30",
+   "31",
+   "32",
+   "33",
+   "34",
+   "35",
+   "36",
+   "37",
+   "38",
+   "39",
+   "3a",
+   "3b",
+   "3c",
+   "3d",
+   "3e",
+   "3f",
+   "40",
+   "41",
+   "42",
+   "43",
+   "44",
+   "45",
+   "46",
+   "47",
+   "48",
+   "49",
+   "4a",
+   "4b",
+   "4c",
+   "4d",
+   "4e",
+   "4f",
+   "50",
+   "51",
+   "52",
+   "53",
+   "54",
+   "55",
+   "56",
+   "57",
+   "58",
+   "59",
+   "5a",
+   "5b",
+   "5c",
+   "5d",
+   "5e",
+   "5f",
+   "60",
+   "61",
+   "62",
+   "63",
+   "64",
+   "65",
+   "66",
+   "67",
+   "68",
+   "69",
+   "6a",
+   "6b",
+   "6c",
+   "6d",
+   "6e",
+   "6f",
+   "70",
+   "71",
+   "72",
+   "73",
+   "74",
+   "75",
+   "76",
+   "77",
+   "78",
+   "79",
+   "7a",
+   "7b",
+   "7c",
+   "7d",
+   "7e",
+   "7f",
+   "80",
+   "81",
+   "82",
+   "83",
+   "84",
+   "85",
+   "86",
+   "87",
+   "88",
+   "89",
+   "8a",
+   "8b",
+   "8c",
+   "8d",
+   "8e",
+   "8f",
+   "90",
+   "91",
+   "92",
+   "93",
+   "94",
+   "95",
+   "96",
+   "97",
+   "98",
+   "99",
+   "9a",
+   "9b",
+   "9c",
+   "9d",
+   "9e",
+   "9f",
+   "a0",
+   "a1",
+   "a2",
+   "a3",
+   "a4",
+   "a5",
+   "a6",
+   "a7",
+   "a8",
+   "a9",
+   "aa",
+   "ab",
+   "ac",
+   "ad",
+   "ae",
+   "af",
+   "b0",
+   "b1",
+   "b2",
+   "b3",
+   "b4",
+   "b5",
+   "b6",
+   "b7",
+   "b8",
+   "b9",
+   "ba",
+   "bb",
+   "bc",
+   "bd",
+   "be",
+   "bf",
+   "c0",
+   "c1",
+   "c2",
+   "c3",
+   "c4",
+   "c5",
+   "c6",
+   "c7",
+   "c8",
+   "c9",
+   "ca",
+   "cb",
+   "cc",
+   "cd",
+   "ce",
+   "cf",
+   "d0",
+   "d1",
+   "d2",
+   "d3",
+   "d4",
+   "d5",
+   "d6",
+   "d7",
+   "d8",
+   "d9",
+   "da",
+   "db",
+   "dc",
+   "dd",
+   "de",
+   "df",
+   "e0",
+   "e1",
+   "e2",
+   "e3",
+   "e4",
+   "e5",
+   "e6",
+   "e7",
+   "e8",
+   "e9",
+   "ea",
+   "eb",
+   "ec",
+   "ed",
+   "ee",
+   "ef",
+   "f0",
+   "f1",
+   "f2",
+   "f3",
+   "f4",
+   "f5",
+   "f6",
+   "f7",
+   "f8",
+   "f9",
+   "fa",
+   "fb",
+   "fc",
+   "fd",
+   "fe",
+   "ff",
+   "0a0b",
+   "0a0b",
+   "0c0d"
+  ],
+  "widths": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   2
+  ],
+  "refs": [
+   "E261230-090807-0a",
+   "E261230-090807-ff",
+   "E261230-090807-10",
+   "E261230-090808-0a",
+   "E261230-090900-ff",
+   "E261230-090900-0a0b"
+  ]
+ },
+ "entries": {
+  "who": [
+   [
+    "pc",
+    "PC1"
+   ],
+   [
+    "login",
+    "u1"
+   ],
+   [
+    "version",
+    "9.9.9"
+   ]
+  ],
+  "items": [
+   {
+    "level": "ERROR",
+    "kind": "",
+    "error": true,
+    "detail": "",
+    "operation": {
+     "id": "a1",
+     "path": "/api/x",
+     "method": "POST"
+    },
+    "recent": [
+     "前の行",
+     "E26-x を含む行"
+    ],
+    "line": "{\"ref\": \"E26-x\", \"at\": \"2026/12/30 09:08:07\", \"level\": \"ERROR\", \"kind\": \"エラー\", \"where\": \"packaging_tool.y\", \"message\": \"起きた: 値\", \"detail\": \"\", \"operation\": {\"id\": \"a1\", \"path\": \"/api/x\", \"method\": \"POST\"}, \"recent\": [\"前の行\"], \"pc\": \"PC1\", \"login\": \"u1\", \"version\": \"9.9.9\"}"
+   },
+   {
+    "level": "WARNING",
+    "kind": "共有を読めない(切り分け)",
+    "error": false,
+    "detail": "細かく",
+    "operation": {},
+    "recent": [],
+    "line": "{\"ref\": \"E26-x\", \"at\": \"2026/12/30 09:08:07\", \"level\": \"WARNING\", \"kind\": \"共有を読めない(切り分け)\", \"where\": \"packaging_tool.y\", \"message\": \"起きた: 値\", \"detail\": \"細かく\", \"operation\": {}, \"recent\": [], \"pc\": \"PC1\", \"login\": \"u1\", \"version\": \"9.9.9\"}"
+   },
+   {
+    "level": "ERROR",
+    "kind": "業務",
+    "error": true,
+    "detail": "x\ty",
+    "operation": {},
+    "recent": [
+     "r0",
+     "r1",
+     "r2",
+     "r3",
+     "r4",
+     "r5",
+     "r6",
+     "r7",
+     "r8",
+     "r9",
+     "r10",
+     "r11",
+     "r12",
+     "r13",
+     "r14",
+     "r15",
+     "r16",
+     "r17",
+     "r18",
+     "r19",
+     "r20",
+     "r21",
+     "r22",
+     "r23",
+     "r24",
+     "r25",
+     "r26",
+     "r27",
+     "r28",
+     "r29",
+     "r30",
+     "r31",
+     "r32",
+     "r33",
+     "r34",
+     "r35",
+     "r36",
+     "r37",
+     "r38",
+     "r39",
+     "r40",
+     "r41",
+     "r42",
+     "r43",
+     "r44",
+     "r45",
+     "r46",
+     "r47",
+     "r48",
+     "r49",
+     "r50",
+     "r51",
+     "r52",
+     "r53",
+     "r54",
+     "r55",
+     "r56",
+     "r57",
+     "r58",
+     "r59"
+    ],
+    "line": "{\"ref\": \"E26-x\", \"at\": \"2026/12/30 09:08:07\", \"level\": \"ERROR\", \"kind\": \"業務\", \"where\": \"packaging_tool.y\", \"message\": \"起きた: 値\", \"detail\": \"x\\ty\", \"operation\": {}, \"recent\": [\"r20\", \"r21\", \"r22\", \"r23\", \"r24\", \"r25\", \"r26\", \"r27\", \"r28\", \"r29\", \"r30\", \"r31\", \"r32\", \"r33\", \"r34\", \"r35\", \"r36\", \"r37\", \"r38\", \"r39\", \"r40\", \"r41\", \"r42\", \"r43\", \"r44\", \"r45\", \"r46\", \"r47\", \"r48\", \"r49\", \"r50\", \"r51\", \"r52\", \"r53\", \"r54\", \"r55\", \"r56\", \"r57\", \"r58\", \"r59\"], \"pc\": \"PC1\", \"login\": \"u1\", \"version\": \"9.9.9\"}"
+   }
+  ]
+ },
+ "places": {
+  "current": "<D>/共有ログ/packagingtool",
+  "default": "<D>/local/logs/packagingtool",
+  "shared": true,
+  "configured_base": "<D>/共有ログ",
+  "pc": "PC1"
+ },
+ "sources": {
+  "False": [
+   [
+    "<D>/共有ログ/packagingtool",
+    true,
+    "PC1"
+   ],
+   [
+    "<D>/local/logs/packagingtool",
+    true,
+    "PC1"
+   ],
+   [
+    "<D>/local/logs",
+    false,
+    "PC1"
+   ],
+   [
+    "<D>/共有ログ/PC1",
+    false,
+    "PC1"
+   ],
+   [
+    "<D>/共有ログ/packaging_tool/PC1",
+    false,
+    "PC1"
+   ]
+  ],
+  "True": [
+   [
+    "<D>/共有ログ/packagingtool",
+    true,
+    ""
+   ],
+   [
+    "<D>/local/logs/packagingtool",
+    true,
+    "PC1"
+   ],
+   [
+    "<D>/local/logs",
+    false,
+    "PC1"
+   ],
+   [
+    "<D>/共有ログ/PC1",
+    false,
+    "PC1"
+   ],
+   [
+    "<D>/共有ログ/packaging_tool/PC1",
+    false,
+    "PC1"
+   ],
+   [
+    "<D>/共有ログ/packaging_tool/PC2",
+    false,
+    "PC2"
+   ]
+  ]
+ },
+ "records": [
+  {
+   "ref": "E9",
+   "at": "2026/12/30 10:00:00",
+   "message": "ほかの端末",
+   "pc": "PC2",
+   "_folder": "<D>/共有ログ/packagingtool",
+   "_log_pc": "PC2",
+   "_log_new": true
+  },
+  {
+   "ref": "E2",
+   "at": "2026/12/30 09:00:00",
+   "message": "同じ時刻",
+   "level": "WARNING",
+   "operation": {
+    "client": 1,
+    "page": "/lot"
+   },
+   "pc": "PC1",
+   "_folder": "<D>/local/logs/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  },
+  {
+   "ref": "E1",
+   "at": "2026/12/30 09:00:00",
+   "message": "一つ目\n続き",
+   "where": "packaging_tool.a",
+   "level": "ERROR",
+   "operation": {
+    "id": "op1",
+    "path": "/api/lot",
+    "method": "GET"
+   },
+   "detail": "詳しく",
+   "recent": [
+    "a",
+    "b"
+   ],
+   "pc": "PC1",
+   "_folder": "<D>/local/logs/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  },
+  {
+   "ref": "E2",
+   "at": "2026/12/30 09:00:00",
+   "message": "同じ時刻",
+   "level": "WARNING",
+   "operation": {
+    "client": 1,
+    "page": "/lot"
+   },
+   "pc": "PC1",
+   "_folder": "<D>/共有ログ/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  },
+  {
+   "ref": "E1",
+   "at": "2026/12/30 09:00:00",
+   "message": "一つ目\n続き",
+   "where": "packaging_tool.a",
+   "level": "ERROR",
+   "operation": {
+    "id": "op1",
+    "path": "/api/lot",
+    "method": "GET"
+   },
+   "detail": "詳しく",
+   "recent": [
+    "a",
+    "b"
+   ],
+   "pc": "PC1",
+   "_folder": "<D>/共有ログ/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  },
+  {
+   "ref": "E3",
+   "at": "2026/12/29 10:00:00",
+   "kind": "注意",
+   "operation": {
+    "job": "取り込み"
+   },
+   "message": "パスワード",
+   "detail": "token が見えた",
+   "pc": "PC1",
+   "_folder": "<D>/local/logs/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  },
+  {
+   "ref": "E3",
+   "at": "2026/12/29 10:00:00",
+   "kind": "注意",
+   "operation": {
+    "job": "取り込み"
+   },
+   "message": "パスワード",
+   "detail": "token が見えた",
+   "pc": "PC1",
+   "_folder": "<D>/共有ログ/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  },
+  {
+   "ref": "E5",
+   "at": "2026/12/28 08:00:00",
+   "message": "前の場所",
+   "pc": "PCX",
+   "_folder": "<D>/共有ログ/packaging_tool/PC2",
+   "_log_pc": "PC2",
+   "_log_new": false
+  },
+  {
+   "ref": "E5",
+   "at": "2026/12/28 08:00:00",
+   "message": "前の場所",
+   "pc": "PCX",
+   "_folder": "<D>/local/logs",
+   "_log_pc": "PC1",
+   "_log_new": false
+  },
+  {
+   "ref": "Eold-1_202510",
+   "at": "2024/11/01 00:00:00",
+   "pc": "PC1",
+   "_folder": "<D>/共有ログ/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  },
+  {
+   "ref": "Eold-1_202511",
+   "at": "2024/11/01 00:00:00",
+   "pc": "PC1",
+   "_folder": "<D>/共有ログ/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  }
+ ],
+ "records_mine": [
+  {
+   "ref": "E2",
+   "at": "2026/12/30 09:00:00",
+   "message": "同じ時刻",
+   "level": "WARNING",
+   "operation": {
+    "client": 1,
+    "page": "/lot"
+   },
+   "pc": "PC1",
+   "_folder": "<D>/local/logs/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  },
+  {
+   "ref": "E1",
+   "at": "2026/12/30 09:00:00",
+   "message": "一つ目\n続き",
+   "where": "packaging_tool.a",
+   "level": "ERROR",
+   "operation": {
+    "id": "op1",
+    "path": "/api/lot",
+    "method": "GET"
+   },
+   "detail": "詳しく",
+   "recent": [
+    "a",
+    "b"
+   ],
+   "pc": "PC1",
+   "_folder": "<D>/local/logs/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  },
+  {
+   "ref": "E2",
+   "at": "2026/12/30 09:00:00",
+   "message": "同じ時刻",
+   "level": "WARNING",
+   "operation": {
+    "client": 1,
+    "page": "/lot"
+   },
+   "pc": "PC1",
+   "_folder": "<D>/共有ログ/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  },
+  {
+   "ref": "E1",
+   "at": "2026/12/30 09:00:00",
+   "message": "一つ目\n続き",
+   "where": "packaging_tool.a",
+   "level": "ERROR",
+   "operation": {
+    "id": "op1",
+    "path": "/api/lot",
+    "method": "GET"
+   },
+   "detail": "詳しく",
+   "recent": [
+    "a",
+    "b"
+   ],
+   "pc": "PC1",
+   "_folder": "<D>/共有ログ/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  },
+  {
+   "ref": "E3",
+   "at": "2026/12/29 10:00:00",
+   "kind": "注意",
+   "operation": {
+    "job": "取り込み"
+   },
+   "message": "パスワード",
+   "detail": "token が見えた",
+   "pc": "PC1",
+   "_folder": "<D>/local/logs/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  },
+  {
+   "ref": "E3",
+   "at": "2026/12/29 10:00:00",
+   "kind": "注意",
+   "operation": {
+    "job": "取り込み"
+   },
+   "message": "パスワード",
+   "detail": "token が見えた",
+   "pc": "PC1",
+   "_folder": "<D>/共有ログ/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  },
+  {
+   "ref": "E5",
+   "at": "2026/12/28 08:00:00",
+   "message": "前の場所",
+   "pc": "PCX",
+   "_folder": "<D>/local/logs",
+   "_log_pc": "PC1",
+   "_log_new": false
+  },
+  {
+   "ref": "Eold-1_202510",
+   "at": "2024/11/01 00:00:00",
+   "pc": "PC1",
+   "_folder": "<D>/共有ログ/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  },
+  {
+   "ref": "Eold-1_202511",
+   "at": "2024/11/01 00:00:00",
+   "pc": "PC1",
+   "_folder": "<D>/共有ログ/packagingtool",
+   "_log_pc": "PC1",
+   "_log_new": true
+  }
+ ],
+ "list": {
+  "": [
+   {
+    "ref": "E9",
+    "at": "2026/12/30 10:00:00",
+    "pc": "PC2",
+    "where": "",
+    "message": "ほかの端末",
+    "screen": "",
+    "kind": "エラー"
+   },
+   {
+    "ref": "E2",
+    "at": "2026/12/30 09:00:00",
+    "pc": "PC1",
+    "where": "",
+    "message": "同じ時刻",
+    "screen": "画面: /lot",
+    "kind": "注意"
+   },
+   {
+    "ref": "E1",
+    "at": "2026/12/30 09:00:00",
+    "pc": "PC1",
+    "where": "packaging_tool.a",
+    "message": "一つ目",
+    "screen": "GET /api/lot",
+    "kind": "エラー"
+   },
+   {
+    "ref": "E2",
+    "at": "2026/12/30 09:00:00",
+    "pc": "PC1",
+    "where": "",
+    "message": "同じ時刻",
+    "screen": "画面: /lot",
+    "kind": "注意"
+   },
+   {
+    "ref": "E1",
+    "at": "2026/12/30 09:00:00",
+    "pc": "PC1",
+    "where": "packaging_tool.a",
+    "message": "一つ目",
+    "screen": "GET /api/lot",
+    "kind": "エラー"
+   },
+   {
+    "ref": "E3",
+    "at": "2026/12/29 10:00:00",
+    "pc": "PC1",
+    "where": "",
+    "message": "パスワード",
+    "screen": "処理: 取り込み",
+    "kind": "注意"
+   },
+   {
+    "ref": "E3",
+    "at": "2026/12/29 10:00:00",
+    "pc": "PC1",
+    "where": "",
+    "message": "パスワード",
+    "screen": "処理: 取り込み",
+    "kind": "注意"
+   },
+   {
+    "ref": "E5",
+    "at": "2026/12/28 08:00:00",
+    "pc": "PCX",
+    "where": "",
+    "message": "前の場所",
+    "screen": "",
+    "kind": "エラー"
+   },
+   {
+    "ref": "E5",
+    "at": "2026/12/28 08:00:00",
+    "pc": "PCX",
+    "where": "",
+    "message": "前の場所",
+    "screen": "",
+    "kind": "エラー"
+   },
+   {
+    "ref": "Eold-1_202510",
+    "at": "2024/11/01 00:00:00",
+    "pc": "PC1",
+    "where": "",
+    "message": "",
+    "screen": "",
+    "kind": "エラー"
+   },
+   {
+    "ref": "Eold-1_202511",
+    "at": "2024/11/01 00:00:00",
+    "pc": "PC1",
+    "where": "",
+    "message": "",
+    "screen": "",
+    "kind": "エラー"
+   }
+  ],
+  "ＰＣ２": [],
+  "token": [
+   {
+    "ref": "E3",
+    "at": "2026/12/29 10:00:00",
+    "pc": "PC1",
+    "where": "",
+    "message": "パスワード",
+    "screen": "処理: 取り込み",
+    "kind": "注意"
+   },
+   {
+    "ref": "E3",
+    "at": "2026/12/29 10:00:00",
+    "pc": "PC1",
+    "where": "",
+    "message": "パスワード",
+    "screen": "処理: 取り込み",
+    "kind": "注意"
+   }
+  ],
+  "注意": [
+   {
+    "ref": "E2",
+    "at": "2026/12/30 09:00:00",
+    "pc": "PC1",
+    "where": "",
+    "message": "同じ時刻",
+    "screen": "画面: /lot",
+    "kind": "注意"
+   },
+   {
+    "ref": "E2",
+    "at": "2026/12/30 09:00:00",
+    "pc": "PC1",
+    "where": "",
+    "message": "同じ時刻",
+    "screen": "画面: /lot",
+    "kind": "注意"
+   },
+   {
+    "ref": "E3",
+    "at": "2026/12/29 10:00:00",
+    "pc": "PC1",
+    "where": "",
+    "message": "パスワード",
+    "screen": "処理: 取り込み",
+    "kind": "注意"
+   },
+   {
+    "ref": "E3",
+    "at": "2026/12/29 10:00:00",
+    "pc": "PC1",
+    "where": "",
+    "message": "パスワード",
+    "screen": "処理: 取り込み",
+    "kind": "注意"
+   }
+  ],
+  "無い": []
+ },
+ "list_limit": [
+  {
+   "ref": "E9",
+   "at": "2026/12/30 10:00:00",
+   "pc": "PC2",
+   "where": "",
+   "message": "ほかの端末",
+   "screen": "",
+   "kind": "エラー"
+  },
+  {
+   "ref": "E2",
+   "at": "2026/12/30 09:00:00",
+   "pc": "PC1",
+   "where": "",
+   "message": "同じ時刻",
+   "screen": "画面: /lot",
+   "kind": "注意"
+  }
+ ],
+ "find": {
+  "ref": "E1",
+  "at": "2026/12/30 09:00:00",
+  "message": "一つ目\n続き",
+  "where": "packaging_tool.a",
+  "level": "ERROR",
+  "operation": {
+   "id": "op1",
+   "path": "/api/lot",
+   "method": "GET"
+  },
+  "detail": "詳しく",
+  "recent": [
+   "a",
+   "b"
+  ],
+  "pc": "PC1",
+  "_folder": "<D>/local/logs/packagingtool",
+  "_log_pc": "PC1",
+  "_log_new": true,
+  "operation_lines": [],
+  "screen": "GET /api/lot"
+ },
+ "op_lines_limit": [
+  "…(途中 1行 略)…",
+  "2026/12/30 08:59:59 | packaging_tool.a | INFO | [op1] 操作 GET /api/lot → 200 (5ms)",
+  "2026/12/30 09:00:00 | packaging_tool.a | ERROR | [op1] <E1> 一つ目"
+ ],
+ "why": [
+  "■ エラー番号: E9\n■ いつ: 2026/12/30 10:00:00\n■ どの端末で: PC2(利用者 ・版 )\n■ どの操作で: (画面の操作の外)\n■ 起きたこと: ほかの端末\n■ 出どころ: \n\n■ 直前の動き(新しいものが下):\n\n■ なぜなぜ(書き込んでください):\n  なぜ1: \n  なぜ2: \n  なぜ3: \n  なぜ4: \n  なぜ5: \n  対策: \n\n■ エラーの中身(開発担当向け):\n(なし)",
+  "■ エラー番号: E2\n■ いつ: 2026/12/30 09:00:00\n■ どの端末で: PC1(利用者 ・版 )\n■ どの操作で: 画面: /lot\n■ 開いていた画面: /lot\n■ 起きたこと: 同じ時刻\n■ 出どころ: \n\n■ 直前の動き(新しいものが下):\n\n■ なぜなぜ(書き込んでください):\n  なぜ1: \n  なぜ2: \n  なぜ3: \n  なぜ4: \n  なぜ5: \n  対策: \n\n■ エラーの中身(開発担当向け):\n(なし)",
+  "■ エラー番号: E1\n■ いつ: 2026/12/30 09:00:00\n■ どの端末で: PC1(利用者 ・版 )\n■ どの操作で: GET /api/lot\n■ 起きたこと: 一つ目\n続き\n■ 出どころ: packaging_tool.a\n\n■ 直前の動き(新しいものが下):\n  a\n  b\n\n■ なぜなぜ(書き込んでください):\n  なぜ1: \n  なぜ2: \n  なぜ3: \n  なぜ4: \n  なぜ5: \n  対策: \n\n■ エラーの中身(開発担当向け):\n詳しく",
+  "■ エラー番号: E2\n■ いつ: 2026/12/30 09:00:00\n■ どの端末で: PC1(利用者 ・版 )\n■ どの操作で: 画面: /lot\n■ 開いていた画面: /lot\n■ 起きたこと: 同じ時刻\n■ 出どころ: \n\n■ 直前の動き(新しいものが下):\n\n■ なぜなぜ(書き込んでください):\n  なぜ1: \n  なぜ2: \n  なぜ3: \n  なぜ4: \n  なぜ5: \n  対策: \n\n■ エラーの中身(開発担当向け):\n(なし)",
+  "■ エラー番号: E1\n■ いつ: 2026/12/30 09:00:00\n■ どの端末で: PC1(利用者 ・版 )\n■ どの操作で: GET /api/lot\n■ 起きたこと: 一つ目\n続き\n■ 出どころ: packaging_tool.a\n\n■ 直前の動き(新しいものが下):\n  a\n  b\n\n■ なぜなぜ(書き込んでください):\n  なぜ1: \n  なぜ2: \n  なぜ3: \n  なぜ4: \n  なぜ5: \n  対策: \n\n■ エラーの中身(開発担当向け):\n詳しく",
+  "■ エラー番号: E3\n■ いつ: 2026/12/29 10:00:00\n■ どの端末で: PC1(利用者 ・版 )\n■ どの操作で: 処理: 取り込み\n■ 起きたこと: パスワード\n■ 出どころ: \n\n■ 直前の動き(新しいものが下):\n\n■ なぜなぜ(書き込んでください):\n  なぜ1: \n  なぜ2: \n  なぜ3: \n  なぜ4: \n  なぜ5: \n  対策: \n\n■ エラーの中身(開発担当向け):\ntoken が見えた",
+  "■ エラー番号: E3\n■ いつ: 2026/12/29 10:00:00\n■ どの端末で: PC1(利用者 ・版 )\n■ どの操作で: 処理: 取り込み\n■ 起きたこと: パスワード\n■ 出どころ: \n\n■ 直前の動き(新しいものが下):\n\n■ なぜなぜ(書き込んでください):\n  なぜ1: \n  なぜ2: \n  なぜ3: \n  なぜ4: \n  なぜ5: \n  対策: \n\n■ エラーの中身(開発担当向け):\ntoken が見えた",
+  "■ エラー番号: E5\n■ いつ: 2026/12/28 08:00:00\n■ どの端末で: PCX(利用者 ・版 )\n■ どの操作で: (画面の操作の外)\n■ 起きたこと: 前の場所\n■ 出どころ: \n\n■ 直前の動き(新しいものが下):\n\n■ なぜなぜ(書き込んでください):\n  なぜ1: \n  なぜ2: \n  なぜ3: \n  なぜ4: \n  なぜ5: \n  対策: \n\n■ エラーの中身(開発担当向け):\n(なし)",
+  "■ エラー番号: E5\n■ いつ: 2026/12/28 08:00:00\n■ どの端末で: PCX(利用者 ・版 )\n■ どの操作で: (画面の操作の外)\n■ 起きたこと: 前の場所\n■ 出どころ: \n\n■ 直前の動き(新しいものが下):\n\n■ なぜなぜ(書き込んでください):\n  なぜ1: \n  なぜ2: \n  なぜ3: \n  なぜ4: \n  なぜ5: \n  対策: \n\n■ エラーの中身(開発担当向け):\n(なし)",
+  "■ エラー番号: Eold-1_202510\n■ いつ: 2024/11/01 00:00:00\n■ どの端末で: PC1(利用者 ・版 )\n■ どの操作で: (画面の操作の外)\n■ 起きたこと: \n■ 出どころ: \n\n■ 直前の動き(新しいものが下):\n\n■ なぜなぜ(書き込んでください):\n  なぜ1: \n  なぜ2: \n  なぜ3: \n  なぜ4: \n  なぜ5: \n  対策: \n\n■ エラーの中身(開発担当向け):\n(なし)",
+  "■ エラー番号: Eold-1_202511\n■ いつ: 2024/11/01 00:00:00\n■ どの端末で: PC1(利用者 ・版 )\n■ どの操作で: (画面の操作の外)\n■ 起きたこと: \n■ 出どころ: \n\n■ 直前の動き(新しいものが下):\n\n■ なぜなぜ(書き込んでください):\n  なぜ1: \n  なぜ2: \n  なぜ3: \n  なぜ4: \n  なぜ5: \n  対策: \n\n■ エラーの中身(開発担当向け):\n(なし)"
+ ],
+ "prune": [
+  "packaging_tool_20260101.log",
+  "packagingtool_PC1_20260901.log",
+  "packagingtool_エラー記録_PC1_202411.jsonl",
+  "packagingtool_取り込み診断_PC1_20260930.log"
+ ],
+ "after_prune": [
+  "e0/packagingtool_エラー記録_vm_202612.jsonl",
+  "e1/packagingtool_エラー記録_vm_202612.jsonl",
+  "e2/packagingtool_エラー記録_vm_202612.jsonl",
+  "local/logs/packagingtool/packagingtool_PC1_20261229.log",
+  "local/logs/packagingtool/packagingtool_エラー記録_PC1_202612.jsonl",
+  "local/logs/エラー記録_202612.jsonl",
+  "共有ログ/packaging_tool/PC2/エラー記録_202612.jsonl",
+  "共有ログ/packagingtool/packagingtool_PC1_20261230.log",
+  "共有ログ/packagingtool/packagingtool_PC2_20261230.log",
+  "共有ログ/packagingtool/packagingtool_エラー記録_PC1_202412.jsonl",
+  "共有ログ/packagingtool/packagingtool_エラー記録_PC1_202510.jsonl",
+  "共有ログ/packagingtool/packagingtool_エラー記録_PC1_202511.jsonl",
+  "共有ログ/packagingtool/packagingtool_エラー記録_PC1_202612.jsonl",
+  "共有ログ/packagingtool/packagingtool_エラー記録_PC2_202612.jsonl",
+  "共有ログ/packagingtool/packagingtool_取り込み診断_PC1_20261001.log"
+ ],
+ "mask": [
+  [
+   null,
+   null,
+   ""
+  ],
+  [
+   "",
+   "",
+   ""
+  ],
+  [
+   {},
+   {},
+   ""
+  ],
+  [
+   [],
+   [],
+   ""
+  ],
+  [
+   0,
+   0,
+   "0"
+  ],
+  [
+   false,
+   false,
+   "false"
+  ],
+  [
+   "短い",
+   "短い",
+   "\"短い\""
+  ],
+  [
+   "長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長",
+   "長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長…(130文字)",
+   "\"長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長…(130文字)\""
+  ],
+  [
+   {
+    "password": "x",
+    "Token": 1,
+    "名": "ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ",
+    "深": {
+     "a": {
+      "b": {
+       "c": {
+        "d": {
+         "e": 1
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "password": "(伏せます)",
+    "Token": "(伏せます)",
+    "名": "ああああああああああああああああああああああああああああああああああああああああ…(200文字)",
+    "深": {
+     "a": {
+      "b": {
+       "c": {
+        "d": "…"
+       }
+      }
+     }
+    }
+   },
+   "{\"password\": \"(伏せます)\", \"Token\": \"(伏せます)\", \"名\": \"ああああああああああああああああああああああああああああああああああああああああ…(200文字)\", \"深\": {\"a\": {\"b\": {\"c\": {\"d\": \"…\"}}}}}"
+  ],
+  [
+   [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+   ],
+   [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    "…ほか 5件"
+   ],
+   "[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, \"…ほか 5件\"]"
+  ],
+  [
+   {
+    "pw_old": 1,
+    "暗証番号": 2,
+    "ok": [
+     {
+      "f": "1.5"
+     },
+     null,
+     true
+    ]
+   },
+   {
+    "pw_old": "(伏せます)",
+    "暗証番号": "(伏せます)",
+    "ok": [
+     {
+      "f": "1.5"
+     },
+     null,
+     true
+    ]
+   },
+   "{\"pw_old\": \"(伏せます)\", \"暗証番号\": \"(伏せます)\", \"ok\": [1.5, null, true]}"
+  ],
+  [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…(700文字)",
+   "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…(700文字)\""
+  ],
+  [
+   [
+    {
+     "secret": 1
+    },
+    {
+     "secret": 1
+    },
+    {
+     "secret": 1
+    }
+   ],
+   [
+    {
+     "secret": "(伏せます)"
+    },
+    {
+     "secret": "(伏せます)"
+    },
+    {
+     "secret": "(伏せます)"
+    }
+   ],
+   "[{\"secret\": \"(伏せます)\"}, {\"secret\": \"(伏せます)\"}, {\"secret\": \"(伏せます)\"}]"
+  ]
+ ],
+ "slow": {
+  "lines": [
+   "2026/12/30 08:00:00 | packaging_tool.app | INFO | 起動: 版 4.10.0 / ...",
+   "2026/12/30 08:00:05 | packaging_tool.app | INFO | [ab12] 操作 GET /api/lot/list?x=1 → 200 (1500ms)",
+   "2026/12/30 08:00:06 | packaging_tool.app | INFO | [ab13] 操作 GET /api/lot/list → 200 (20ms)",
+   "2026/12/30 08:00:07 | packaging_tool.app | INFO | [ab14] 操作 GET /api/lot/list → 200 (2500ms)",
+   "2026/12/30 08:00:08 | packaging_tool.app | INFO | 断り POST /api/settings/save → 403 拒否 (3000ms)",
+   "2026/12/30 08:00:09 | packaging_tool.app | INFO | [ab15] 操作 POST /selection → 200 (999ms)",
+   "2026/12/30 08:10:00 | packaging_tool.app | INFO | 起動: 版 4.10.0",
+   "2026/12/30 08:10:05 | packaging_tool.app | INFO | 操作 GET /report/plan → 200 (1200ms)",
+   "2026/12/30 08:10:05 | packaging_tool.app | INFO | 操作 PUT /x → 200 (1200ms)",
+   "壊れた行",
+   "2026/12/30 08:10:06 | a b | INFO | 操作 GET /y → 200 (1200ms)",
+   "2026/12/30 08:10:07 | packaging_tool.app | INFO | 操作 GET /api/warehouse/refresh → 200 (abcms)"
+  ],
+  "result": {
+   "day": "2026/12/31",
+   "threshold_ms": 1000,
+   "items": [
+    {
+     "at": "08:10:05",
+     "label": "帳票",
+     "what": "GET /report/plan",
+     "ms": 1200,
+     "status": 200,
+     "nth": 1,
+     "since_start": 5
+    },
+    {
+     "at": "08:00:08",
+     "label": "設定の操作",
+     "what": "POST /api/settings/save",
+     "ms": 3000,
+     "status": 403,
+     "nth": 1,
+     "since_start": 8
+    },
+    {
+     "at": "08:00:07",
+     "label": "ロット検索の操作",
+     "what": "GET /api/lot/list",
+     "ms": 2500,
+     "status": 200,
+     "nth": 3,
+     "since_start": 7
+    },
+    {
+     "at": "08:00:05",
+     "label": "ロット検索の操作",
+     "what": "GET /api/lot/list?x=1",
+     "ms": 1500,
+     "status": 200,
+     "nth": 1,
+     "since_start": 5
+    }
+   ],
+   "summary": [
+    {
+     "label": "設定の操作",
+     "what": "POST /api/settings/save",
+     "count": 1,
+     "slow": 1,
+     "max_ms": 3000,
+     "first_only": true,
+     "text": "設定の操作: 今日 1回のうち 1回が1秒以上(いちばん長くて 3.0秒)── 起動して最初の1回だけです"
+    },
+    {
+     "label": "ロット検索の操作",
+     "what": "GET /api/lot/list",
+     "count": 3,
+     "slow": 2,
+     "max_ms": 2500,
+     "first_only": false,
+     "text": "ロット検索の操作: 今日 3回のうち 2回が1秒以上(いちばん長くて 2.5秒)── 2回目以降にもあります(初回だけではありません)"
+    },
+    {
+     "label": "帳票",
+     "what": "GET /report/plan",
+     "count": 1,
+     "slow": 1,
+     "max_ms": 1200,
+     "first_only": true,
+     "text": "帳票: 今日 1回のうち 1回が1秒以上(いちばん長くて 1.2秒)── 起動して最初の1回だけです"
+    }
+   ],
+   "found_log": true
+  },
+  "result_500": {
+   "day": "2026/12/31",
+   "threshold_ms": 500,
+   "items": [
+    {
+     "at": "08:10:05",
+     "label": "帳票",
+     "what": "GET /report/plan",
+     "ms": 1200,
+     "status": 200,
+     "nth": 1,
+     "since_start": 5
+    },
+    {
+     "at": "08:00:09",
+     "label": "資材選択の画面",
+     "what": "POST /selection",
+     "ms": 999,
+     "status": 200,
+     "nth": 1,
+     "since_start": 9
+    }
+   ],
+   "summary": [
+    {
+     "label": "設定の操作",
+     "what": "POST /api/settings/save",
+     "count": 1,
+     "slow": 1,
+     "max_ms": 3000,
+     "first_only": true,
+     "text": "設定の操作: 今日 1回のうち 1回が0秒以上(いちばん長くて 3.0秒)── 起動して最初の1回だけです"
+    },
+    {
+     "label": "ロット検索の操作",
+     "what": "GET /api/lot/list",
+     "count": 3,
+     "slow": 2,
+     "max_ms": 2500,
+     "first_only": false,
+     "text": "ロット検索の操作: 今日 3回のうち 2回が0秒以上(いちばん長くて 2.5秒)── 2回目以降にもあります(初回だけではありません)"
+    },
+    {
+     "label": "帳票",
+     "what": "GET /report/plan",
+     "count": 1,
+     "slow": 1,
+     "max_ms": 1200,
+     "first_only": true,
+     "text": "帳票: 今日 1回のうち 1回が0秒以上(いちばん長くて 1.2秒)── 起動して最初の1回だけです"
+    },
+    {
+     "label": "資材選択の画面",
+     "what": "POST /selection",
+     "count": 1,
+     "slow": 1,
+     "max_ms": 999,
+     "first_only": true,
+     "text": "資材選択の画面: 今日 1回のうち 1回が0秒以上(いちばん長くて 1.0秒)── 起動して最初の1回だけです"
+    }
+   ],
+   "found_log": true
+  }
+ },
+ "slow_none": {
+  "day": "2026/01/01",
+  "threshold_ms": 1000,
+  "items": [],
+  "summary": [],
+  "found_log": false
+ },
+ "user_log": {
+  "steps": [
+   [
+    "一"
+   ],
+   [
+    "一",
+    "二"
+   ],
+   [
+    "一",
+    "二",
+    "三"
+   ],
+   [
+    "二",
+    "三",
+    "四"
+   ],
+   [
+    "三",
+    "四",
+    "五"
+   ]
+  ],
+  "text": "三\n四\n五",
+  "last_seq": 5,
+  "since": [
+   4,
+   5
+  ],
+  "who": [
+   "u1 @ PC1",
+   "u1 @ PC1",
+   "u1 @ PC1"
+  ],
+  "rejects": [
+   "却下0",
+   "却下1",
+   "  …ほか3件を却下(表示は先頭2件まで)"
+  ]
+ }
+}

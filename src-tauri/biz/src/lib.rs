@@ -21,3 +21,6 @@ pub mod lot_first_failures;
 // 土3 手元DB(元: packaging_tool/db.py)
 pub mod local_db;
 pub mod sqlite_toolkit;
+pub mod pyjson;
+// 土4 ログ・エラーの記録(元: packaging_tool/log_names.py・logging_utils.py・trace_log.py・user_log.py)
+pub mod logs;
