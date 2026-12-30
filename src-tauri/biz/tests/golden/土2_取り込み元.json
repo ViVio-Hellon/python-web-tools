@@ -1,0 +1,1607 @@
+{
+ "sources": [
+  {
+   "name": "utf8.sqlite3",
+   "sql": [
+    "CREATE TABLE \"梱包資材\" (\"資材コード\" TEXT, \"名称\" TEXT, \"幅\" INTEGER, \"比重\" REAL)",
+    "INSERT INTO \"梱包資材\" VALUES ('A1', '上蓋', 100, 0.5)",
+    "INSERT INTO \"梱包資材\" VALUES ('B2', '①ローマⅢ', NULL, 1.25)",
+    "CREATE TABLE \"空の表\" (x)"
+   ]
+  },
+  {
+   "name": "cp932.sqlite3",
+   "sql": [
+    "CREATE TABLE \"ﾛｯﾄ\" (\"ﾛｯﾄ番号\", \"品名\", \"数\")",
+    "INSERT INTO \"ﾛｯﾄ\" VALUES ('L001', CAST(X'8FE38A57' AS TEXT), 3)",
+    "INSERT INTO \"ﾛｯﾄ\" VALUES ('L002', CAST(X'87408741' AS TEXT), 4)",
+    "INSERT INTO \"ﾛｯﾄ\" VALUES ('L003', CAST(X'E0A08140' AS TEXT), 5)"
+   ]
+  },
+  {
+   "name": "mixed.sqlite3",
+   "sql": [
+    "CREATE TABLE t (a, b)",
+    "INSERT INTO t VALUES ('上蓋', 1)",
+    "INSERT INTO t VALUES ('下箱', 2)",
+    "INSERT INTO t VALUES ('横板', 3)",
+    "INSERT INTO t VALUES (CAST(X'8FE38A57' AS TEXT), 4)",
+    "INSERT INTO t VALUES (CAST(X'FFFE' AS TEXT), 5)"
+   ]
+  },
+  {
+   "name": "access.sqlite3",
+   "sql": [
+    "CREATE TABLE \"MSysObjects\" (Name, Data)",
+    "INSERT INTO \"MSysObjects\" VALUES (CAST(X'8FE38A578FE38A57' AS TEXT), CAST(X'8FE3' AS TEXT))",
+    "CREATE TABLE \"f_0123456789ABCDEF0123456789abcdef_添付\" (v)",
+    "INSERT INTO \"f_0123456789ABCDEF0123456789abcdef_添付\" VALUES (CAST(X'8FE38A57' AS TEXT))",
+    "CREATE TABLE \"保護材\" (名前, 画像 BLOB)",
+    "INSERT INTO \"保護材\" VALUES ('上蓋', X'8FE38A57FF')"
+   ]
+  },
+  {
+   "name": "blobs.db",
+   "sql": [
+    "CREATE TABLE b (k, v)",
+    "INSERT INTO b VALUES ('x', X'8FE38A57')",
+    "INSERT INTO b VALUES ('y', X'00FF')",
+    "INSERT INTO b VALUES ('z', CAST(X'8FE38A57' AS TEXT))"
+   ]
+  },
+  {
+   "name": "dupcols.sqlite3",
+   "sql": [
+    "CREATE TABLE d (a, b)",
+    "INSERT INTO d VALUES (1, 2)"
+   ],
+   "queries": [
+    "SELECT a, b AS a FROM d",
+    "SELECT * FROM d WHERE a = ?",
+    "SELECT * FROM nothing"
+   ]
+  },
+  {
+   "name": "wal.sqlite3",
+   "wal": true,
+   "sql": [
+    "CREATE TABLE w (n)",
+    "INSERT INTO w VALUES (7)"
+   ]
+  },
+  {
+   "name": "stale.sqlite3",
+   "stale_wal": "00112233",
+   "sql": [
+    "CREATE TABLE s (n)",
+    "INSERT INTO s VALUES (1)"
+   ]
+  },
+  {
+   "name": "notsqlite.sqlite3",
+   "raw": "68656c6c6f20776f726c64"
+  },
+  {
+   "name": "empty.sqlite3",
+   "raw": ""
+  },
+  {
+   "name": "台帳/SIKALOT.sqlite3",
+   "sql": [
+    "CREATE TABLE \"仕掛\" (ロット)",
+    "INSERT INTO \"仕掛\" VALUES ('X1')"
+   ]
+  },
+  {
+   "name": "台帳/SIKAHIKI.sqlite3",
+   "raw": "6e6f74"
+  },
+  {
+   "name": "台帳/梱包資材マスタ.sqlite3",
+   "sql": [
+    "CREATE TABLE m (n)",
+    "INSERT INTO m VALUES (1)"
+   ]
+  },
+  {
+   "name": "Sub/Upper.DB",
+   "sql": [
+    "CREATE TABLE u (n)"
+   ]
+  },
+  {
+   "name": "Sub/.hidden.sqlite3",
+   "sql": [
+    "CREATE TABLE h (n)"
+   ]
+  },
+  {
+   "name": "Sub/other.txt",
+   "raw": "00"
+  }
+ ],
+ "ledger_stems": [
+  "ls4lot",
+  "sikahiki",
+  "sikalot",
+  "sikaodr"
+ ],
+ "files": [
+  {
+   "name": "utf8.sqlite3",
+   "probe": {
+    "exists": true,
+    "size": 12288,
+    "is_sqlite": true,
+    "opened_by": "手元への写し",
+    "journal": "delete",
+    "sidecars": [],
+    "tables": [
+     "梱包資材",
+     "空の表"
+    ],
+    "encoding": "utf-8",
+    "attempts": [
+     [
+      "手元への写し",
+      false
+     ]
+    ],
+    "error": ""
+   },
+   "is_wal_file": false,
+   "has_stale_wal": false,
+   "is_lot_ledger": false,
+   "is_readable": true,
+   "list_tables": {
+    "ok": [
+     "梱包資材",
+     "空の表"
+    ]
+   },
+   "list_tables_strict": {
+    "ok": [
+     "梱包資材",
+     "空の表"
+    ]
+   },
+   "table_counts": {
+    "ok": {
+     "梱包資材": 2,
+     "空の表": 0
+    }
+   },
+   "tables": {
+    "梱包資材": {
+     "columns": {
+      "ok": [
+       "資材コード",
+       "名称",
+       "幅",
+       "比重"
+      ]
+     },
+     "rows": {
+      "ok": [
+       [
+        [
+         "資材コード",
+         "A1"
+        ],
+        [
+         "名称",
+         "上蓋"
+        ],
+        [
+         "幅",
+         100
+        ],
+        [
+         "比重",
+         {
+          "f": "0.5"
+         }
+        ]
+       ],
+       [
+        [
+         "資材コード",
+         "B2"
+        ],
+        [
+         "名称",
+         "①ローマⅢ"
+        ],
+        [
+         "幅",
+         null
+        ],
+        [
+         "比重",
+         {
+          "f": "1.25"
+         }
+        ]
+       ]
+      ]
+     }
+    },
+    "空の表": {
+     "columns": {
+      "ok": [
+       "x"
+      ]
+     },
+     "rows": {
+      "ok": []
+     }
+    }
+   },
+   "queries": []
+  },
+  {
+   "name": "cp932.sqlite3",
+   "probe": {
+    "exists": true,
+    "size": 8192,
+    "is_sqlite": true,
+    "opened_by": "手元への写し",
+    "journal": "delete",
+    "sidecars": [],
+    "tables": [
+     "ﾛｯﾄ"
+    ],
+    "encoding": "cp932",
+    "attempts": [
+     [
+      "手元への写し",
+      false
+     ]
+    ],
+    "error": ""
+   },
+   "is_wal_file": false,
+   "has_stale_wal": false,
+   "is_lot_ledger": false,
+   "is_readable": true,
+   "list_tables": {
+    "ok": [
+     "ﾛｯﾄ"
+    ]
+   },
+   "list_tables_strict": {
+    "ok": [
+     "ﾛｯﾄ"
+    ]
+   },
+   "table_counts": {
+    "ok": {
+     "ﾛｯﾄ": 3
+    }
+   },
+   "tables": {
+    "ﾛｯﾄ": {
+     "columns": {
+      "ok": [
+       "ﾛｯﾄ番号",
+       "品名",
+       "数"
+      ]
+     },
+     "rows": {
+      "ok": [
+       [
+        [
+         "ﾛｯﾄ番号",
+         "L001"
+        ],
+        [
+         "品名",
+         "上蓋"
+        ],
+        [
+         "数",
+         3
+        ]
+       ],
+       [
+        [
+         "ﾛｯﾄ番号",
+         "L002"
+        ],
+        [
+         "品名",
+         "①②"
+        ],
+        [
+         "数",
+         4
+        ]
+       ],
+       [
+        [
+         "ﾛｯﾄ番号",
+         "L003"
+        ],
+        [
+         "品名",
+         "燿　"
+        ],
+        [
+         "数",
+         5
+        ]
+       ]
+      ]
+     }
+    }
+   },
+   "queries": []
+  },
+  {
+   "name": "mixed.sqlite3",
+   "probe": {
+    "exists": true,
+    "size": 8192,
+    "is_sqlite": true,
+    "opened_by": "手元への写し",
+    "journal": "delete",
+    "sidecars": [],
+    "tables": [
+     "t"
+    ],
+    "encoding": "utf-8",
+    "attempts": [
+     [
+      "手元への写し",
+      false
+     ]
+    ],
+    "error": ""
+   },
+   "is_wal_file": false,
+   "has_stale_wal": false,
+   "is_lot_ledger": false,
+   "is_readable": true,
+   "list_tables": {
+    "ok": [
+     "t"
+    ]
+   },
+   "list_tables_strict": {
+    "ok": [
+     "t"
+    ]
+   },
+   "table_counts": {
+    "ok": {
+     "t": 5
+    }
+   },
+   "tables": {
+    "t": {
+     "columns": {
+      "ok": [
+       "a",
+       "b"
+      ]
+     },
+     "rows": {
+      "ok": [
+       [
+        [
+         "a",
+         "上蓋"
+        ],
+        [
+         "b",
+         1
+        ]
+       ],
+       [
+        [
+         "a",
+         "下箱"
+        ],
+        [
+         "b",
+         2
+        ]
+       ],
+       [
+        [
+         "a",
+         "横板"
+        ],
+        [
+         "b",
+         3
+        ]
+       ],
+       [
+        [
+         "a",
+         "上蓋"
+        ],
+        [
+         "b",
+         4
+        ]
+       ],
+       [
+        [
+         "a",
+         ""
+        ],
+        [
+         "b",
+         5
+        ]
+       ]
+      ]
+     }
+    }
+   },
+   "queries": []
+  },
+  {
+   "name": "access.sqlite3",
+   "probe": {
+    "exists": true,
+    "size": 16384,
+    "is_sqlite": true,
+    "opened_by": "手元への写し",
+    "journal": "delete",
+    "sidecars": [],
+    "tables": [
+     "MSysObjects",
+     "f_0123456789ABCDEF0123456789abcdef_添付",
+     "保護材"
+    ],
+    "encoding": "utf-8",
+    "attempts": [
+     [
+      "手元への写し",
+      false
+     ]
+    ],
+    "error": ""
+   },
+   "is_wal_file": false,
+   "has_stale_wal": false,
+   "is_lot_ledger": false,
+   "is_readable": true,
+   "list_tables": {
+    "ok": [
+     "MSysObjects",
+     "f_0123456789ABCDEF0123456789abcdef_添付",
+     "保護材"
+    ]
+   },
+   "list_tables_strict": {
+    "ok": [
+     "MSysObjects",
+     "f_0123456789ABCDEF0123456789abcdef_添付",
+     "保護材"
+    ]
+   },
+   "table_counts": {
+    "ok": {
+     "MSysObjects": 1,
+     "f_0123456789ABCDEF0123456789abcdef_添付": 1,
+     "保護材": 1
+    }
+   },
+   "tables": {
+    "MSysObjects": {
+     "columns": {
+      "ok": [
+       "Name",
+       "Data"
+      ]
+     },
+     "rows": {
+      "ok": [
+       [
+        [
+         "Name",
+         "上蓋上蓋"
+        ],
+        [
+         "Data",
+         "上"
+        ]
+       ]
+      ]
+     }
+    },
+    "f_0123456789ABCDEF0123456789abcdef_添付": {
+     "columns": {
+      "ok": [
+       "v"
+      ]
+     },
+     "rows": {
+      "ok": [
+       [
+        [
+         "v",
+         "上蓋"
+        ]
+       ]
+      ]
+     }
+    },
+    "保護材": {
+     "columns": {
+      "ok": [
+       "名前",
+       "画像"
+      ]
+     },
+     "rows": {
+      "ok": [
+       [
+        [
+         "名前",
+         "上蓋"
+        ],
+        [
+         "画像",
+         {
+          "b": "8fe38a57ff"
+         }
+        ]
+       ]
+      ]
+     }
+    }
+   },
+   "queries": []
+  },
+  {
+   "name": "blobs.db",
+   "probe": {
+    "exists": true,
+    "size": 8192,
+    "is_sqlite": true,
+    "opened_by": "手元への写し",
+    "journal": "delete",
+    "sidecars": [],
+    "tables": [
+     "b"
+    ],
+    "encoding": "cp932",
+    "attempts": [
+     [
+      "手元への写し",
+      false
+     ]
+    ],
+    "error": ""
+   },
+   "is_wal_file": false,
+   "has_stale_wal": false,
+   "is_lot_ledger": false,
+   "is_readable": true,
+   "list_tables": {
+    "ok": [
+     "b"
+    ]
+   },
+   "list_tables_strict": {
+    "ok": [
+     "b"
+    ]
+   },
+   "table_counts": {
+    "ok": {
+     "b": 3
+    }
+   },
+   "tables": {
+    "b": {
+     "columns": {
+      "ok": [
+       "k",
+       "v"
+      ]
+     },
+     "rows": {
+      "ok": [
+       [
+        [
+         "k",
+         "x"
+        ],
+        [
+         "v",
+         {
+          "b": "8fe38a57"
+         }
+        ]
+       ],
+       [
+        [
+         "k",
+         "y"
+        ],
+        [
+         "v",
+         {
+          "b": "00ff"
+         }
+        ]
+       ],
+       [
+        [
+         "k",
+         "z"
+        ],
+        [
+         "v",
+         "上蓋"
+        ]
+       ]
+      ]
+     }
+    }
+   },
+   "queries": []
+  },
+  {
+   "name": "dupcols.sqlite3",
+   "probe": {
+    "exists": true,
+    "size": 8192,
+    "is_sqlite": true,
+    "opened_by": "手元への写し",
+    "journal": "delete",
+    "sidecars": [],
+    "tables": [
+     "d"
+    ],
+    "encoding": "utf-8",
+    "attempts": [
+     [
+      "手元への写し",
+      false
+     ]
+    ],
+    "error": ""
+   },
+   "is_wal_file": false,
+   "has_stale_wal": false,
+   "is_lot_ledger": false,
+   "is_readable": true,
+   "list_tables": {
+    "ok": [
+     "d"
+    ]
+   },
+   "list_tables_strict": {
+    "ok": [
+     "d"
+    ]
+   },
+   "table_counts": {
+    "ok": {
+     "d": 1
+    }
+   },
+   "tables": {
+    "d": {
+     "columns": {
+      "ok": [
+       "a",
+       "b"
+      ]
+     },
+     "rows": {
+      "ok": [
+       [
+        [
+         "a",
+         1
+        ],
+        [
+         "b",
+         2
+        ]
+       ]
+      ]
+     }
+    }
+   },
+   "queries": [
+    {
+     "sql": "SELECT a, b AS a FROM d",
+     "params": [],
+     "rows": {
+      "ok": [
+       [
+        [
+         "a",
+         2
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "sql": "SELECT * FROM d WHERE a = ?",
+     "params": [
+      1
+     ],
+     "rows": {
+      "ok": [
+       [
+        [
+         "a",
+         1
+        ],
+        [
+         "b",
+         2
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "sql": "SELECT * FROM nothing",
+     "params": [],
+     "rows": {
+      "err": "dupcols.sqlite3 を読めませんでした: near \"nothing\": syntax error"
+     }
+    }
+   ]
+  },
+  {
+   "name": "wal.sqlite3",
+   "probe": {
+    "exists": true,
+    "size": 8192,
+    "is_sqlite": true,
+    "opened_by": "手元への写し",
+    "journal": "wal",
+    "sidecars": [],
+    "tables": [
+     "w"
+    ],
+    "encoding": "utf-8",
+    "attempts": [
+     [
+      "手元への写し",
+      false
+     ]
+    ],
+    "error": ""
+   },
+   "is_wal_file": true,
+   "has_stale_wal": false,
+   "is_lot_ledger": false,
+   "is_readable": true,
+   "list_tables": {
+    "ok": [
+     "w"
+    ]
+   },
+   "list_tables_strict": {
+    "ok": [
+     "w"
+    ]
+   },
+   "table_counts": {
+    "ok": {
+     "w": 1
+    }
+   },
+   "tables": {
+    "w": {
+     "columns": {
+      "ok": [
+       "n"
+      ]
+     },
+     "rows": {
+      "ok": [
+       [
+        [
+         "n",
+         7
+        ]
+       ]
+      ]
+     }
+    }
+   },
+   "queries": []
+  },
+  {
+   "name": "stale.sqlite3",
+   "probe": {
+    "exists": true,
+    "size": 8192,
+    "is_sqlite": true,
+    "opened_by": "手元への写し",
+    "journal": "delete",
+    "sidecars": [
+     "wal"
+    ],
+    "tables": [
+     "s"
+    ],
+    "encoding": "utf-8",
+    "attempts": [
+     [
+      "手元への写し",
+      false
+     ]
+    ],
+    "error": ""
+   },
+   "is_wal_file": false,
+   "has_stale_wal": true,
+   "is_lot_ledger": false,
+   "is_readable": true,
+   "list_tables": {
+    "ok": [
+     "s"
+    ]
+   },
+   "list_tables_strict": {
+    "ok": [
+     "s"
+    ]
+   },
+   "table_counts": {
+    "ok": {
+     "s": 1
+    }
+   },
+   "tables": {
+    "s": {
+     "columns": {
+      "ok": [
+       "n"
+      ]
+     },
+     "rows": {
+      "ok": [
+       [
+        [
+         "n",
+         1
+        ]
+       ]
+      ]
+     }
+    }
+   },
+   "queries": []
+  },
+  {
+   "name": "notsqlite.sqlite3",
+   "probe": {
+    "exists": true,
+    "size": 11,
+    "is_sqlite": false,
+    "opened_by": "",
+    "journal": "",
+    "sidecars": [],
+    "tables": [],
+    "encoding": "",
+    "attempts": [
+     [
+      "手元への写し",
+      true
+     ],
+     [
+      "URI(読み取り専用)",
+      true
+     ],
+     [
+      "素のパス",
+      true
+     ]
+    ],
+    "error": "notsqlite.sqlite3 を開けませんでした: 手元への写し: sqlite3 のファイルではありません / URI(読み取り専用): file is not a database / 素のパス: file is not a database"
+   },
+   "is_wal_file": false,
+   "has_stale_wal": false,
+   "is_lot_ledger": false,
+   "is_readable": false,
+   "list_tables": {
+    "ok": []
+   },
+   "list_tables_strict": {
+    "err": "notsqlite.sqlite3 を開けませんでした: 手元への写し: sqlite3 のファイルではありません / URI(読み取り専用): file is not a database / 素のパス: file is not a database"
+   },
+   "table_counts": {
+    "ok": {}
+   },
+   "tables": {},
+   "queries": []
+  },
+  {
+   "name": "empty.sqlite3",
+   "probe": {
+    "exists": true,
+    "size": 0,
+    "is_sqlite": false,
+    "opened_by": "URI(読み取り専用)",
+    "journal": "delete",
+    "sidecars": [],
+    "tables": [],
+    "encoding": "utf-8",
+    "attempts": [
+     [
+      "手元への写し",
+      true
+     ],
+     [
+      "URI(読み取り専用)",
+      false
+     ]
+    ],
+    "error": ""
+   },
+   "is_wal_file": false,
+   "has_stale_wal": false,
+   "is_lot_ledger": false,
+   "is_readable": true,
+   "list_tables": {
+    "ok": []
+   },
+   "list_tables_strict": {
+    "ok": []
+   },
+   "table_counts": {
+    "ok": {}
+   },
+   "tables": {},
+   "queries": []
+  },
+  {
+   "name": "台帳/SIKALOT.sqlite3",
+   "probe": {
+    "exists": true,
+    "size": 8192,
+    "is_sqlite": true,
+    "opened_by": "手元への写し",
+    "journal": "delete",
+    "sidecars": [],
+    "tables": [
+     "仕掛"
+    ],
+    "encoding": "utf-8",
+    "attempts": [
+     [
+      "手元への写し",
+      false
+     ]
+    ],
+    "error": ""
+   },
+   "is_wal_file": false,
+   "has_stale_wal": false,
+   "is_lot_ledger": true,
+   "is_readable": true,
+   "list_tables": {
+    "ok": [
+     "仕掛"
+    ]
+   },
+   "list_tables_strict": {
+    "ok": [
+     "仕掛"
+    ]
+   },
+   "table_counts": {
+    "ok": {
+     "仕掛": 1
+    }
+   },
+   "tables": {
+    "仕掛": {
+     "columns": {
+      "ok": [
+       "ロット"
+      ]
+     },
+     "rows": {
+      "ok": [
+       [
+        [
+         "ロット",
+         "X1"
+        ]
+       ]
+      ]
+     }
+    }
+   },
+   "queries": []
+  },
+  {
+   "name": "台帳/SIKAHIKI.sqlite3",
+   "probe": {
+    "exists": true,
+    "size": 3,
+    "is_sqlite": false,
+    "opened_by": "",
+    "journal": "",
+    "sidecars": [],
+    "tables": [],
+    "encoding": "",
+    "attempts": [
+     [
+      "手元への写し",
+      true
+     ]
+    ],
+    "error": "SIKAHIKI.sqlite3 を手元へ写せなかったので読みません(仕掛台帳は共有の上で直接読みません): 手元への写し: sqlite3 のファイルではありません"
+   },
+   "is_wal_file": false,
+   "has_stale_wal": false,
+   "is_lot_ledger": true,
+   "is_readable": false,
+   "list_tables": {
+    "ok": []
+   },
+   "list_tables_strict": {
+    "err": "SIKAHIKI.sqlite3 を手元へ写せなかったので読みません(仕掛台帳は共有の上で直接読みません): 手元への写し: sqlite3 のファイルではありません"
+   },
+   "table_counts": {
+    "ok": {}
+   },
+   "tables": {},
+   "queries": []
+  },
+  {
+   "name": "台帳/梱包資材マスタ.sqlite3",
+   "probe": {
+    "exists": true,
+    "size": 8192,
+    "is_sqlite": true,
+    "opened_by": "手元への写し",
+    "journal": "delete",
+    "sidecars": [],
+    "tables": [
+     "m"
+    ],
+    "encoding": "utf-8",
+    "attempts": [
+     [
+      "手元への写し",
+      false
+     ]
+    ],
+    "error": ""
+   },
+   "is_wal_file": false,
+   "has_stale_wal": false,
+   "is_lot_ledger": false,
+   "is_readable": true,
+   "list_tables": {
+    "ok": [
+     "m"
+    ]
+   },
+   "list_tables_strict": {
+    "ok": [
+     "m"
+    ]
+   },
+   "table_counts": {
+    "ok": {
+     "m": 1
+    }
+   },
+   "tables": {
+    "m": {
+     "columns": {
+      "ok": [
+       "n"
+      ]
+     },
+     "rows": {
+      "ok": [
+       [
+        [
+         "n",
+         1
+        ]
+       ]
+      ]
+     }
+    }
+   },
+   "queries": []
+  },
+  {
+   "name": "Sub/Upper.DB",
+   "probe": {
+    "exists": true,
+    "size": 8192,
+    "is_sqlite": true,
+    "opened_by": "手元への写し",
+    "journal": "delete",
+    "sidecars": [],
+    "tables": [
+     "u"
+    ],
+    "encoding": "utf-8",
+    "attempts": [
+     [
+      "手元への写し",
+      false
+     ]
+    ],
+    "error": ""
+   },
+   "is_wal_file": false,
+   "has_stale_wal": false,
+   "is_lot_ledger": false,
+   "is_readable": true,
+   "list_tables": {
+    "ok": [
+     "u"
+    ]
+   },
+   "list_tables_strict": {
+    "ok": [
+     "u"
+    ]
+   },
+   "table_counts": {
+    "ok": {
+     "u": 0
+    }
+   },
+   "tables": {
+    "u": {
+     "columns": {
+      "ok": [
+       "n"
+      ]
+     },
+     "rows": {
+      "ok": []
+     }
+    }
+   },
+   "queries": []
+  },
+  {
+   "name": "Sub/.hidden.sqlite3",
+   "probe": {
+    "exists": true,
+    "size": 8192,
+    "is_sqlite": true,
+    "opened_by": "手元への写し",
+    "journal": "delete",
+    "sidecars": [],
+    "tables": [
+     "h"
+    ],
+    "encoding": "utf-8",
+    "attempts": [
+     [
+      "手元への写し",
+      false
+     ]
+    ],
+    "error": ""
+   },
+   "is_wal_file": false,
+   "has_stale_wal": false,
+   "is_lot_ledger": false,
+   "is_readable": true,
+   "list_tables": {
+    "ok": [
+     "h"
+    ]
+   },
+   "list_tables_strict": {
+    "ok": [
+     "h"
+    ]
+   },
+   "table_counts": {
+    "ok": {
+     "h": 0
+    }
+   },
+   "tables": {
+    "h": {
+     "columns": {
+      "ok": [
+       "n"
+      ]
+     },
+     "rows": {
+      "ok": []
+     }
+    }
+   },
+   "queries": []
+  },
+  {
+   "name": "Sub/other.txt",
+   "probe": {
+    "exists": true,
+    "size": 1,
+    "is_sqlite": false,
+    "opened_by": "URI(読み取り専用)",
+    "journal": "delete",
+    "sidecars": [],
+    "tables": [],
+    "encoding": "utf-8",
+    "attempts": [
+     [
+      "手元への写し",
+      true
+     ],
+     [
+      "URI(読み取り専用)",
+      false
+     ]
+    ],
+    "error": ""
+   },
+   "is_wal_file": false,
+   "has_stale_wal": false,
+   "is_lot_ledger": false,
+   "is_readable": true,
+   "list_tables": {
+    "ok": []
+   },
+   "list_tables_strict": {
+    "ok": []
+   },
+   "table_counts": {
+    "ok": {}
+   },
+   "tables": {},
+   "queries": []
+  }
+ ],
+ "writes": [
+  [
+   "insert",
+   {
+    "ok": 1
+   }
+  ],
+  [
+   "update",
+   {
+    "ok": 1
+   }
+  ],
+  [
+   "update_none",
+   {
+    "ok": 0
+   }
+  ],
+  [
+   "delete",
+   {
+    "ok": 1
+   }
+  ],
+  [
+   "execute_ddl",
+   {
+    "ok": -1
+   }
+  ],
+  [
+   "duplicate",
+   {
+    "err": "table \"追加\" already exists"
+   }
+  ],
+  [
+   "update_no_where",
+   {
+    "err": "どの行かが決まっていません。"
+   }
+  ],
+  [
+   "insert_empty",
+   {
+    "err": "入れる値がありません。"
+   }
+  ],
+  [
+   "query",
+   {
+    "ok": [
+     [
+      [
+       "資材コード",
+       "A1"
+      ],
+      [
+       "幅",
+       100
+      ]
+     ],
+     [
+      [
+       "資材コード",
+       "B2"
+      ],
+      [
+       "幅",
+       null
+      ]
+     ]
+    ]
+   }
+  ],
+  [
+   "table_names",
+   {
+    "ok": [
+     "梱包資材",
+     "空の表",
+     "追加"
+    ]
+   }
+  ],
+  [
+   "tx_ok",
+   {
+    "ok": [
+     true,
+     1
+    ]
+   }
+  ],
+  [
+   "tx_fail",
+   {
+    "err": "no such table: 無い表"
+   }
+  ],
+  [
+   "after_tx",
+   {
+    "ok": [
+     [
+      [
+       "資材コード",
+       "A1"
+      ],
+      [
+       "幅",
+       100
+      ]
+     ],
+     [
+      [
+       "資材コード",
+       "B2"
+      ],
+      [
+       "幅",
+       null
+      ]
+     ],
+     [
+      [
+       "資材コード",
+       "T1"
+      ],
+      [
+       "幅",
+       5
+      ]
+     ]
+    ]
+   }
+  ]
+ ],
+ "stale_write": {
+  "err": "stale.sqlite3 の隣に古い stale.sqlite3-wal が残っています(本体は WAL 形式ではありません)。このまま開くと古い中身が本体に書き込まれるので開きません。誰も開いていないことを確かめて、stale.sqlite3-wal と stale.sqlite3-shm を消してください"
+ },
+ "finds": [
+  {
+   "dir": "",
+   "names": [
+    "utf8",
+    "UTF8.db",
+    "blobs.sqlite3",
+    "無い"
+   ],
+   "find": "<D>/utf8.sqlite3",
+   "each": [
+    "<D>/utf8.sqlite3",
+    "<D>/utf8.sqlite3",
+    "<D>/blobs.db",
+    null
+   ],
+   "named": [
+    "<D>/utf8.sqlite3",
+    "<D>/utf8.sqlite3",
+    "<D>/blobs.db",
+    null,
+    "<D>/blobs.db",
+    "<D>/utf8.sqlite3",
+    null,
+    null
+   ]
+  },
+  {
+   "dir": "Sub",
+   "names": [
+    "upper",
+    "hidden",
+    ".hidden"
+   ],
+   "find": "<D>/Sub/Upper.DB",
+   "each": [
+    "<D>/Sub/Upper.DB",
+    null,
+    "<D>/Sub/.hidden.sqlite3"
+   ],
+   "named": [
+    "<D>/Sub/Upper.DB",
+    null,
+    "<D>/Sub/.hidden.sqlite3",
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "dir": "無いフォルダ",
+   "names": [
+    "x"
+   ],
+   "find": null,
+   "each": [
+    null
+   ],
+   "named": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  }
+ ],
+ "listing": {
+  "": [
+   "<D>/access.sqlite3",
+   "<D>/blobs.db",
+   "<D>/cp932.sqlite3",
+   "<D>/dupcols.sqlite3",
+   "<D>/empty.sqlite3",
+   "<D>/mixed.sqlite3",
+   "<D>/notsqlite.sqlite3",
+   "<D>/stale.sqlite3",
+   "<D>/utf8.sqlite3",
+   "<D>/wal.sqlite3"
+  ],
+  "Sub": [
+   "<D>/Sub/.hidden.sqlite3"
+  ],
+  "台帳": [
+   "<D>/台帳/SIKAHIKI.sqlite3",
+   "<D>/台帳/SIKALOT.sqlite3",
+   "<D>/台帳/梱包資材マスタ.sqlite3"
+  ],
+  "無い": []
+ },
+ "kinds": [
+  [
+   "database is locked",
+   true,
+   false,
+   false,
+   false
+  ],
+  [
+   "Database Busy",
+   true,
+   false,
+   false,
+   false
+  ],
+  [
+   "UNIQUE constraint failed: t.a",
+   false,
+   true,
+   false,
+   false
+  ],
+  [
+   "CHECK constraint failed",
+   false,
+   true,
+   false,
+   false
+  ],
+  [
+   "duplicate column name: x",
+   false,
+   false,
+   true,
+   false
+  ],
+  [
+   "table x already exists",
+   false,
+   false,
+   true,
+   false
+  ],
+  [
+   "no such table: x",
+   false,
+   false,
+   false,
+   true
+  ],
+  [
+   "no such column: y",
+   false,
+   false,
+   false,
+   true
+  ],
+  [
+   "other",
+   false,
+   false,
+   false,
+   false
+  ]
+ ],
+ "uris": [
+  [
+   "/tmp/a b/梱包.sqlite3",
+   "file:///tmp/a%20b/%E6%A2%B1%E5%8C%85.sqlite3"
+  ],
+  [
+   "/x/%25/y#?.db",
+   "file:///x/%2525/y%23%3F.db"
+  ]
+ ],
+ "uris_unc": [
+  [
+   "\\\\srv\\共有\\x.sqlite3",
+   "file:////srv/%E5%85%B1%E6%9C%89/x.sqlite3"
+  ],
+  [
+   "//srv/share/y z.db",
+   "file:////srv/share/y%20z.db"
+  ]
+ ],
+ "quotes": [
+  [
+   "a",
+   "\"a\""
+  ],
+  [
+   "we\"ird",
+   "\"we\"\"ird\""
+  ],
+  [
+   "日本語",
+   "\"日本語\""
+  ],
+  [
+   "",
+   "\"\""
+  ]
+ ]
+}

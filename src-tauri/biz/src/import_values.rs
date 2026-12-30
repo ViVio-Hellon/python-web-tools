@@ -35,37 +35,8 @@ pub fn _text(value: &Value) -> String {
     }
 }
 
-/// Python の `bytes.decode("cp932")`。読めなければ None。
-/// 2バイトの字は encoding_rs の Shift_JIS(CP932 と同じ表)で読み、1バイトの 0x80・0xA0・0xFD〜0xFF は
-/// Python の表と同じ字にする(encoding_rs はそこを読めない字にする)
 fn cp932(b: &[u8]) -> Option<String> {
-    let mut out = String::new();
-    let mut i = 0;
-    while i < b.len() {
-        let c = b[i];
-        let single = match c {
-            0x80 => Some('\u{0080}'),
-            0xA0 => Some('\u{F8F0}'),
-            0xFD => Some('\u{F8F1}'),
-            0xFE => Some('\u{F8F2}'),
-            0xFF => Some('\u{F8F3}'),
-            _ => None,
-        };
-        if let Some(ch) = single {
-            out.push(ch);
-            i += 1;
-            continue;
-        }
-        let len = if c < 0x80 || (0xA1..=0xDF).contains(&c) { 1 } else { 2 };
-        let part = b.get(i..i + len)?;
-        let (text, bad) = encoding_rs::SHIFT_JIS.decode_without_bom_handling(part);
-        if bad || text.chars().count() != 1 {
-            return None;
-        }
-        out.push_str(&text);
-        i += len;
-    }
-    Some(out)
+    crate::cp932::decode(b, false)
 }
 
 pub fn to_int(value: &Value) -> Option<Int> {

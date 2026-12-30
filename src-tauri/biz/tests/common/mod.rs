@@ -65,3 +65,15 @@ impl Diff {
         assert!(self.0.is_empty(), "{} 件の食い違い(全 {total} 件):\n{}", self.0.len(), self.0.join("\n"));
     }
 }
+
+/// 値 → 見本の書き方(Python の enc と同じ)
+pub fn enc(v: &Value) -> J {
+    match v {
+        Value::Null => J::Null,
+        Value::Bool(b) => json!(b),
+        Value::Int(i) => json!(i),
+        Value::Float(x) => f(*x),
+        Value::Text(s) => json!(s),
+        Value::Blob(b) => json!({"b": b.iter().map(|x| format!("{x:02x}")).collect::<String>()}),
+    }
+}
