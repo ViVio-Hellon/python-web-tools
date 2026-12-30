@@ -1,0 +1,4896 @@
+{
+ "states": [
+  {
+   "label": "無い",
+   "raw": null,
+   "state": "ok",
+   "head": "",
+   "load_all": {},
+   "position": "L-1",
+   "label_pos": "未登録",
+   "theme": "",
+   "position_set": false,
+   "save": null
+  },
+  {
+   "label": "ふつう",
+   "raw": "{\"a\": 1, \"position\": \"L1\"}",
+   "state": "ok",
+   "head": "",
+   "load_all": {
+    "a": 1,
+    "position": "L1"
+   },
+   "position": "L-1",
+   "label_pos": "L-1",
+   "theme": "",
+   "position_set": true,
+   "save": null
+  },
+  {
+   "label": "BOM",
+   "raw": "﻿{\"theme\": \"dark\"}",
+   "state": "ok",
+   "head": "",
+   "load_all": {
+    "theme": "dark"
+   },
+   "position": "L-1",
+   "label_pos": "未登録",
+   "theme": "dark",
+   "position_set": false,
+   "save": null
+  },
+  {
+   "label": "壊れた",
+   "raw": "{\"a\": ",
+   "state": "broken",
+   "head": "<D>/壊れた.json の中身を読めません",
+   "load_all": {},
+   "position": "L-1",
+   "label_pos": "未登録",
+   "theme": "",
+   "position_set": false,
+   "save": false
+  },
+  {
+   "label": "並び",
+   "raw": "[1, 2]",
+   "state": "broken",
+   "head": "<D>/並び.json の中身が設定の形ではありません",
+   "load_all": {},
+   "position": "L-1",
+   "label_pos": "未登録",
+   "theme": "",
+   "position_set": false,
+   "save": false
+  },
+  {
+   "label": "空",
+   "raw": "",
+   "state": "broken",
+   "head": "<D>/空.json の中身を読めません",
+   "load_all": {},
+   "position": "L-1",
+   "label_pos": "未登録",
+   "theme": "",
+   "position_set": false,
+   "save": false
+  },
+  {
+   "label": "数",
+   "raw": "3",
+   "state": "broken",
+   "head": "<D>/数.json の中身が設定の形ではありません",
+   "load_all": {},
+   "position": "L-1",
+   "label_pos": "未登録",
+   "theme": "",
+   "position_set": false,
+   "save": false
+  }
+ ],
+ "saves": [
+  {
+   "key": "theme",
+   "value": "dark",
+   "ok": true,
+   "bytes": "{\n  \"theme\": \"dark\"\n}",
+   "position": "L-1",
+   "theme": "dark"
+  },
+  {
+   "key": "position",
+   "value": "ｌ－１",
+   "ok": true,
+   "bytes": "{\n  \"theme\": \"dark\",\n  \"position\": \"ｌ－１\"\n}",
+   "position": "L-1",
+   "theme": "dark"
+  },
+  {
+   "key": "auto_import_on_start",
+   "value": false,
+   "ok": true,
+   "bytes": "{\n  \"theme\": \"dark\",\n  \"position\": \"ｌ－１\",\n  \"auto_import_on_start\": false\n}",
+   "position": "L-1",
+   "theme": "dark"
+  },
+  {
+   "key": "n",
+   "value": 1.5,
+   "ok": true,
+   "bytes": "{\n  \"theme\": \"dark\",\n  \"position\": \"ｌ－１\",\n  \"auto_import_on_start\": false,\n  \"n\": 1.5\n}",
+   "position": "L-1",
+   "theme": "dark"
+  },
+  {
+   "key": "nested",
+   "value": {
+    "b": [
+     1,
+     null,
+     "あ"
+    ],
+    "a": {
+     "x": "改行\n"
+    }
+   },
+   "ok": true,
+   "bytes": "{\n  \"theme\": \"dark\",\n  \"position\": \"ｌ－１\",\n  \"auto_import_on_start\": false,\n  \"n\": 1.5,\n  \"nested\": {\n    \"b\": [\n      1,\n      null,\n      \"あ\"\n    ],\n    \"a\": {\n      \"x\": \"改行\\n\"\n    }\n  }\n}",
+   "position": "L-1",
+   "theme": "dark"
+  },
+  {
+   "key": "theme",
+   "value": "light",
+   "ok": true,
+   "bytes": "{\n  \"theme\": \"light\",\n  \"position\": \"ｌ－１\",\n  \"auto_import_on_start\": false,\n  \"n\": 1.5,\n  \"nested\": {\n    \"b\": [\n      1,\n      null,\n      \"あ\"\n    ],\n    \"a\": {\n      \"x\": \"改行\\n\"\n    }\n  }\n}",
+   "position": "L-1",
+   "theme": "light"
+  }
+ ],
+ "set_theme": [
+  true,
+  "",
+  true,
+  "dark"
+ ],
+ "canonical": [
+  [
+   "L1",
+   "L-1"
+  ],
+  [
+   "l-1",
+   "L-1"
+  ],
+  [
+   "ＨＶＣ",
+   "HVC"
+  ],
+  [
+   "L_1",
+   "L-1"
+  ],
+  [
+   "L 1",
+   "L-1"
+  ],
+  [
+   "LVC",
+   "LVC"
+  ],
+  [
+   "その他",
+   "その他"
+  ],
+  [
+   "",
+   ""
+  ]
+ ],
+ "password": {
+  "encoded": "pbkdf2$200000$AAECAwQFBgcICQoLDA0ODw==$uqN4RQrS+dHavBoi89yX6P4fAV7ukTyVTrPs23kcMr8=",
+  "fast": "pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$7ZUy/8Rl3glX9hOt0p0wNQhp28h7XEG922+bJIA2sGw=",
+  "matches": [
+   [
+    "pbkdf2$200000$AAECAwQFBgcICQoLDA0ODw==$uqN4RQrS+dHavBoi89yX6P4fAV7ukTyVTrPs23kcMr8=",
+    true
+   ],
+   [
+    "md5$200000$AAECAwQFBgcICQoLDA0ODw==$uqN4RQrS+dHavBoi89yX6P4fAV7ukTyVTrPs23kcMr8=",
+    false
+   ],
+   [
+    "壊れた",
+    false
+   ],
+   [
+    "pbkdf2$x$y$z",
+    false
+   ],
+   [
+    "pbkdf2$1000$AAEC$z",
+    false
+   ],
+   [
+    "pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$S44g5QXPI0U003vFs1j3V6nbiUek9rXei9rvqNMw7Bk=",
+    false
+   ],
+   [
+    "pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$7ZUy/8Rl3glX9hOt0p0wNQhp28h7XEG922+bJIA2sGw=",
+    true
+   ]
+  ],
+  "steps": {
+   "default_is_given": true,
+   "steps": [
+    [
+     "verify",
+     "<既定>"
+    ],
+    [
+     "verify",
+     "違う"
+    ],
+    [
+     "change",
+     "違う",
+     "efgh",
+     "efgh"
+    ],
+    [
+     "change",
+     "<既定>",
+     "ab",
+     "ab"
+    ],
+    [
+     "change",
+     "<既定>",
+     "efgh",
+     "efgx"
+    ],
+    [
+     "change",
+     "<既定>",
+     "<既定>",
+     "<既定>"
+    ],
+    [
+     "verify",
+     "efgh"
+    ]
+   ],
+   "results": [
+    true,
+    false,
+    [
+     false,
+     "いまのパスワードが違います。",
+     "wrong_password"
+    ],
+    [
+     false,
+     "新しいパスワードは4文字以上にしてください。",
+     "too_short"
+    ],
+    [
+     false,
+     "確認用と一致しません。",
+     "mismatch"
+    ],
+    [
+     false,
+     "いまと同じパスワードです。",
+     "same"
+    ],
+    false
+   ]
+  }
+ },
+ "access": {
+  "rows": [
+   [
+    "u1",
+    "",
+    "mode:field",
+    1,
+    ""
+   ],
+   [
+    "",
+    "PC1",
+    "mode:material, L-1",
+    1,
+    "メモ"
+   ],
+   [
+    "",
+    "",
+    "mode:material",
+    1,
+    ""
+   ],
+   [
+    "U2",
+    "pc2",
+    "作業長；ＬＶＣ",
+    1,
+    ""
+   ],
+   [
+    "u3",
+    "PC1",
+    "HVC",
+    1,
+    ""
+   ],
+   [
+    "",
+    "PC9",
+    "mode:fieId mode:materal",
+    1,
+    ""
+   ],
+   [
+    "x",
+    "PC3",
+    "Administrator",
+    0,
+    ""
+   ],
+   [
+    "",
+    "PC4",
+    "administrator",
+    1,
+    ""
+   ],
+   [
+    "",
+    "PC5",
+    "other:tool ｜ 機側",
+    1,
+    ""
+   ],
+   [
+    null,
+    "PC6",
+    null,
+    null,
+    null
+   ],
+   [
+    " u7 ",
+    " PC7 ",
+    " mode:field ",
+    "1",
+    " 前後 "
+   ]
+  ],
+  "rules": [
+   {
+    "login_id": "u1",
+    "pc_name": "",
+    "permission": "mode:field",
+    "enabled": true,
+    "note": "",
+    "condition": "ID u1"
+   },
+   {
+    "login_id": "",
+    "pc_name": "PC1",
+    "permission": "mode:material, L-1",
+    "enabled": true,
+    "note": "メモ",
+    "condition": "PC PC1"
+   },
+   {
+    "login_id": "",
+    "pc_name": "",
+    "permission": "mode:material",
+    "enabled": true,
+    "note": "",
+    "condition": "(条件なし)"
+   },
+   {
+    "login_id": "U2",
+    "pc_name": "pc2",
+    "permission": "作業長；ＬＶＣ",
+    "enabled": true,
+    "note": "",
+    "condition": "ID U2 かつ PC pc2"
+   },
+   {
+    "login_id": "u3",
+    "pc_name": "PC1",
+    "permission": "HVC",
+    "enabled": true,
+    "note": "",
+    "condition": "ID u3 かつ PC PC1"
+   },
+   {
+    "login_id": "",
+    "pc_name": "PC9",
+    "permission": "mode:fieId mode:materal",
+    "enabled": true,
+    "note": "",
+    "condition": "PC PC9"
+   },
+   {
+    "login_id": "x",
+    "pc_name": "PC3",
+    "permission": "Administrator",
+    "enabled": false,
+    "note": "",
+    "condition": "ID x かつ PC PC3"
+   },
+   {
+    "login_id": "",
+    "pc_name": "PC4",
+    "permission": "administrator",
+    "enabled": true,
+    "note": "",
+    "condition": "PC PC4"
+   },
+   {
+    "login_id": "",
+    "pc_name": "PC5",
+    "permission": "other:tool ｜ 機側",
+    "enabled": true,
+    "note": "",
+    "condition": "PC PC5"
+   },
+   {
+    "login_id": "",
+    "pc_name": "PC6",
+    "permission": "",
+    "enabled": false,
+    "note": "",
+    "condition": "PC PC6"
+   },
+   {
+    "login_id": "u7",
+    "pc_name": "PC7",
+    "permission": "mode:field",
+    "enabled": true,
+    "note": "前後",
+    "condition": "ID u7 かつ PC PC7"
+   }
+  ],
+  "per": [
+   {
+    "id": [
+     "u1",
+     "X"
+    ],
+    "grant": {
+     "login_id": "u1",
+     "pc_name": "X",
+     "label": "u1 @ X",
+     "codes": [
+      "mode:field"
+     ],
+     "matched": [
+      {
+       "login_id": "u1",
+       "pc_name": "",
+       "permission": "mode:field",
+       "enabled": true,
+       "note": "",
+       "condition": "ID u1"
+      }
+     ],
+     "has_master": true,
+     "reason": "",
+     "allowed_modes": [
+      "field"
+     ]
+    },
+    "startup": "field",
+    "lines": [],
+    "leader": false,
+    "admin": false,
+    "can_order": false,
+    "line_state": {
+     "lines": [],
+     "leader": false,
+     "admin": false,
+     "role": "none",
+     "label": "この端末のライン: 未登録",
+     "near_text": ""
+    },
+    "explain": "この端末: ID u1 / PC X。使えるモード: 現場",
+    "explain_grant": "u1 @ X が使えるのは現場モードだけです。資材モードを増やすには、資材モードを持つ人に「設定 > マスタ管理 > アクセス権限」で次の行を足してもらってください: ログインID = u1 / PC名 = X / 権限 = mode:material(資材モード)。"
+   },
+   {
+    "id": [
+     "U1",
+     "PC1"
+    ],
+    "grant": {
+     "login_id": "U1",
+     "pc_name": "PC1",
+     "label": "U1 @ PC1",
+     "codes": [
+      "mode:field",
+      "mode:material"
+     ],
+     "matched": [
+      {
+       "login_id": "u1",
+       "pc_name": "",
+       "permission": "mode:field",
+       "enabled": true,
+       "note": "",
+       "condition": "ID u1"
+      },
+      {
+       "login_id": "",
+       "pc_name": "PC1",
+       "permission": "mode:material, L-1",
+       "enabled": true,
+       "note": "メモ",
+       "condition": "PC PC1"
+      }
+     ],
+     "has_master": true,
+     "reason": "",
+     "allowed_modes": [
+      "field",
+      "material"
+     ]
+    },
+    "startup": "field",
+    "lines": [
+     "L-1"
+    ],
+    "leader": false,
+    "admin": false,
+    "can_order": false,
+    "line_state": {
+     "lines": [
+      "L-1"
+     ],
+     "leader": false,
+     "admin": false,
+     "role": "line",
+     "label": "この端末のライン: L-1",
+     "near_text": "PC名 PC1 の行は 「HVC」(ログインID u3) がありますが、いまのログインID U1 と違うので効いていません(ログインIDを空にすると、この PC なら誰でも効きます)。"
+    },
+    "explain": "この端末: ID U1 / PC PC1。使えるモード: 現場・資材",
+    "explain_grant": "U1 @ PC1 が使えるのは現場/資材モードだけです。"
+   },
+   {
+    "id": [
+     "",
+     "pc1"
+    ],
+    "grant": {
+     "login_id": "",
+     "pc_name": "pc1",
+     "label": "(不明) @ pc1",
+     "codes": [
+      "mode:material"
+     ],
+     "matched": [
+      {
+       "login_id": "",
+       "pc_name": "PC1",
+       "permission": "mode:material, L-1",
+       "enabled": true,
+       "note": "メモ",
+       "condition": "PC PC1"
+      }
+     ],
+     "has_master": true,
+     "reason": "",
+     "allowed_modes": [
+      "material"
+     ]
+    },
+    "startup": "material",
+    "lines": [
+     "L-1"
+    ],
+    "leader": false,
+    "admin": false,
+    "can_order": false,
+    "line_state": {
+     "lines": [
+      "L-1"
+     ],
+     "leader": false,
+     "admin": false,
+     "role": "line",
+     "label": "この端末のライン: L-1",
+     "near_text": "PC名 pc1 の行は 「HVC」(ログインID u3) がありますが、いまのログインID (不明) と違うので効いていません(ログインIDを空にすると、この PC なら誰でも効きます)。"
+    },
+    "explain": "この端末: ID (不明) / PC pc1。使えるモード: 資材",
+    "explain_grant": "(不明) @ pc1 が使えるのは資材モードだけです。現場モードを増やすには、資材モードを持つ人に「設定 > マスタ管理 > アクセス権限」で次の行を足してもらってください: ログインID = (空でPC名だけでもよい) / PC名 = pc1 / 権限 = mode:field(現場モード)。"
+   },
+   {
+    "id": [
+     "u2",
+     "PC2"
+    ],
+    "grant": {
+     "login_id": "u2",
+     "pc_name": "PC2",
+     "label": "u2 @ PC2",
+     "codes": [
+      "mode:field"
+     ],
+     "matched": [],
+     "has_master": true,
+     "reason": "アクセス権限 に u2 @ PC2 の登録がありません",
+     "allowed_modes": [
+      "field"
+     ]
+    },
+    "startup": "field",
+    "lines": [
+     "LVC"
+    ],
+    "leader": true,
+    "admin": false,
+    "can_order": true,
+    "line_state": {
+     "lines": [
+      "LVC"
+     ],
+     "leader": true,
+     "admin": false,
+     "role": "leader",
+     "label": "この端末: 作業長 / ライン LVC",
+     "near_text": ""
+    },
+    "explain": "この端末: ID u2 / PC PC2。使えるモード: 現場。アクセス権限 に u2 @ PC2 の登録がありません",
+    "explain_grant": "アクセス権限 に u2 @ PC2 の登録がありません。u2 @ PC2 が使えるのは現場モードだけです。資材モードを増やすには、資材モードを持つ人に「設定 > マスタ管理 > アクセス権限」で次の行を足してもらってください: ログインID = u2 / PC名 = PC2 / 権限 = mode:material(資材モード)。"
+   },
+   {
+    "id": [
+     "z",
+     "PC2"
+    ],
+    "grant": {
+     "login_id": "z",
+     "pc_name": "PC2",
+     "label": "z @ PC2",
+     "codes": [
+      "mode:field"
+     ],
+     "matched": [],
+     "has_master": true,
+     "reason": "アクセス権限 に z @ PC2 の登録がありません",
+     "allowed_modes": [
+      "field"
+     ]
+    },
+    "startup": "field",
+    "lines": [],
+    "leader": false,
+    "admin": false,
+    "can_order": false,
+    "line_state": {
+     "lines": [],
+     "leader": false,
+     "admin": false,
+     "role": "none",
+     "label": "この端末のライン: 未登録",
+     "near_text": "PC名 PC2 の行は 「作業長；ＬＶＣ」(ログインID U2) がありますが、いまのログインID z と違うので効いていません(ログインIDを空にすると、この PC なら誰でも効きます)。"
+    },
+    "explain": "この端末: ID z / PC PC2。使えるモード: 現場。アクセス権限 に z @ PC2 の登録がありません",
+    "explain_grant": "アクセス権限 に z @ PC2 の登録がありません。z @ PC2 が使えるのは現場モードだけです。資材モードを増やすには、資材モードを持つ人に「設定 > マスタ管理 > アクセス権限」で次の行を足してもらってください: ログインID = z / PC名 = PC2 / 権限 = mode:material(資材モード)。"
+   },
+   {
+    "id": [
+     "q",
+     "PC9"
+    ],
+    "grant": {
+     "login_id": "q",
+     "pc_name": "PC9",
+     "label": "q @ PC9",
+     "codes": [
+      "mode:field"
+     ],
+     "matched": [],
+     "has_master": true,
+     "reason": "アクセス権限 に q @ PC9 の登録がありません",
+     "allowed_modes": [
+      "field"
+     ]
+    },
+    "startup": "field",
+    "lines": [],
+    "leader": false,
+    "admin": false,
+    "can_order": false,
+    "line_state": {
+     "lines": [],
+     "leader": false,
+     "admin": false,
+     "role": "none",
+     "label": "この端末のライン: 未登録",
+     "near_text": ""
+    },
+    "explain": "この端末: ID q / PC PC9。使えるモード: 現場。アクセス権限 に q @ PC9 の登録がありません。この端末の行にある mode:fieId, mode:materal はこのツールでは読みません(このツールのモードは mode:field, mode:material)",
+    "explain_grant": "アクセス権限 に q @ PC9 の登録がありません。q @ PC9 が使えるのは現場モードだけです。資材モードを増やすには、資材モードを持つ人に「設定 > マスタ管理 > アクセス権限」で次の行を足してもらってください: ログインID = q / PC名 = PC9 / 権限 = mode:material(資材モード)。"
+   },
+   {
+    "id": [
+     "",
+     "PC4"
+    ],
+    "grant": {
+     "login_id": "",
+     "pc_name": "PC4",
+     "label": "(不明) @ PC4",
+     "codes": [
+      "mode:field"
+     ],
+     "matched": [],
+     "has_master": true,
+     "reason": "アクセス権限 に (不明) @ PC4 の登録がありません",
+     "allowed_modes": [
+      "field"
+     ]
+    },
+    "startup": "field",
+    "lines": [
+     "L-1",
+     "LVC",
+     "HVC",
+     "機側",
+     "AIM",
+     "コイル",
+     "トット",
+     "バランサー",
+     "NS1",
+     "SVC"
+    ],
+    "leader": true,
+    "admin": true,
+    "can_order": true,
+    "line_state": {
+     "lines": [
+      "L-1",
+      "LVC",
+      "HVC",
+      "機側",
+      "AIM",
+      "コイル",
+      "トット",
+      "バランサー",
+      "NS1",
+      "SVC"
+     ],
+     "leader": true,
+     "admin": true,
+     "role": "admin",
+     "label": "この端末: Administrator(作業長・すべてのライン)",
+     "near_text": ""
+    },
+    "explain": "この端末: ID (不明) / PC PC4。使えるモード: 現場。アクセス権限 に (不明) @ PC4 の登録がありません",
+    "explain_grant": "アクセス権限 に (不明) @ PC4 の登録がありません。(不明) @ PC4 が使えるのは現場モードだけです。資材モードを増やすには、資材モードを持つ人に「設定 > マスタ管理 > アクセス権限」で次の行を足してもらってください: ログインID = (空でPC名だけでもよい) / PC名 = PC4 / 権限 = mode:material(資材モード)。"
+   },
+   {
+    "id": [
+     "a",
+     "PC5"
+    ],
+    "grant": {
+     "login_id": "a",
+     "pc_name": "PC5",
+     "label": "a @ PC5",
+     "codes": [
+      "mode:field"
+     ],
+     "matched": [],
+     "has_master": true,
+     "reason": "アクセス権限 に a @ PC5 の登録がありません",
+     "allowed_modes": [
+      "field"
+     ]
+    },
+    "startup": "field",
+    "lines": [],
+    "leader": false,
+    "admin": false,
+    "can_order": false,
+    "line_state": {
+     "lines": [],
+     "leader": false,
+     "admin": false,
+     "role": "none",
+     "label": "この端末のライン: 未登録",
+     "near_text": ""
+    },
+    "explain": "この端末: ID a / PC PC5。使えるモード: 現場。アクセス権限 に a @ PC5 の登録がありません",
+    "explain_grant": "アクセス権限 に a @ PC5 の登録がありません。a @ PC5 が使えるのは現場モードだけです。資材モードを増やすには、資材モードを持つ人に「設定 > マスタ管理 > アクセス権限」で次の行を足してもらってください: ログインID = a / PC名 = PC5 / 権限 = mode:material(資材モード)。"
+   },
+   {
+    "id": [
+     "u7",
+     "pc7"
+    ],
+    "grant": {
+     "login_id": "u7",
+     "pc_name": "pc7",
+     "label": "u7 @ pc7",
+     "codes": [
+      "mode:field"
+     ],
+     "matched": [
+      {
+       "login_id": "u7",
+       "pc_name": "PC7",
+       "permission": "mode:field",
+       "enabled": true,
+       "note": "前後",
+       "condition": "ID u7 かつ PC PC7"
+      }
+     ],
+     "has_master": true,
+     "reason": "",
+     "allowed_modes": [
+      "field"
+     ]
+    },
+    "startup": "field",
+    "lines": [],
+    "leader": false,
+    "admin": false,
+    "can_order": false,
+    "line_state": {
+     "lines": [],
+     "leader": false,
+     "admin": false,
+     "role": "none",
+     "label": "この端末のライン: 未登録",
+     "near_text": ""
+    },
+    "explain": "この端末: ID u7 / PC pc7。使えるモード: 現場",
+    "explain_grant": "u7 @ pc7 が使えるのは現場モードだけです。資材モードを増やすには、資材モードを持つ人に「設定 > マスタ管理 > アクセス権限」で次の行を足してもらってください: ログインID = u7 / PC名 = pc7 / 権限 = mode:material(資材モード)。"
+   },
+   {
+    "id": [
+     "",
+     ""
+    ],
+    "grant": {
+     "login_id": "",
+     "pc_name": "",
+     "label": "(不明) @ (不明)",
+     "codes": [
+      "mode:field"
+     ],
+     "matched": [],
+     "has_master": true,
+     "reason": "アクセス権限 に (不明) @ (不明) の登録がありません",
+     "allowed_modes": [
+      "field"
+     ]
+    },
+    "startup": "field",
+    "lines": [],
+    "leader": false,
+    "admin": false,
+    "can_order": false,
+    "line_state": {
+     "lines": [],
+     "leader": false,
+     "admin": false,
+     "role": "none",
+     "label": "この端末のライン: 未登録",
+     "near_text": ""
+    },
+    "explain": "この端末: ID (不明) / PC (不明)。使えるモード: 現場。アクセス権限 に (不明) @ (不明) の登録がありません",
+    "explain_grant": "アクセス権限 に (不明) @ (不明) の登録がありません。(不明) @ (不明) が使えるのは現場モードだけです。資材モードを増やすには、資材モードを持つ人に「設定 > マスタ管理 > アクセス権限」で次の行を足してもらってください: ログインID = (空でPC名だけでもよい) / PC名 = (空でIDだけでもよい) / 権限 = mode:material(資材モード)。"
+   },
+   {
+    "id": [
+     "u3",
+     "PC1"
+    ],
+    "grant": {
+     "login_id": "u3",
+     "pc_name": "PC1",
+     "label": "u3 @ PC1",
+     "codes": [
+      "mode:material"
+     ],
+     "matched": [
+      {
+       "login_id": "",
+       "pc_name": "PC1",
+       "permission": "mode:material, L-1",
+       "enabled": true,
+       "note": "メモ",
+       "condition": "PC PC1"
+      }
+     ],
+     "has_master": true,
+     "reason": "",
+     "allowed_modes": [
+      "material"
+     ]
+    },
+    "startup": "material",
+    "lines": [
+     "L-1",
+     "HVC"
+    ],
+    "leader": false,
+    "admin": false,
+    "can_order": false,
+    "line_state": {
+     "lines": [
+      "L-1",
+      "HVC"
+     ],
+     "leader": false,
+     "admin": false,
+     "role": "line",
+     "label": "この端末のライン: L-1 / HVC",
+     "near_text": ""
+    },
+    "explain": "この端末: ID u3 / PC PC1。使えるモード: 資材",
+    "explain_grant": "u3 @ PC1 が使えるのは資材モードだけです。現場モードを増やすには、資材モードを持つ人に「設定 > マスタ管理 > アクセス権限」で次の行を足してもらってください: ログインID = u3 / PC名 = PC1 / 権限 = mode:field(現場モード)。"
+   }
+  ],
+  "registered": {
+   "L-1": [
+    "PC1"
+   ],
+   "LVC": [
+    "pc2"
+   ],
+   "HVC": [
+    "PC1"
+   ],
+   "機側": [],
+   "AIM": [],
+   "コイル": [],
+   "トット": [],
+   "バランサー": [],
+   "NS1": [],
+   "SVC": [],
+   "作業長": [
+    "pc2"
+   ],
+   "Administrator": [
+    "PC4"
+   ]
+  },
+  "problems": [
+   "本ツールの権限コードの書き間違いと思われる行があります(効きません): mode:fieId → mode:field のことですか?, mode:materal → mode:material のことですか?",
+   "ログインID も PC名 も空の行が 1 件あります(全員への許可になるので効かせていません)。どちらか一方でも埋めれば効きます ── この端末なら ログインID = me / PC名 = MYPC です。"
+  ],
+  "typos": {
+   "mode:fieId": "mode:field",
+   "mode:materal": "mode:material"
+  },
+  "foreign": [
+   "other:tool"
+  ],
+  "summarize": [
+   "現場モード",
+   "資材モード",
+   "x(不明)"
+  ],
+  "no_table": {
+   "login_id": "a",
+   "pc_name": "b",
+   "label": "a @ b",
+   "codes": [
+    "mode:field"
+   ],
+   "matched": [],
+   "has_master": false,
+   "reason": "アクセス権限 がまだ取り込まれていません",
+   "allowed_modes": [
+    "field"
+   ]
+  },
+  "only_other": {
+   "login_id": "a",
+   "pc_name": "b",
+   "label": "a @ b",
+   "codes": [
+    "mode:field"
+   ],
+   "matched": [],
+   "has_master": false,
+   "reason": "アクセス権限 に本ツールの権限の行がまだありません(ほかのツールの行だけです)",
+   "allowed_modes": [
+    "field"
+   ]
+  }
+ },
+ "difflib": [
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "modeld:material",
+   [
+    0.48,
+    0.928571428571
+   ],
+   "mode:material"
+  ],
+  [
+   "fiemd",
+   [
+    0.533333333333,
+    0.222222222222
+   ],
+   null
+  ],
+  [
+   "iode:f:ld",
+   [
+    0.736842105263,
+    0.454545454545
+   ],
+   null
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "oODmE:FIELD",
+   [
+    0.190476190476,
+    0.166666666667
+   ],
+   null
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "MOD:FeIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:bmaterial",
+   [
+    0.583333333333,
+    0.962962962963
+   ],
+   "mode:material"
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "moedoe:fild",
+   [
+    0.857142857143,
+    0.583333333333
+   ],
+   "mode:field"
+  ],
+  [
+   "moefild",
+   [
+    0.823529411765,
+    0.3
+   ],
+   null
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "fild",
+   [
+    0.571428571429,
+    0.117647058824
+   ],
+   null
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:fed",
+   [
+    0.888888888889,
+    0.571428571429
+   ],
+   "mode:field"
+  ],
+  [
+   "modelfield",
+   [
+    0.9,
+    0.521739130435
+   ],
+   "mode:field"
+  ],
+  [
+   "mod:field",
+   [
+    0.947368421053,
+    0.454545454545
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:FIdLD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   ":field",
+   [
+    0.75,
+    0.105263157895
+   ],
+   null
+  ],
+  [
+   "fied",
+   [
+    0.571428571429,
+    0.117647058824
+   ],
+   null
+  ],
+  [
+   "fiela",
+   [
+    0.533333333333,
+    0.222222222222
+   ],
+   null
+  ],
+  [
+   "mode:fieldo",
+   [
+    0.952380952381,
+    0.583333333333
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:fil",
+   [
+    0.888888888889,
+    0.666666666667
+   ],
+   "mode:field"
+  ],
+  [
+   "MODEoFIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:mat:eriald",
+   [
+    0.64,
+    0.928571428571
+   ],
+   "mode:material"
+  ],
+  [
+   "fie:d",
+   [
+    0.533333333333,
+    0.222222222222
+   ],
+   null
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "MOD:o:FIELD",
+   [
+    0.190476190476,
+    0.166666666667
+   ],
+   null
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:ield",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:aFIELD",
+   [
+    0.095238095238,
+    0.166666666667
+   ],
+   null
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "i:",
+   [
+    0.166666666667,
+    0.133333333333
+   ],
+   null
+  ],
+  [
+   "ield",
+   [
+    0.571428571429,
+    0.117647058824
+   ],
+   null
+  ],
+  [
+   "olode:material",
+   [
+    0.5,
+    0.888888888889
+   ],
+   "mode:material"
+  ],
+  [
+   "ode:mateeia",
+   [
+    0.47619047619,
+    0.833333333333
+   ],
+   null
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:mat:riai",
+   [
+    0.521739130435,
+    0.846153846154
+   ],
+   null
+  ],
+  [
+   "MODEbFELD",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "ixDE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "mde:materia",
+   [
+    0.47619047619,
+    0.916666666667
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "moe:frield",
+   [
+    0.9,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "maode:fild",
+   [
+    0.9,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "mde:fielx",
+   [
+    0.842105263158,
+    0.545454545455
+   ],
+   null
+  ],
+  [
+   "modex:aild",
+   [
+    0.8,
+    0.695652173913
+   ],
+   null
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mode:malerial",
+   [
+    0.608695652174,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mode:bird",
+   [
+    0.736842105263,
+    0.545454545455
+   ],
+   null
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "MODEoIELD",
+   [
+    0.105263157895,
+    0.090909090909
+   ],
+   null
+  ],
+  [
+   "MODE:FI:ELD",
+   [
+    0.095238095238,
+    0.083333333333
+   ],
+   null
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:ofieldd",
+   [
+    0.909090909091,
+    0.56
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:miat:eria",
+   [
+    0.583333333333,
+    0.888888888889
+   ],
+   "mode:material"
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "mode:mfieod",
+   [
+    0.857142857143,
+    0.583333333333
+   ],
+   "mode:field"
+  ],
+  [
+   "modee:field",
+   [
+    0.952380952381,
+    0.583333333333
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:fill",
+   [
+    0.842105263158,
+    0.636363636364
+   ],
+   null
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "modie:fxld",
+   [
+    0.8,
+    0.521739130435
+   ],
+   null
+  ],
+  [
+   "ode:fild",
+   [
+    0.888888888889,
+    0.571428571429
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "omode:field",
+   [
+    0.952380952381,
+    0.583333333333
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:materila",
+   [
+    0.608695652174,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "mod:materia",
+   [
+    0.47619047619,
+    0.916666666667
+   ],
+   "mode:material"
+  ],
+  [
+   "fiel",
+   [
+    0.571428571429,
+    0.235294117647
+   ],
+   null
+  ],
+  [
+   "mode:fiild",
+   [
+    0.9,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mo:l:fild",
+   [
+    0.736842105263,
+    0.272727272727
+   ],
+   null
+  ],
+  [
+   "mode:efild",
+   [
+    0.9,
+    0.695652173913
+   ],
+   "mode:field"
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mmde:field",
+   [
+    0.9,
+    0.521739130435
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:materi",
+   [
+    0.571428571429,
+    0.916666666667
+   ],
+   "mode:material"
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "modematerla",
+   [
+    0.571428571429,
+    0.833333333333
+   ],
+   null
+  ],
+  [
+   "mode:fioemld",
+   [
+    0.909090909091,
+    0.56
+   ],
+   "mode:field"
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "modle:matexria",
+   [
+    0.5,
+    0.888888888889
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "MiODE:FIELDl",
+   [
+    0.181818181818,
+    0.16
+   ],
+   null
+  ],
+  [
+   "MODE:FIExrD",
+   [
+    0.095238095238,
+    0.166666666667
+   ],
+   null
+  ],
+  [
+   "",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mde:fild",
+   [
+    0.888888888889,
+    0.571428571429
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:laterial",
+   [
+    0.608695652174,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   ":x",
+   [
+    0.166666666667,
+    0.133333333333
+   ],
+   null
+  ],
+  [
+   ":modedmateria",
+   [
+    0.434782608696,
+    0.846153846154
+   ],
+   null
+  ],
+  [
+   "fild",
+   [
+    0.571428571429,
+    0.117647058824
+   ],
+   null
+  ],
+  [
+   "modm:fild",
+   [
+    0.842105263158,
+    0.545454545455
+   ],
+   null
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "ield",
+   [
+    0.571428571429,
+    0.117647058824
+   ],
+   null
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:mamerial",
+   [
+    0.608695652174,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "frileld",
+   [
+    0.588235294118,
+    0.3
+   ],
+   null
+  ],
+  [
+   "feld",
+   [
+    0.571428571429,
+    0.117647058824
+   ],
+   null
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "MODed:FIELD",
+   [
+    0.190476190476,
+    0.166666666667
+   ],
+   null
+  ],
+  [
+   "mode:fiebld",
+   [
+    0.952380952381,
+    0.583333333333
+   ],
+   "mode:field"
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "modx:materia",
+   [
+    0.454545454545,
+    0.88
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:IEoLD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mobde:materia",
+   [
+    0.521739130435,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "fielxd",
+   [
+    0.625,
+    0.105263157895
+   ],
+   null
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "mxde:field",
+   [
+    0.9,
+    0.521739130435
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:aild",
+   [
+    0.842105263158,
+    0.727272727273
+   ],
+   null
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "moe:fild",
+   [
+    0.888888888889,
+    0.571428571429
+   ],
+   "mode:field"
+  ],
+  [
+   "ode:material",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "rx",
+   [
+    0.0,
+    0.133333333333
+   ],
+   null
+  ],
+  [
+   "modie:materal",
+   [
+    0.608695652174,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "fibld",
+   [
+    0.533333333333,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "ode:field",
+   [
+    0.947368421053,
+    0.545454545455
+   ],
+   "mode:field"
+  ],
+  [
+   "mmode:materia",
+   [
+    0.521739130435,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "mmde:field",
+   [
+    0.9,
+    0.521739130435
+   ],
+   "mode:field"
+  ],
+  [
+   "mod:material",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:efile",
+   [
+    0.8,
+    0.695652173913
+   ],
+   null
+  ],
+  [
+   "modemateria",
+   [
+    0.47619047619,
+    0.916666666667
+   ],
+   "mode:material"
+  ],
+  [
+   "morae:field",
+   [
+    0.857142857143,
+    0.5
+   ],
+   "mode:field"
+  ],
+  [
+   "dode:materia",
+   [
+    0.454545454545,
+    0.88
+   ],
+   "mode:material"
+  ],
+  [
+   "ode:fild",
+   [
+    0.888888888889,
+    0.571428571429
+   ],
+   "mode:field"
+  ],
+  [
+   "MODEel:FIELD",
+   [
+    0.181818181818,
+    0.16
+   ],
+   null
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "MODE:FIELDm",
+   [
+    0.095238095238,
+    0.083333333333
+   ],
+   null
+  ],
+  [
+   "mode:matriarl",
+   [
+    0.608695652174,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "l",
+   [
+    0.181818181818,
+    0.142857142857
+   ],
+   null
+  ],
+  [
+   "MODE:FIEbD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "fild",
+   [
+    0.571428571429,
+    0.117647058824
+   ],
+   null
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "i",
+   [
+    0.181818181818,
+    0.142857142857
+   ],
+   null
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "filldd",
+   [
+    0.5,
+    0.105263157895
+   ],
+   null
+  ],
+  [
+   "MODi:FIiELD",
+   [
+    0.190476190476,
+    0.166666666667
+   ],
+   null
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   ":",
+   [
+    0.181818181818,
+    0.142857142857
+   ],
+   null
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "fiield",
+   [
+    0.625,
+    0.105263157895
+   ],
+   null
+  ],
+  [
+   "b",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mrodre:materia",
+   [
+    0.5,
+    0.888888888889
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:fil",
+   [
+    0.888888888889,
+    0.666666666667
+   ],
+   "mode:field"
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "MODiE:FILD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:ibeld",
+   [
+    0.9,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:FIELa",
+   [
+    0.1,
+    0.173913043478
+   ],
+   null
+  ],
+  [
+   "mode:ield",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "modm:material",
+   [
+    0.521739130435,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "model:material",
+   [
+    0.583333333333,
+    0.962962962963
+   ],
+   "mode:material"
+  ],
+  [
+   "mmoder:materia",
+   [
+    0.5,
+    0.888888888889
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "MODE:FIELa",
+   [
+    0.1,
+    0.173913043478
+   ],
+   null
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "MODE:FxIELD",
+   [
+    0.095238095238,
+    0.083333333333
+   ],
+   null
+  ],
+  [
+   "MOD::FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "d",
+   [
+    0.181818181818,
+    0.142857142857
+   ],
+   null
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "mde:materia",
+   [
+    0.47619047619,
+    0.916666666667
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:meerial",
+   [
+    0.636363636364,
+    0.88
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "moade:fmild",
+   [
+    0.857142857143,
+    0.666666666667
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "x:o",
+   [
+    0.153846153846,
+    0.125
+   ],
+   null
+  ],
+  [
+   "modde:fild",
+   [
+    0.9,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "modexmoterial",
+   [
+    0.521739130435,
+    0.846153846154
+   ],
+   null
+  ],
+  [
+   "mxde:fild",
+   [
+    0.842105263158,
+    0.545454545455
+   ],
+   null
+  ],
+  [
+   "mode:mm:terial",
+   [
+    0.583333333333,
+    0.888888888889
+   ],
+   "mode:material"
+  ],
+  [
+   "rx",
+   [
+    0.0,
+    0.133333333333
+   ],
+   null
+  ],
+  [
+   "mode:fied",
+   [
+    0.947368421053,
+    0.545454545455
+   ],
+   "mode:field"
+  ],
+  [
+   "MOD:rFIELD",
+   [
+    0.1,
+    0.173913043478
+   ],
+   null
+  ],
+  [
+   "mode:flie:ld",
+   [
+    0.909090909091,
+    0.56
+   ],
+   "mode:field"
+  ],
+  [
+   "mod:materaia",
+   [
+    0.454545454545,
+    0.88
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:maearial",
+   [
+    0.608695652174,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:fld",
+   [
+    0.888888888889,
+    0.571428571429
+   ],
+   "mode:field"
+  ],
+  [
+   "mde:material",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "fibled",
+   [
+    0.5,
+    0.105263157895
+   ],
+   null
+  ],
+  [
+   "ield",
+   [
+    0.571428571429,
+    0.117647058824
+   ],
+   null
+  ],
+  [
+   "",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "modl:materia",
+   [
+    0.454545454545,
+    0.88
+   ],
+   "mode:material"
+  ],
+  [
+   "mmode:field",
+   [
+    0.952380952381,
+    0.583333333333
+   ],
+   "mode:field"
+  ],
+  [
+   "mde:mameria",
+   [
+    0.47619047619,
+    0.833333333333
+   ],
+   null
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mode:laterial",
+   [
+    0.608695652174,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "moee:fild",
+   [
+    0.842105263158,
+    0.545454545455
+   ],
+   null
+  ],
+  [
+   "ode:fild",
+   [
+    0.888888888889,
+    0.571428571429
+   ],
+   "mode:field"
+  ],
+  [
+   "maoade:materia",
+   [
+    0.5,
+    0.888888888889
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:fieldx",
+   [
+    0.952380952381,
+    0.583333333333
+   ],
+   "mode:field"
+  ],
+  [
+   "ield",
+   [
+    0.571428571429,
+    0.117647058824
+   ],
+   null
+  ],
+  [
+   "iODE:FIaLD",
+   [
+    0.1,
+    0.173913043478
+   ],
+   null
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "a",
+   [
+    0.0,
+    0.142857142857
+   ],
+   null
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "modeo:fild",
+   [
+    0.9,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "fie",
+   [
+    0.461538461538,
+    0.125
+   ],
+   null
+  ],
+  [
+   "MOD:FIELD",
+   [
+    0.105263157895,
+    0.090909090909
+   ],
+   null
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "xe",
+   [
+    0.166666666667,
+    0.133333333333
+   ],
+   null
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "fiela",
+   [
+    0.533333333333,
+    0.222222222222
+   ],
+   null
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mode:matemia",
+   [
+    0.545454545455,
+    0.88
+   ],
+   "mode:material"
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "mode::materia",
+   [
+    0.521739130435,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "dmode:filde",
+   [
+    0.857142857143,
+    0.5
+   ],
+   "mode:field"
+  ],
+  [
+   "modfild",
+   [
+    0.823529411765,
+    0.5
+   ],
+   null
+  ],
+  [
+   "fieead",
+   [
+    0.5,
+    0.105263157895
+   ],
+   null
+  ],
+  [
+   "mode:fld",
+   [
+    0.888888888889,
+    0.571428571429
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:FIeLD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "MrODE:FIELD",
+   [
+    0.095238095238,
+    0.083333333333
+   ],
+   null
+  ],
+  [
+   "feld",
+   [
+    0.571428571429,
+    0.117647058824
+   ],
+   null
+  ],
+  [
+   "fieod",
+   [
+    0.533333333333,
+    0.222222222222
+   ],
+   null
+  ],
+  [
+   "MODE:FIrLD",
+   [
+    0.1,
+    0.173913043478
+   ],
+   null
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "modefield",
+   [
+    0.947368421053,
+    0.545454545455
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:ateria",
+   [
+    0.571428571429,
+    0.916666666667
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "mxdefild",
+   [
+    0.777777777778,
+    0.47619047619
+   ],
+   null
+  ],
+  [
+   "mode::field",
+   [
+    0.952380952381,
+    0.583333333333
+   ],
+   "mode:field"
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mode:foild",
+   [
+    0.9,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "l",
+   [
+    0.181818181818,
+    0.142857142857
+   ],
+   null
+  ],
+  [
+   "modle:field",
+   [
+    0.952380952381,
+    0.583333333333
+   ],
+   "mode:field"
+  ],
+  [
+   "modee:ild",
+   [
+    0.842105263158,
+    0.636363636364
+   ],
+   null
+  ],
+  [
+   "MOE:FIELD",
+   [
+    0.105263157895,
+    0.090909090909
+   ],
+   null
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mode:mateirial",
+   [
+    0.583333333333,
+    0.962962962963
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:materiaa",
+   [
+    0.521739130435,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "o:ield",
+   [
+    0.75,
+    0.210526315789
+   ],
+   null
+  ],
+  [
+   "MODE:F:IELD",
+   [
+    0.095238095238,
+    0.083333333333
+   ],
+   null
+  ],
+  [
+   "fie",
+   [
+    0.461538461538,
+    0.125
+   ],
+   null
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "MODxd:FIELD",
+   [
+    0.190476190476,
+    0.166666666667
+   ],
+   null
+  ],
+  [
+   "mmdle:fild",
+   [
+    0.8,
+    0.521739130435
+   ],
+   null
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "MODE:aFIELD",
+   [
+    0.095238095238,
+    0.166666666667
+   ],
+   null
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "mdoade:materia",
+   [
+    0.5,
+    0.888888888889
+   ],
+   "mode:material"
+  ],
+  [
+   "MOE:lIELD",
+   [
+    0.210526315789,
+    0.181818181818
+   ],
+   null
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "MOaDE:FIELD",
+   [
+    0.095238095238,
+    0.083333333333
+   ],
+   null
+  ],
+  [
+   "i",
+   [
+    0.181818181818,
+    0.142857142857
+   ],
+   null
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "mooe:fieldi",
+   [
+    0.857142857143,
+    0.5
+   ],
+   "mode:field"
+  ],
+  [
+   "rmodeimaterial",
+   [
+    0.583333333333,
+    0.888888888889
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:materia:",
+   [
+    0.521739130435,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "MODE:FIED",
+   [
+    0.105263157895,
+    0.090909090909
+   ],
+   null
+  ],
+  [
+   "moe:ild",
+   [
+    0.823529411765,
+    0.6
+   ],
+   null
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:dIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "fielrd",
+   [
+    0.625,
+    0.105263157895
+   ],
+   null
+  ],
+  [
+   "momer:materia",
+   [
+    0.434782608696,
+    0.846153846154
+   ],
+   null
+  ],
+  [
+   "MOeDE:FaELD",
+   [
+    0.190476190476,
+    0.25
+   ],
+   null
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "moe:field",
+   [
+    0.947368421053,
+    0.545454545455
+   ],
+   "mode:field"
+  ],
+  [
+   "mode::aield",
+   [
+    0.857142857143,
+    0.666666666667
+   ],
+   "mode:field"
+  ],
+  [
+   "l",
+   [
+    0.181818181818,
+    0.142857142857
+   ],
+   null
+  ],
+  [
+   "fild",
+   [
+    0.571428571429,
+    0.117647058824
+   ],
+   null
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   ":eld",
+   [
+    0.571428571429,
+    0.117647058824
+   ],
+   null
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mode:f:eld",
+   [
+    0.9,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:materil",
+   [
+    0.636363636364,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:fmld",
+   [
+    0.842105263158,
+    0.636363636364
+   ],
+   null
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "dx",
+   [
+    0.166666666667,
+    0.133333333333
+   ],
+   null
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:mater:",
+   [
+    0.571428571429,
+    0.833333333333
+   ],
+   null
+  ],
+  [
+   "mode:lfiela",
+   [
+    0.857142857143,
+    0.5
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "modde:field",
+   [
+    0.952380952381,
+    0.583333333333
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "ox",
+   [
+    0.166666666667,
+    0.133333333333
+   ],
+   null
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:matermia",
+   [
+    0.521739130435,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "fiield",
+   [
+    0.625,
+    0.105263157895
+   ],
+   null
+  ],
+  [
+   "MODE:dFIELDi",
+   [
+    0.181818181818,
+    0.16
+   ],
+   null
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "modr:fild",
+   [
+    0.842105263158,
+    0.545454545455
+   ],
+   null
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "fiexd",
+   [
+    0.533333333333,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "fidld",
+   [
+    0.533333333333,
+    0.222222222222
+   ],
+   null
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "filld",
+   [
+    0.533333333333,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "fieldo",
+   [
+    0.625,
+    0.105263157895
+   ],
+   null
+  ],
+  [
+   "fxield",
+   [
+    0.625,
+    0.105263157895
+   ],
+   null
+  ],
+  [
+   "ield",
+   [
+    0.571428571429,
+    0.117647058824
+   ],
+   null
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "mode:materoial",
+   [
+    0.583333333333,
+    0.962962962963
+   ],
+   "mode:material"
+  ],
+  [
+   "ex",
+   [
+    0.166666666667,
+    0.133333333333
+   ],
+   null
+  ],
+  [
+   "mode:filod",
+   [
+    0.9,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "ode:materia",
+   [
+    0.47619047619,
+    0.916666666667
+   ],
+   "mode:material"
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "xm",
+   [
+    0.166666666667,
+    0.133333333333
+   ],
+   null
+  ],
+  [
+   "mode:materia",
+   [
+    0.545454545455,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "MODEbFIELD",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "mode:maria",
+   [
+    0.6,
+    0.869565217391
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:maerial",
+   [
+    0.636363636364,
+    0.96
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:fbexld",
+   [
+    0.857142857143,
+    0.583333333333
+   ],
+   "mode:field"
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "modedmataria",
+   [
+    0.454545454545,
+    0.8
+   ],
+   null
+  ],
+  [
+   "MODE:aFIELD",
+   [
+    0.095238095238,
+    0.166666666667
+   ],
+   null
+  ],
+  [
+   "mode:fimmd",
+   [
+    0.8,
+    0.521739130435
+   ],
+   null
+  ],
+  [
+   "mod:film",
+   [
+    0.777777777778,
+    0.47619047619
+   ],
+   null
+  ],
+  [
+   "mode:materiarl",
+   [
+    0.583333333333,
+    0.962962962963
+   ],
+   "mode:material"
+  ],
+  [
+   "moe:fild",
+   [
+    0.888888888889,
+    0.571428571429
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:fild",
+   [
+    0.947368421053,
+    0.636363636364
+   ],
+   "mode:field"
+  ],
+  [
+   "fielrd",
+   [
+    0.625,
+    0.105263157895
+   ],
+   null
+  ],
+  [
+   "mode:material",
+   [
+    0.608695652174,
+    1.0
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:mfild",
+   [
+    0.9,
+    0.695652173913
+   ],
+   "mode:field"
+  ],
+  [
+   "modo:material",
+   [
+    0.521739130435,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "MOD:FIELxD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "mode:matedral",
+   [
+    0.608695652174,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:fiold",
+   [
+    0.9,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:field",
+   [
+    1.0,
+    0.608695652174
+   ],
+   "mode:field"
+  ],
+  [
+   "mode:maoteria",
+   [
+    0.521739130435,
+    0.923076923077
+   ],
+   "mode:material"
+  ],
+  [
+   "mode:materi",
+   [
+    0.571428571429,
+    0.916666666667
+   ],
+   "mode:material"
+  ],
+  [
+   "MODE:FIELD",
+   [
+    0.1,
+    0.086956521739
+   ],
+   null
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "x",
+   [
+    0.0,
+    0.0
+   ],
+   null
+  ],
+  [
+   "field",
+   [
+    0.666666666667,
+    0.111111111111
+   ],
+   null
+  ],
+  [
+   "mode:fielxd",
+   [
+    0.952380952381,
+    0.583333333333
+   ],
+   "mode:field"
+  ]
+ ],
+ "json_errors": [
+  [
+   "",
+   "Expecting value: line 1 column 1 (char 0)"
+  ],
+  [
+   " ",
+   "Expecting value: line 1 column 2 (char 1)"
+  ],
+  [
+   "{",
+   "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+  ],
+  [
+   "{\"a\"",
+   "Expecting ':' delimiter: line 1 column 5 (char 4)"
+  ],
+  [
+   "{\"a\" 1}",
+   "Expecting ':' delimiter: line 1 column 6 (char 5)"
+  ],
+  [
+   "{\"a\": }",
+   "Expecting value: line 1 column 7 (char 6)"
+  ],
+  [
+   "{\"a\": 1 \"b\"}",
+   "Expecting ',' delimiter: line 1 column 9 (char 8)"
+  ],
+  [
+   "[1 2]",
+   "Expecting ',' delimiter: line 1 column 4 (char 3)"
+  ],
+  [
+   "[",
+   "Expecting value: line 1 column 2 (char 1)"
+  ],
+  [
+   "tru",
+   "Expecting value: line 1 column 1 (char 0)"
+  ],
+  [
+   "nul",
+   "Expecting value: line 1 column 1 (char 0)"
+  ],
+  [
+   "\"abc",
+   "Unterminated string starting at: line 1 column 1 (char 0)"
+  ],
+  [
+   "\"a\\x\"",
+   "Invalid \\escape: line 1 column 3 (char 2)"
+  ],
+  [
+   "\"a\\u12\"",
+   "Invalid \\uXXXX escape: line 1 column 4 (char 3)"
+  ],
+  [
+   "\"a\tb\"",
+   "Invalid control character at: line 1 column 3 (char 2)"
+  ],
+  [
+   "1 2",
+   "Extra data: line 1 column 3 (char 2)"
+  ],
+  [
+   "01",
+   "Extra data: line 1 column 2 (char 1)"
+  ],
+  [
+   "-",
+   "Expecting value: line 1 column 1 (char 0)"
+  ],
+  [
+   "1.",
+   "Extra data: line 1 column 2 (char 1)"
+  ],
+  [
+   "{\"a\": 1}x",
+   "Extra data: line 1 column 9 (char 8)"
+  ],
+  [
+   "\n\n  {壊れ",
+   "Expecting property name enclosed in double quotes: line 3 column 4 (char 5)"
+  ],
+  [
+   "{'a': 1}",
+   "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+  ],
+  [
+   "[1, {]",
+   "Expecting property name enclosed in double quotes: line 1 column 6 (char 5)"
+  ],
+  [
+   "{\"k\": [1, 2, {\"x\": tru}]}",
+   "Expecting value: line 1 column 20 (char 19)"
+  ],
+  [
+   "﻿{}",
+   "Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"
+  ],
+  [
+   "NaN",
+   null
+  ],
+  [
+   "-Infinity",
+   null
+  ],
+  [
+   "[-]",
+   "Expecting value: line 1 column 2 (char 1)"
+  ],
+  [
+   "1e",
+   "Extra data: line 1 column 2 (char 1)"
+  ],
+  [
+   "1e+",
+   "Extra data: line 1 column 2 (char 1)"
+  ],
+  [
+   "\"\u001f\"",
+   "Invalid control character at: line 1 column 2 (char 1)"
+  ],
+  [
+   "{\"a\":1}\n\n x",
+   "Extra data: line 3 column 2 (char 10)"
+  ]
+ ],
+ "dist": {
+  "flow": [
+   {
+    "label": "はじめ",
+    "result": null,
+    "bundle": null,
+    "user": "{\n  \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n  \"auto_import_on_start\": false,\n  \"lot_db2_files\": {\n    \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n    \"LS4\": \"\"\n  },\n  \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\"\n}",
+    "files": {}
+   },
+   {
+    "label": "違うパスワード",
+    "result": {
+     "ok": false,
+     "message": "配布設定を書き出すには管理者パスワードが要ります。",
+     "reason": "need_password",
+     "applied": [],
+     "kept": []
+    },
+    "bundle": null,
+    "user": "{\n  \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n  \"auto_import_on_start\": false,\n  \"lot_db2_files\": {\n    \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n    \"LS4\": \"\"\n  },\n  \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\"\n}",
+    "files": {}
+   },
+   {
+    "label": "知らない項目",
+    "result": {
+     "ok": false,
+     "message": "知らない項目です: x",
+     "reason": "bad_input",
+     "applied": [],
+     "kept": []
+    },
+    "bundle": null,
+    "user": "{\n  \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n  \"auto_import_on_start\": false,\n  \"lot_db2_files\": {\n    \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n    \"LS4\": \"\"\n  },\n  \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\"\n}",
+    "files": {}
+   },
+   {
+    "label": "何も選ばない",
+    "result": {
+     "ok": false,
+     "message": "入れる項目を1つ以上選んでください。",
+     "reason": "bad_input",
+     "applied": [],
+     "kept": []
+    },
+    "bundle": null,
+    "user": "{\n  \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n  \"auto_import_on_start\": false,\n  \"lot_db2_files\": {\n    \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n    \"LS4\": \"\"\n  },\n  \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\"\n}",
+    "files": {}
+   },
+   {
+    "label": "既定のままだけ",
+    "result": {
+     "ok": false,
+     "message": "書き出せる設定が無いので、フォルダは作っていません(仕掛台帳の置き場所 はこの端末で変えていないため既定のままです。配置図を選べば、配置図だけでも書き出せます)。",
+     "reason": "bad_input",
+     "applied": [],
+     "kept": []
+    },
+    "bundle": null,
+    "user": "{\n  \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n  \"auto_import_on_start\": false,\n  \"lot_db2_files\": {\n    \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n    \"LS4\": \"\"\n  },\n  \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\"\n}",
+    "files": {}
+   },
+   {
+    "label": "書き出す",
+    "result": {
+     "ok": true,
+     "message": "配布設定を書き出しました(5項目): <D>/配布設定 。配るときは scripts\\make_dist.bat で配布用フォルダを作ってください(このフォルダも入ります)。 既定のままなので入れていないもの(配った先も既定で動きます): 仕掛台帳の置き場所。",
+     "reason": "",
+     "applied": [
+      "梱包資材マスタの置き場所",
+      "起動時の自動取り込み",
+      "仕掛台帳の2つ目のファイル名(LS4LOT の2つ目の名前も)",
+      "管理者パスワード",
+      "棚検索の配置図"
+     ],
+     "kept": []
+    },
+    "bundle": {
+     "settings": {
+      "master_db_dir": "\\\\srv\\マスタ",
+      "auto_import_on_start": false,
+      "lot_db2_files": {
+       "仕掛ロット": "SIKALOT2.sqlite3",
+       "LS4": ""
+      },
+      "admin_password": "pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc="
+     },
+     "maps": [
+      "floor_plan"
+     ],
+     "created_at": "2026-12-30 09:08:07",
+     "created_on": "配る端末",
+     "fingerprint": "3ec13af9b9f872c078d68e7ab3c228a477e392880c078447379cb87180ac4479",
+     "contents": [
+      {
+       "label": "梱包資材マスタの置き場所",
+       "value": "\\\\srv\\マスタ"
+      },
+      {
+       "label": "起動時の自動取り込み",
+       "value": "しない"
+      },
+      {
+       "label": "仕掛台帳の2つ目のファイル名(LS4LOT の2つ目の名前も)",
+       "value": "SIKALOT2.sqlite3 / "
+      },
+      {
+       "label": "管理者パスワード",
+       "value": "(設定済み)"
+      },
+      {
+       "label": "棚検索の配置図",
+       "value": "配置図\\floor_plan.json"
+      }
+     ]
+    },
+    "user": "{\n  \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n  \"auto_import_on_start\": false,\n  \"lot_db2_files\": {\n    \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n    \"LS4\": \"\"\n  },\n  \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\",\n  \"distribution_applied\": {\n    \"at\": \"2026-12-30 09:08:07\",\n    \"fingerprint\": \"3ec13af9b9f872c078d68e7ab3c228a477e392880c078447379cb87180ac4479\",\n    \"values\": {\n      \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n      \"auto_import_on_start\": false,\n      \"lot_db2_files\": {\n        \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n        \"LS4\": \"\"\n      },\n      \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\"\n    },\n    \"maps\": {\n      \"floor_plan\": \"6a4eba6b5fb4bf8c5d7a11e246a726d66fcb1fc9bee5e0b88ca3a8fee073d95e\"\n    }\n  }\n}",
+    "files": {
+     "配布設定/はじめに読む.txt": "梱包資材総合ツール 配布設定\n\n作成: 2026-12-30 09:08:07(配る端末)\n\nこのフォルダに入っているもの\n  梱包資材マスタの置き場所: \\\\srv\\マスタ\n  起動時の自動取り込み: しない\n  仕掛台帳の2つ目のファイル名(LS4LOT の2つ目の名前も): SIKALOT2.sqlite3 / \n  管理者パスワード: (設定済み)\n  棚検索の配置図: 配置図\\floor_plan.json\n\n配った先で起きること\n  起動したときにこのフォルダを読み込みます。\n  無い項目・空の項目は埋めます。書き出し直したものなら、前の配布のまま変えていない\n  項目も新しい値に入れ替えます。その端末で変えた設定・保存した配置図は上書きしません。\n  揃えたいときは、設定画面の「配布設定」→「配布設定を読み込み直す」。\n\n配置図を差し替えたいとき\n  配置図 の中の .json を置き換えてください(配置編集で「配置を保存」した\n  端末の data\\floor_plan.json / pallet_map.json と同じ形です)。\n",
+     "配布設定/設定.json": "{\n  \"format\": 1,\n  \"created_at\": \"2026-12-30 09:08:07\",\n  \"created_on\": \"配る端末\",\n  \"settings\": {\n    \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n    \"auto_import_on_start\": false,\n    \"lot_db2_files\": {\n      \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n      \"LS4\": \"\"\n    },\n    \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\"\n  }\n}",
+     "配布設定/配置図/floor_plan.json": "{\"出荷\": 1}"
+    }
+   },
+   {
+    "label": "配った先で読む",
+    "result": {
+     "ok": true,
+     "message": "配布設定を読み込みました",
+     "reason": "",
+     "applied": [
+      "梱包資材マスタの置き場所",
+      "起動時の自動取り込み",
+      "仕掛台帳の2つ目のファイル名(LS4LOT の2つ目の名前も)",
+      "管理者パスワード",
+      "棚検索の配置図"
+     ],
+     "kept": []
+    },
+    "bundle": {
+     "settings": {
+      "master_db_dir": "\\\\srv\\マスタ",
+      "auto_import_on_start": false,
+      "lot_db2_files": {
+       "仕掛ロット": "SIKALOT2.sqlite3",
+       "LS4": ""
+      },
+      "admin_password": "pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc="
+     },
+     "maps": [
+      "floor_plan"
+     ],
+     "created_at": "2026-12-30 09:08:07",
+     "created_on": "配る端末",
+     "fingerprint": "3ec13af9b9f872c078d68e7ab3c228a477e392880c078447379cb87180ac4479",
+     "contents": [
+      {
+       "label": "梱包資材マスタの置き場所",
+       "value": "\\\\srv\\マスタ"
+      },
+      {
+       "label": "起動時の自動取り込み",
+       "value": "しない"
+      },
+      {
+       "label": "仕掛台帳の2つ目のファイル名(LS4LOT の2つ目の名前も)",
+       "value": "SIKALOT2.sqlite3 / "
+      },
+      {
+       "label": "管理者パスワード",
+       "value": "(設定済み)"
+      },
+      {
+       "label": "棚検索の配置図",
+       "value": "配置図\\floor_plan.json"
+      }
+     ]
+    },
+    "user": "{\n  \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n  \"auto_import_on_start\": false,\n  \"lot_db2_files\": {\n    \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n    \"LS4\": \"\"\n  },\n  \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\",\n  \"distribution_applied\": {\n    \"at\": \"2026-12-30 09:08:07\",\n    \"fingerprint\": \"3ec13af9b9f872c078d68e7ab3c228a477e392880c078447379cb87180ac4479\",\n    \"values\": {\n      \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n      \"auto_import_on_start\": false,\n      \"lot_db2_files\": {\n        \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n        \"LS4\": \"\"\n      },\n      \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\"\n    },\n    \"maps\": {\n      \"floor_plan\": \"6c265a63d46c1a05197e279d1de8b0d417eb5be68e5e111bf810c0e8f0878bbd\"\n    }\n  }\n}",
+    "files": {
+     "端末/floor_plan.json": "{\n  \"出荷\": 1\n}",
+     "配布設定/はじめに読む.txt": "梱包資材総合ツール 配布設定\n\n作成: 2026-12-30 09:08:07(配る端末)\n\nこのフォルダに入っているもの\n  梱包資材マスタの置き場所: \\\\srv\\マスタ\n  起動時の自動取り込み: しない\n  仕掛台帳の2つ目のファイル名(LS4LOT の2つ目の名前も): SIKALOT2.sqlite3 / \n  管理者パスワード: (設定済み)\n  棚検索の配置図: 配置図\\floor_plan.json\n\n配った先で起きること\n  起動したときにこのフォルダを読み込みます。\n  無い項目・空の項目は埋めます。書き出し直したものなら、前の配布のまま変えていない\n  項目も新しい値に入れ替えます。その端末で変えた設定・保存した配置図は上書きしません。\n  揃えたいときは、設定画面の「配布設定」→「配布設定を読み込み直す」。\n\n配置図を差し替えたいとき\n  配置図 の中の .json を置き換えてください(配置編集で「配置を保存」した\n  端末の data\\floor_plan.json / pallet_map.json と同じ形です)。\n",
+     "配布設定/設定.json": "{\n  \"format\": 1,\n  \"created_at\": \"2026-12-30 09:08:07\",\n  \"created_on\": \"配る端末\",\n  \"settings\": {\n    \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n    \"auto_import_on_start\": false,\n    \"lot_db2_files\": {\n      \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n      \"LS4\": \"\"\n    },\n    \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\"\n  }\n}",
+     "配布設定/配置図/floor_plan.json": "{\"出荷\": 1}"
+    }
+   },
+   {
+    "label": "2回目は読まない",
+    "result": {
+     "ok": true,
+     "message": "",
+     "reason": "",
+     "applied": [],
+     "kept": [
+      "梱包資材マスタの置き場所",
+      "棚検索の配置図"
+     ]
+    },
+    "bundle": {
+     "settings": {
+      "master_db_dir": "\\\\srv\\マスタ",
+      "auto_import_on_start": false,
+      "lot_db2_files": {
+       "仕掛ロット": "SIKALOT2.sqlite3",
+       "LS4": ""
+      },
+      "admin_password": "pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc="
+     },
+     "maps": [
+      "floor_plan"
+     ],
+     "created_at": "2026-12-30 09:08:07",
+     "created_on": "配る端末",
+     "fingerprint": "3ec13af9b9f872c078d68e7ab3c228a477e392880c078447379cb87180ac4479",
+     "contents": [
+      {
+       "label": "梱包資材マスタの置き場所",
+       "value": "\\\\srv\\マスタ"
+      },
+      {
+       "label": "起動時の自動取り込み",
+       "value": "しない"
+      },
+      {
+       "label": "仕掛台帳の2つ目のファイル名(LS4LOT の2つ目の名前も)",
+       "value": "SIKALOT2.sqlite3 / "
+      },
+      {
+       "label": "管理者パスワード",
+       "value": "(設定済み)"
+      },
+      {
+       "label": "棚検索の配置図",
+       "value": "配置図\\floor_plan.json"
+      }
+     ]
+    },
+    "user": "{\n  \"master_db_dir\": \"\\\\\\\\srv\\\\この端末で変えた\",\n  \"auto_import_on_start\": false,\n  \"lot_db2_files\": {\n    \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n    \"LS4\": \"\"\n  },\n  \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\",\n  \"distribution_applied\": {\n    \"at\": \"2026-12-30 09:08:07\",\n    \"fingerprint\": \"3ec13af9b9f872c078d68e7ab3c228a477e392880c078447379cb87180ac4479\",\n    \"values\": {\n      \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n      \"auto_import_on_start\": false,\n      \"lot_db2_files\": {\n        \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n        \"LS4\": \"\"\n      },\n      \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\"\n    },\n    \"maps\": {\n      \"floor_plan\": \"6c265a63d46c1a05197e279d1de8b0d417eb5be68e5e111bf810c0e8f0878bbd\"\n    }\n  }\n}",
+    "files": {
+     "端末/floor_plan.json": "{\"端末で直した\": 1}",
+     "配布設定/はじめに読む.txt": "梱包資材総合ツール 配布設定\n\n作成: 2026-12-30 09:08:07(配る端末)\n\nこのフォルダに入っているもの\n  梱包資材マスタの置き場所: \\\\srv\\マスタ\n  起動時の自動取り込み: しない\n  仕掛台帳の2つ目のファイル名(LS4LOT の2つ目の名前も): SIKALOT2.sqlite3 / \n  管理者パスワード: (設定済み)\n  棚検索の配置図: 配置図\\floor_plan.json\n\n配った先で起きること\n  起動したときにこのフォルダを読み込みます。\n  無い項目・空の項目は埋めます。書き出し直したものなら、前の配布のまま変えていない\n  項目も新しい値に入れ替えます。その端末で変えた設定・保存した配置図は上書きしません。\n  揃えたいときは、設定画面の「配布設定」→「配布設定を読み込み直す」。\n\n配置図を差し替えたいとき\n  配置図 の中の .json を置き換えてください(配置編集で「配置を保存」した\n  端末の data\\floor_plan.json / pallet_map.json と同じ形です)。\n",
+     "配布設定/設定.json": "{\n  \"format\": 1,\n  \"created_at\": \"2026-12-30 09:08:07\",\n  \"created_on\": \"配る端末\",\n  \"settings\": {\n    \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n    \"auto_import_on_start\": false,\n    \"lot_db2_files\": {\n      \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n      \"LS4\": \"\"\n    },\n    \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\"\n  }\n}",
+     "配布設定/配置図/floor_plan.json": "{\"出荷\": 1}"
+    }
+   },
+   {
+    "label": "書き出し直す",
+    "result": {
+     "ok": true,
+     "message": "配布設定を書き出しました(3項目): <D>/配布設定 。配るときは scripts\\make_dist.bat で配布用フォルダを作ってください(このフォルダも入ります)。",
+     "reason": "",
+     "applied": [
+      "梱包資材マスタの置き場所",
+      "起動時の自動取り込み",
+      "簡易在庫の保管位置マップ"
+     ],
+     "kept": []
+    },
+    "bundle": {
+     "settings": {
+      "master_db_dir": "\\\\srv\\マスタ",
+      "auto_import_on_start": true
+     },
+     "maps": [
+      "pallet_map"
+     ],
+     "created_at": "2026-12-30 09:08:07",
+     "created_on": "配る端末",
+     "fingerprint": "8976e5c0331df8e6916d7d0666ab70e8228ef4d416ae41e3b0eb8398402e9d53",
+     "contents": [
+      {
+       "label": "梱包資材マスタの置き場所",
+       "value": "\\\\srv\\マスタ"
+      },
+      {
+       "label": "起動時の自動取り込み",
+       "value": "する"
+      },
+      {
+       "label": "簡易在庫の保管位置マップ",
+       "value": "配置図\\pallet_map.json"
+      }
+     ]
+    },
+    "user": "{\n  \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n  \"auto_import_on_start\": true,\n  \"lot_db2_files\": {\n    \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n    \"LS4\": \"\"\n  },\n  \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\",\n  \"distribution_applied\": {\n    \"at\": \"2026-12-30 09:08:07\",\n    \"fingerprint\": \"8976e5c0331df8e6916d7d0666ab70e8228ef4d416ae41e3b0eb8398402e9d53\",\n    \"values\": {\n      \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n      \"auto_import_on_start\": true,\n      \"lot_db2_files\": {\n        \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n        \"LS4\": \"\"\n      },\n      \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\"\n    },\n    \"maps\": {\n      \"floor_plan\": \"6a4eba6b5fb4bf8c5d7a11e246a726d66fcb1fc9bee5e0b88ca3a8fee073d95e\",\n      \"pallet_map\": \"6a4eba6b5fb4bf8c5d7a11e246a726d66fcb1fc9bee5e0b88ca3a8fee073d95e\"\n    }\n  }\n}",
+    "files": {
+     "端末/floor_plan.json": "{\"端末で直した\": 1}",
+     "配布設定/はじめに読む.txt": "梱包資材総合ツール 配布設定\n\n作成: 2026-12-30 09:08:07(配る端末)\n\nこのフォルダに入っているもの\n  梱包資材マスタの置き場所: \\\\srv\\マスタ\n  起動時の自動取り込み: する\n  簡易在庫の保管位置マップ: 配置図\\pallet_map.json\n\n配った先で起きること\n  起動したときにこのフォルダを読み込みます。\n  無い項目・空の項目は埋めます。書き出し直したものなら、前の配布のまま変えていない\n  項目も新しい値に入れ替えます。その端末で変えた設定・保存した配置図は上書きしません。\n  揃えたいときは、設定画面の「配布設定」→「配布設定を読み込み直す」。\n\n配置図を差し替えたいとき\n  配置図 の中の .json を置き換えてください(配置編集で「配置を保存」した\n  端末の data\\floor_plan.json / pallet_map.json と同じ形です)。\n",
+     "配布設定/設定.json": "{\n  \"format\": 1,\n  \"created_at\": \"2026-12-30 09:08:07\",\n  \"created_on\": \"配る端末\",\n  \"settings\": {\n    \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n    \"auto_import_on_start\": true\n  }\n}",
+     "配布設定/配置図/pallet_map.json": "{\"出荷\": 1}"
+    }
+   },
+   {
+    "label": "書き出し直したものを読む",
+    "result": {
+     "ok": true,
+     "message": "配布設定を読み込みました",
+     "reason": "",
+     "applied": [
+      "起動時の自動取り込み",
+      "簡易在庫の保管位置マップ"
+     ],
+     "kept": [
+      "梱包資材マスタの置き場所"
+     ]
+    },
+    "bundle": {
+     "settings": {
+      "master_db_dir": "\\\\srv\\マスタ",
+      "auto_import_on_start": true
+     },
+     "maps": [
+      "pallet_map"
+     ],
+     "created_at": "2026-12-30 09:08:07",
+     "created_on": "配る端末",
+     "fingerprint": "8976e5c0331df8e6916d7d0666ab70e8228ef4d416ae41e3b0eb8398402e9d53",
+     "contents": [
+      {
+       "label": "梱包資材マスタの置き場所",
+       "value": "\\\\srv\\マスタ"
+      },
+      {
+       "label": "起動時の自動取り込み",
+       "value": "する"
+      },
+      {
+       "label": "簡易在庫の保管位置マップ",
+       "value": "配置図\\pallet_map.json"
+      }
+     ]
+    },
+    "user": "{\n  \"master_db_dir\": \"\\\\\\\\srv\\\\この端末で変えた\",\n  \"auto_import_on_start\": true,\n  \"lot_db2_files\": {\n    \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n    \"LS4\": \"\"\n  },\n  \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\",\n  \"distribution_applied\": {\n    \"at\": \"2026-12-30 09:08:07\",\n    \"fingerprint\": \"8976e5c0331df8e6916d7d0666ab70e8228ef4d416ae41e3b0eb8398402e9d53\",\n    \"values\": {\n      \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n      \"auto_import_on_start\": true,\n      \"lot_db2_files\": {\n        \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n        \"LS4\": \"\"\n      },\n      \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\"\n    },\n    \"maps\": {\n      \"floor_plan\": \"6c265a63d46c1a05197e279d1de8b0d417eb5be68e5e111bf810c0e8f0878bbd\",\n      \"pallet_map\": \"6c265a63d46c1a05197e279d1de8b0d417eb5be68e5e111bf810c0e8f0878bbd\"\n    }\n  }\n}",
+    "files": {
+     "端末/floor_plan.json": "{\"端末で直した\": 1}",
+     "端末/pallet_map.json": "{\n  \"出荷\": 1\n}",
+     "配布設定/はじめに読む.txt": "梱包資材総合ツール 配布設定\n\n作成: 2026-12-30 09:08:07(配る端末)\n\nこのフォルダに入っているもの\n  梱包資材マスタの置き場所: \\\\srv\\マスタ\n  起動時の自動取り込み: する\n  簡易在庫の保管位置マップ: 配置図\\pallet_map.json\n\n配った先で起きること\n  起動したときにこのフォルダを読み込みます。\n  無い項目・空の項目は埋めます。書き出し直したものなら、前の配布のまま変えていない\n  項目も新しい値に入れ替えます。その端末で変えた設定・保存した配置図は上書きしません。\n  揃えたいときは、設定画面の「配布設定」→「配布設定を読み込み直す」。\n\n配置図を差し替えたいとき\n  配置図 の中の .json を置き換えてください(配置編集で「配置を保存」した\n  端末の data\\floor_plan.json / pallet_map.json と同じ形です)。\n",
+     "配布設定/設定.json": "{\n  \"format\": 1,\n  \"created_at\": \"2026-12-30 09:08:07\",\n  \"created_on\": \"配る端末\",\n  \"settings\": {\n    \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n    \"auto_import_on_start\": true\n  }\n}",
+     "配布設定/配置図/pallet_map.json": "{\"出荷\": 1}"
+    }
+   },
+   {
+    "label": "読み込み直す",
+    "result": {
+     "ok": true,
+     "message": "配布設定を読み込みました(3項目)",
+     "reason": "",
+     "applied": [
+      "梱包資材マスタの置き場所",
+      "起動時の自動取り込み",
+      "簡易在庫の保管位置マップ"
+     ],
+     "kept": []
+    },
+    "bundle": {
+     "settings": {
+      "master_db_dir": "\\\\srv\\マスタ",
+      "auto_import_on_start": true
+     },
+     "maps": [
+      "pallet_map"
+     ],
+     "created_at": "2026-12-30 09:08:07",
+     "created_on": "配る端末",
+     "fingerprint": "8976e5c0331df8e6916d7d0666ab70e8228ef4d416ae41e3b0eb8398402e9d53",
+     "contents": [
+      {
+       "label": "梱包資材マスタの置き場所",
+       "value": "\\\\srv\\マスタ"
+      },
+      {
+       "label": "起動時の自動取り込み",
+       "value": "する"
+      },
+      {
+       "label": "簡易在庫の保管位置マップ",
+       "value": "配置図\\pallet_map.json"
+      }
+     ]
+    },
+    "user": "{\n  \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n  \"auto_import_on_start\": true,\n  \"lot_db2_files\": {\n    \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n    \"LS4\": \"\"\n  },\n  \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\",\n  \"distribution_applied\": {\n    \"at\": \"2026-12-30 09:08:07\",\n    \"fingerprint\": \"8976e5c0331df8e6916d7d0666ab70e8228ef4d416ae41e3b0eb8398402e9d53\",\n    \"values\": {\n      \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n      \"auto_import_on_start\": true,\n      \"lot_db2_files\": {\n        \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n        \"LS4\": \"\"\n      },\n      \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\"\n    },\n    \"maps\": {\n      \"floor_plan\": \"6c265a63d46c1a05197e279d1de8b0d417eb5be68e5e111bf810c0e8f0878bbd\",\n      \"pallet_map\": \"6c265a63d46c1a05197e279d1de8b0d417eb5be68e5e111bf810c0e8f0878bbd\"\n    }\n  }\n}",
+    "files": {
+     "端末/floor_plan.json": "{\"端末で直した\": 1}",
+     "端末/pallet_map.json": "{\n  \"出荷\": 1\n}",
+     "配布設定/はじめに読む.txt": "梱包資材総合ツール 配布設定\n\n作成: 2026-12-30 09:08:07(配る端末)\n\nこのフォルダに入っているもの\n  梱包資材マスタの置き場所: \\\\srv\\マスタ\n  起動時の自動取り込み: する\n  簡易在庫の保管位置マップ: 配置図\\pallet_map.json\n\n配った先で起きること\n  起動したときにこのフォルダを読み込みます。\n  無い項目・空の項目は埋めます。書き出し直したものなら、前の配布のまま変えていない\n  項目も新しい値に入れ替えます。その端末で変えた設定・保存した配置図は上書きしません。\n  揃えたいときは、設定画面の「配布設定」→「配布設定を読み込み直す」。\n\n配置図を差し替えたいとき\n  配置図 の中の .json を置き換えてください(配置編集で「配置を保存」した\n  端末の data\\floor_plan.json / pallet_map.json と同じ形です)。\n",
+     "配布設定/設定.json": "{\n  \"format\": 1,\n  \"created_at\": \"2026-12-30 09:08:07\",\n  \"created_on\": \"配る端末\",\n  \"settings\": {\n    \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n    \"auto_import_on_start\": true\n  }\n}",
+     "配布設定/配置図/pallet_map.json": "{\"出荷\": 1}"
+    }
+   },
+   {
+    "label": "壊れた設定の端末",
+    "result": {
+     "ok": false,
+     "message": "この端末の設定ファイルが壊れていて読めないので、配布設定は読みませんでした(<D>/dist_broken.json の中身を読めません: Expecting property name enclosed in double quotes: line 1 column 2 (char 1))。ファイルを直すか消すと、次の起動で配布設定を読みます。",
+     "reason": "settings_broken",
+     "applied": [],
+     "kept": []
+    },
+    "bundle": {
+     "settings": {
+      "master_db_dir": "\\\\srv\\マスタ",
+      "auto_import_on_start": true
+     },
+     "maps": [
+      "pallet_map"
+     ],
+     "created_at": "2026-12-30 09:08:07",
+     "created_on": "配る端末",
+     "fingerprint": "8976e5c0331df8e6916d7d0666ab70e8228ef4d416ae41e3b0eb8398402e9d53",
+     "contents": [
+      {
+       "label": "梱包資材マスタの置き場所",
+       "value": "\\\\srv\\マスタ"
+      },
+      {
+       "label": "起動時の自動取り込み",
+       "value": "する"
+      },
+      {
+       "label": "簡易在庫の保管位置マップ",
+       "value": "配置図\\pallet_map.json"
+      }
+     ]
+    },
+    "user": "{壊れ",
+    "files": {
+     "端末/floor_plan.json": "{\"端末で直した\": 1}",
+     "端末/pallet_map.json": "{\n  \"出荷\": 1\n}",
+     "配布設定/はじめに読む.txt": "梱包資材総合ツール 配布設定\n\n作成: 2026-12-30 09:08:07(配る端末)\n\nこのフォルダに入っているもの\n  梱包資材マスタの置き場所: \\\\srv\\マスタ\n  起動時の自動取り込み: する\n  簡易在庫の保管位置マップ: 配置図\\pallet_map.json\n\n配った先で起きること\n  起動したときにこのフォルダを読み込みます。\n  無い項目・空の項目は埋めます。書き出し直したものなら、前の配布のまま変えていない\n  項目も新しい値に入れ替えます。その端末で変えた設定・保存した配置図は上書きしません。\n  揃えたいときは、設定画面の「配布設定」→「配布設定を読み込み直す」。\n\n配置図を差し替えたいとき\n  配置図 の中の .json を置き換えてください(配置編集で「配置を保存」した\n  端末の data\\floor_plan.json / pallet_map.json と同じ形です)。\n",
+     "配布設定/設定.json": "{\n  \"format\": 1,\n  \"created_at\": \"2026-12-30 09:08:07\",\n  \"created_on\": \"配る端末\",\n  \"settings\": {\n    \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n    \"auto_import_on_start\": true\n  }\n}",
+     "配布設定/配置図/pallet_map.json": "{\"出荷\": 1}"
+    }
+   },
+   {
+    "label": "消す(違う)",
+    "result": {
+     "ok": false,
+     "message": "配布設定を消すには管理者パスワードが要ります。",
+     "reason": "need_password",
+     "applied": [],
+     "kept": []
+    },
+    "bundle": {
+     "settings": {
+      "master_db_dir": "\\\\srv\\マスタ",
+      "auto_import_on_start": true
+     },
+     "maps": [
+      "pallet_map"
+     ],
+     "created_at": "2026-12-30 09:08:07",
+     "created_on": "配る端末",
+     "fingerprint": "8976e5c0331df8e6916d7d0666ab70e8228ef4d416ae41e3b0eb8398402e9d53",
+     "contents": [
+      {
+       "label": "梱包資材マスタの置き場所",
+       "value": "\\\\srv\\マスタ"
+      },
+      {
+       "label": "起動時の自動取り込み",
+       "value": "する"
+      },
+      {
+       "label": "簡易在庫の保管位置マップ",
+       "value": "配置図\\pallet_map.json"
+      }
+     ]
+    },
+    "user": "{壊れ",
+    "files": {
+     "端末/floor_plan.json": "{\"端末で直した\": 1}",
+     "端末/pallet_map.json": "{\n  \"出荷\": 1\n}",
+     "配布設定/はじめに読む.txt": "梱包資材総合ツール 配布設定\n\n作成: 2026-12-30 09:08:07(配る端末)\n\nこのフォルダに入っているもの\n  梱包資材マスタの置き場所: \\\\srv\\マスタ\n  起動時の自動取り込み: する\n  簡易在庫の保管位置マップ: 配置図\\pallet_map.json\n\n配った先で起きること\n  起動したときにこのフォルダを読み込みます。\n  無い項目・空の項目は埋めます。書き出し直したものなら、前の配布のまま変えていない\n  項目も新しい値に入れ替えます。その端末で変えた設定・保存した配置図は上書きしません。\n  揃えたいときは、設定画面の「配布設定」→「配布設定を読み込み直す」。\n\n配置図を差し替えたいとき\n  配置図 の中の .json を置き換えてください(配置編集で「配置を保存」した\n  端末の data\\floor_plan.json / pallet_map.json と同じ形です)。\n",
+     "配布設定/設定.json": "{\n  \"format\": 1,\n  \"created_at\": \"2026-12-30 09:08:07\",\n  \"created_on\": \"配る端末\",\n  \"settings\": {\n    \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n    \"auto_import_on_start\": true\n  }\n}",
+     "配布設定/配置図/pallet_map.json": "{\"出荷\": 1}"
+    }
+   },
+   {
+    "label": "消す",
+    "result": {
+     "ok": true,
+     "message": "配布設定を消しました。この端末の設定はそのままです。",
+     "reason": "",
+     "applied": [],
+     "kept": []
+    },
+    "bundle": null,
+    "user": "{\n  \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n  \"auto_import_on_start\": true,\n  \"lot_db2_files\": {\n    \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n    \"LS4\": \"\"\n  },\n  \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\",\n  \"distribution_applied\": {\n    \"at\": \"2026-12-30 09:08:07\",\n    \"fingerprint\": \"8976e5c0331df8e6916d7d0666ab70e8228ef4d416ae41e3b0eb8398402e9d53\",\n    \"values\": {\n      \"master_db_dir\": \"\\\\\\\\srv\\\\マスタ\",\n      \"auto_import_on_start\": true,\n      \"lot_db2_files\": {\n        \"仕掛ロット\": \"SIKALOT2.sqlite3\",\n        \"LS4\": \"\"\n      },\n      \"admin_password\": \"pbkdf2$1000$AAECAwQFBgcICQoLDA0ODw==$eYw/rSoT5QrBi4M0skdlS+KKsuZb2+FM+zA7AjKubCc=\"\n    },\n    \"maps\": {\n      \"floor_plan\": \"6a4eba6b5fb4bf8c5d7a11e246a726d66fcb1fc9bee5e0b88ca3a8fee073d95e\",\n      \"pallet_map\": \"6a4eba6b5fb4bf8c5d7a11e246a726d66fcb1fc9bee5e0b88ca3a8fee073d95e\"\n    }\n  }\n}",
+    "files": {
+     "端末/floor_plan.json": "{\"端末で直した\": 1}",
+     "端末/pallet_map.json": "{\n  \"出荷\": 1\n}"
+    }
+   }
+  ],
+  "show": [
+   [
+    true,
+    "する"
+   ],
+   [
+    false,
+    "しない"
+   ],
+   [
+    "",
+    "(既定)"
+   ],
+   [
+    "x",
+    "x"
+   ],
+   [
+    0,
+    "0"
+   ],
+   [
+    {
+     "f": "1.5"
+    },
+    "1.5"
+   ],
+   [
+    null,
+    "None"
+   ],
+   [
+    {},
+    "(既定)"
+   ],
+   [
+    {
+     "a": "1",
+     "b": 2
+    },
+    "1 / 2"
+   ],
+   [
+    [
+     1,
+     "a"
+    ],
+    "[1, 'a']"
+   ],
+   [
+    {
+     "a": {
+      "b": "c"
+     }
+    },
+    "{'b': 'c'}"
+   ]
+  ]
+ }
+}

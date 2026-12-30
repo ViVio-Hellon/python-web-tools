@@ -24,3 +24,7 @@ pub mod sqlite_toolkit;
 pub mod pyjson;
 // 土4 ログ・エラーの記録(元: packaging_tool/log_names.py・logging_utils.py・trace_log.py・user_log.py)
 pub mod logs;
+// 土5 設定・管理パスワードの照合(元: packaging_tool/user_settings.py・admin_password.py)
+pub mod settings;
+pub mod distribution;
+pub mod access;

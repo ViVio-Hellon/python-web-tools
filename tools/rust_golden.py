@@ -838,6 +838,212 @@ def golden_logs(many: int) -> dict:
     return out
 
 
+# ------------------------------------------------------------------
+# 土5 設定・配布設定・権限・管理パスワードの照合
+# ------------------------------------------------------------------
+def golden_settings(many: int) -> dict:
+    import sqlite3
+
+    from packaging_tool import access_control as ac, admin_password as ap, config, distribution as dist, user_settings as us
+
+    base = Path(tempfile.mkdtemp(prefix="pt-set-"))
+    us.READ_RETRY_SEC = ()
+    out: dict = {}
+    # 設定ファイルの状態
+    states = []
+    for label, raw in (("無い", None), ("ふつう", '{"a": 1, "position": "L1"}'), ("BOM", '\ufeff{"theme": "dark"}'),
+                       ("壊れた", '{"a": '), ("並び", '[1, 2]'), ("空", ''), ("数", '3')):
+        path = base / f"{label}.json"
+        if raw is not None:
+            path.write_text(raw, encoding="utf-8")
+        config.USER_CONFIG_PATH = path
+        us._last_good.clear()
+        st, why = us.state()
+        states.append({"label": label, "raw": raw, "state": st, "head": why.split(": ")[0].replace(str(base), "<D>"),
+                       "load_all": us.load_all(), "position": us.get_position(), "label_pos": us.get_position_label(),
+                       "theme": us.get_theme(), "position_set": us.is_position_set(),
+                       "save": us.save("x", "y") if st != "ok" else None})
+    out["states"] = states
+    # 保存した形(バイトまで)
+    path = base / "save.json"
+    config.USER_CONFIG_PATH = path
+    us._last_good.clear()
+    seq = []
+    for key, value in (("theme", "dark"), ("position", "ｌ－１"), ("auto_import_on_start", False), ("n", 1.5),
+                       ("nested", {"b": [1, None, "あ"], "a": {"x": "改行\n"}}), ("theme", "light")):
+        ok = us.save(key, value)
+        seq.append({"key": key, "value": value, "ok": ok, "bytes": path.read_text(encoding="utf-8"),
+                    "position": us.get_position(), "theme": us.get_theme()})
+    out["saves"] = seq
+    out["set_theme"] = [us.set_theme("blue"), us.get_theme(), us.set_theme("dark"), us.get_theme()]
+    out["canonical"] = [[v, us._canonical_position(v)] for v in ["L1", "l-1", "ＨＶＣ", "L_1", "L 1", "LVC", "その他", ""]]
+
+    # 管理パスワード(塩は決める)
+    salt = bytes(range(16))
+    enc_ = ap._encode("abcd", salt)
+    out["password"] = {"encoded": enc_, "fast": ap._encode("abcd", salt, 1000),
+                       "matches": [[s, ap._matches("abcd", s)] for s in
+                                   [enc_, enc_.replace("pbkdf2", "md5"), "壊れた", "pbkdf2$x$y$z", "pbkdf2$1000$AAEC$z",
+                                    ap._encode("abce", salt, 1000), ap._encode("abcd", salt, 1000)]]}
+    config.USER_CONFIG_PATH = base / "pw.json"
+    us._last_good.clear()
+    default = config.ADMIN_PASSWORD
+    steps = [["verify", default], ["verify", "違う"], ["change", "違う", "efgh", "efgh"], ["change", default, "ab", "ab"],
+             ["change", default, "efgh", "efgx"], ["change", default, default, default], ["verify", "efgh"]]
+    pw_out = []
+    saved_urandom = ap.os.urandom
+    ap.os.urandom = lambda n: salt
+    for s in steps:
+        if s[0] == "verify":
+            pw_out.append(ap.verify(s[1]))
+        else:
+            r = ap.change(s[1], s[2], s[3])
+            pw_out.append([r.ok, r.message, r.reason])
+    ap.os.urandom = saved_urandom
+    out["password"]["steps"] = {"default_is_given": True, "steps": [[x if x != default else "<既定>" for x in s] for s in steps],
+                                "results": pw_out}
+
+    # 権限
+    ac.READ_RETRY_SEC = ()
+    conn = sqlite3.connect(":memory:")
+    conn.execute(f'CREATE TABLE {ac.TABLE} (管理番号 INTEGER PRIMARY KEY, ログインID, PC名, 権限, 有効, 備考)')
+    rows = [("u1", "", "mode:field", 1, ""), ("", "PC1", "mode:material, L-1", 1, "メモ"), ("", "", "mode:material", 1, ""),
+            ("U2", "pc2", "作業長；ＬＶＣ", 1, ""), ("u3", "PC1", "HVC", 1, ""), ("", "PC9", "mode:fieId mode:materal", 1, ""),
+            ("x", "PC3", "Administrator", 0, ""), ("", "PC4", "administrator", 1, ""), ("", "PC5", "other:tool ｜ 機側", 1, ""),
+            (None, "PC6", None, None, None), (" u7 ", " PC7 ", " mode:field ", "1", " 前後 ")]
+    for r in rows:
+        conn.execute(f'INSERT INTO {ac.TABLE} (ログインID, PC名, 権限, 有効, 備考) VALUES (?,?,?,?,?)', r)
+    conn.commit()
+    rules = ac.load_rules(conn)
+    ids = [("u1", "X"), ("U1", "PC1"), ("", "pc1"), ("u2", "PC2"), ("z", "PC2"), ("q", "PC9"), ("", "PC4"), ("a", "PC5"),
+           ("u7", "pc7"), ("", ""), ("u3", "PC1")]
+    ac._last_good.clear()
+    per = []
+    for login, pc in ids:
+        ident = ac.Identity(login_id=login, pc_name=pc)
+        g = ac.resolve(conn, ident)
+        ls = ac.line_state(conn, ident)
+        per.append({"id": [login, pc], "grant": g.to_dict(), "startup": g.startup_mode(), "lines": ac.lines(conn, ident),
+                    "leader": ac.is_leader(conn, ident), "admin": ac.is_administrator(conn, ident),
+                    "can_order": ac.can_order(conn, ident),
+                    "line_state": {"lines": list(ls.lines), "leader": ls.leader, "admin": ls.admin, "role": ls.role,
+                                   "label": ls.label(), "near_text": ls.near_text()},
+                    "explain": ac.explain(g, conn), "explain_grant": ac.explain_grant(g)})
+    me = ac.current_identity()
+    ac.current_identity = lambda: ac.Identity(login_id="me", pc_name="MYPC")
+    out["access"] = {"rows": [list(r) for r in rows], "rules": [r.to_dict() for r in rules], "per": per,
+                     "registered": ac.registered_lines(conn), "problems": ac.problems(conn),
+                     "typos": ac.typo_codes(rules), "foreign": ac.foreign_codes(conn),
+                     "summarize": ac.summarize(["mode:material", "x", "mode:field"])}
+    ac.current_identity = lambda: me
+    # 表が無い・読めない
+    empty = sqlite3.connect(":memory:")
+    out["access"]["no_table"] = ac.resolve(empty, ac.Identity("a", "b")).to_dict()
+    only_other = sqlite3.connect(":memory:")
+    only_other.execute(f'CREATE TABLE {ac.TABLE} (管理番号 INTEGER PRIMARY KEY, ログインID, PC名, 権限, 有効, 備考)')
+    only_other.execute(f"INSERT INTO {ac.TABLE} (ログインID, PC名, 権限, 有効) VALUES ('a', 'b', 'other:x', 1)")
+    out["access"]["only_other"] = ac.resolve(only_other, ac.Identity("a", "b")).to_dict()
+    # difflib と同じ近さ(乱数の言葉)
+    import difflib
+    rng = random.Random(55)
+    words = []
+    for _ in range(400 + many):
+        w = list(rng.choice(["mode:field", "mode:material", "mode:fild", "mode:materia", "MODE:FIELD", "field", "x"]))
+        for _ in range(rng.randrange(0, 3)):
+            i = rng.randrange(len(w) + 1)
+            op = rng.randrange(3)
+            if op == 0:
+                w.insert(i, rng.choice("abdeilmorx:"))
+            elif op == 1 and i < len(w):
+                del w[i]
+            elif i < len(w):
+                w[i] = rng.choice("abdeilmorx:")
+        word = "".join(w)
+        known = sorted(p.code for p in ac.permissions())
+        words.append([word, [round(difflib.SequenceMatcher(None, k, word).ratio(), 12) for k in known],
+                      (difflib.get_close_matches(word, known, n=1, cutoff=ac.TYPO_CUTOFF) or [None])[0]])
+    out["difflib"] = words
+
+    # 配布設定
+    dist_dir = base / "配布設定"
+    term = {"floor_plan": base / "端末" / "floor_plan.json", "pallet_map": base / "端末" / "pallet_map.json"}
+    shipped = {"floor_plan": base / "出荷" / "floor_plan.json", "pallet_map": base / "出荷" / "pallet_map.json"}
+    for p in shipped.values():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text('{"出荷": 1}', encoding="utf-8")
+    dist.DIR = dist_dir
+    dist._terminal_map = lambda key: term[key]
+    dist._map_source = lambda key: term[key] if term[key].exists() else shipped[key]
+    dist.db.now_db_string = lambda: "2026-12-30 09:08:07"
+    dist.platform.node = lambda: "配る端末"
+    config.USER_CONFIG_PATH = base / "dist_user.json"
+    us._last_good.clear()
+    flow = []
+
+    def snap(label, res=None):
+        b = dist.read()
+        flow.append({"label": label,
+                     "result": None if res is None else {"ok": res.ok, "message": res.message.replace(str(base), "<D>"),
+                                                         "reason": res.reason, "applied": res.applied, "kept": res.kept},
+                     "bundle": None if b is None else {"settings": b.settings, "maps": sorted(b.maps), "created_at": b.created_at,
+                                                       "created_on": b.created_on, "fingerprint": b.fingerprint(),
+                                                       "contents": dist.summary()["contents"]},
+                     "user": config.USER_CONFIG_PATH.read_text(encoding="utf-8") if config.USER_CONFIG_PATH.exists() else None,
+                     "files": {str(p.relative_to(base)): p.read_text(encoding="utf-8-sig")
+                               for p in sorted(base.rglob("*")) if p.is_file() and ("配布設定" in str(p) or "端末" in str(p))}})
+    us.save("master_db_dir", "\\\\srv\\マスタ")
+    us.save("auto_import_on_start", False)
+    us.save("lot_db2_files", {"仕掛ロット": "SIKALOT2.sqlite3", "LS4": ""})
+    us.save("admin_password", ap._encode("efgh", salt, 1000))
+    snap("はじめ")
+    snap("違うパスワード", dist.export("違う", ["master_db_dir"], []))
+    snap("知らない項目", dist.export("efgh", ["x"], []))
+    snap("何も選ばない", dist.export("efgh", [], []))
+    snap("既定のままだけ", dist.export("efgh", ["lot_db_dir"], []))
+    snap("書き出す", dist.export("efgh", ["master_db_dir", "auto_import_on_start", "lot_db2_files", "admin_password", "lot_db_dir"],
+                                 ["floor_plan"]))
+    # 配った先(新しい端末)で読む
+    config.USER_CONFIG_PATH = base / "dist_new.json"
+    us._last_good.clear()
+    snap("配った先で読む", dist.apply_on_start())
+    us.save("master_db_dir", "\\\\srv\\この端末で変えた")
+    term["floor_plan"].write_text('{"端末で直した": 1}', encoding="utf-8")
+    snap("2回目は読まない", dist.apply_on_start())
+    # 書き出し直し(配る側で値を変える)
+    config.USER_CONFIG_PATH = base / "dist_user.json"
+    us._last_good.clear()
+    us.save("auto_import_on_start", True)
+    snap("書き出し直す", dist.export("efgh", ["master_db_dir", "auto_import_on_start"], ["pallet_map"]))
+    config.USER_CONFIG_PATH = base / "dist_new.json"
+    us._last_good.clear()
+    snap("書き出し直したものを読む", dist.apply_on_start())
+    snap("読み込み直す", dist.reapply("efgh"))
+    (base / "dist_broken.json").write_text("{壊れ", encoding="utf-8")
+    config.USER_CONFIG_PATH = base / "dist_broken.json"
+    us._last_good.clear()
+    snap("壊れた設定の端末", dist._apply(dist.read(), overwrite=False))
+    snap("消す(違う)", dist.remove("違う"))
+    config.USER_CONFIG_PATH = base / "dist_user.json"
+    us._last_good.clear()
+    snap("消す", dist.remove("efgh"))
+    # JSON の読めない理由(Python の json と同じ文・位置。trailing comma は 3.12 と 3.13 で文が違うので入れない)
+    bad = ["", " ", "{", '{"a"', '{"a" 1}', '{"a": }', '{"a": 1 "b"}', "[1 2]", "[", "tru", "nul", '"abc', '"a\\x"', '"a\\u12"',
+           '"a\tb"', "1 2", "01", "-", "1.", '{"a": 1}x', "\n\n  {壊れ", "{'a': 1}", "[1, {]", '{"k": [1, 2, {"x": tru}]}',
+           "\ufeff{}", "NaN", "-Infinity", "[-]", "1e", "1e+", '"\x1f"', '{"a":1}\n\n x']
+    msgs = []
+    for b_ in bad:
+        try:
+            json.loads(b_)
+            msgs.append([b_, None])
+        except ValueError as exc:
+            msgs.append([b_, str(exc)])
+    out["json_errors"] = msgs
+    out["dist"] = {"flow": flow,
+                   "show": [[enc(v), dist._show(v)] for v in [True, False, "", "x", 0, 1.5, None, {}, {"a": "1", "b": 2},
+                                                               [1, "a"], {"a": {"b": "c"}}]]}
+    return out
+
+
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
     "土2_取り込み元.json": golden_sources,
@@ -845,6 +1051,7 @@ GOLDENS = {
     "土3_手元DB.json": golden_local_db,
     "土3_読み書き.json": golden_kit,
     "土4_ログ.json": golden_logs,
+    "土5_設定.json": golden_settings,
 }
 
 
