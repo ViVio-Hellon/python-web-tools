@@ -1,0 +1,17 @@
+# 業務の処理の Rust 版(docs/Rust移行台帳.md の 土1〜土6)。作りは Coil-tools の src-tauri/biz とそろえてある。
+# **まだどの exe にも組み込まない。** 画面・現場の動きは Python のまま。Python の答えを見本にして試験で比べるだけ
+[package]
+name = "pt-biz"
+version = "4.10.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "pt_biz"
+
+[dependencies]
+encoding_rs = "0.8"
+# bundled: SQLite を中に持つ(ラインPC に何も足さない)
+rusqlite = { version = "0.32", features = ["bundled"] }
+# preserve_order: 設定の JSON の並びを変えない(Python の json と同じ)
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

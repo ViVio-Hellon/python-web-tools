@@ -4,7 +4,7 @@
 # 業務の処理はまだ Python(`bridge.py`)が持つ(docs/Rust移行台帳.md の順に移す)。
 # 詳しくは docs/デスクトップ版.md
 [workspace]
-members = ["core"]
+members = ["core", "biz"]
 
 [package]
 name = "packaging-tool-desktop"
