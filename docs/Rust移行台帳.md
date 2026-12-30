@@ -51,6 +51,28 @@
 | 土5 | 設定・配布設定・管理パスワードの照合・権限(値は文書・コードに書かない) | なし(部品) | `user_settings.py` `distribution.py` `access_control.py` `auth_state.py` | 設定 JSON・共有のマスタ | `test_settings*` `test_access*` `test_auth_state` | 中 |
 | 土6 | **共有DBへの書き込みの守り**(送り直し・重複の除き・書き込みの錠) | なし(部品) | `outbox_sync.py` `sync_writeback.py` `dedupe.py` | 手元DB の送り箱・共有DB | `test_outbox*` `test_data_sync` `test_dedupe*` `test_board_usage_shared` | 大 |
 
+**土1〜土6 は Rust に移しました(`src-tauri/biz`。画面にはつないでいない・現場の動きは変わらない)。** Python の答えを見本
+(`src-tauri/biz/tests/golden/`。`tools/rust_golden.py` で作る・`--check` で古くないか見る)にして、同じ入力で全件同じことを試験で確かめています。
+
+| 番号 | Rust | 見本 | Python と違うところ(わざと) |
+|---|---|---|---|
+| 土1 | `cp932.rs` `import_values.rs` | `土1_読み替え.json` | なし |
+| 土2 | `source_db.rs` `sync_sources.rs` `lot_first_failures.rs` | `土2_取り込み元.json` `土2_選び方.json` | 読めない写しの救い出し(`_rescue_copy`)は移していない |
+| 土3 | `local_db.rs` `sqlite_toolkit.rs` | `土3_手元DB.json` `土3_読み書き.json` | 共有のマスタの形(`master_schema.py`)は共有DB に書くので業1 へ回す |
+| 土4 | `logs.rs` `log.rs` | `土4_ログ.json` | なし |
+| 土5 | `settings.rs` `distribution.rs` `access.rs` | `土5_設定.json` | 管理パスワードの初期値はコードに書かず、呼ぶ側が渡す |
+| 土6 | `writeback.rs`(+試験用 `pt-writeback`) | `土6_書き戻し.json` と `tools/writeback_check.py` | 実績(`pattern_sync`)の送信と、重複の掃除(`dedupe.py`)は業8 で移す |
+
+土6 の送る動きは、**試験用の共有DB(一時フォルダに作る)だけ**で、Python 版と Rust 版を並べて確かめます(`tools/writeback_check.py`。
+Windows Actions でも毎回流す)。送ったあとの共有DB と手元の同期記録が1文字も違わないこと:
+
+- ふつうに送る(発注・入出庫で在庫を増減・コメント・ボード使用実績・確認済み・取り消し・外した印)
+- 途中で通信が切れる(送ったあと手元に「済」と書く前に落ちる → 10分後に同じ送信ID で送り直す → 二重にならない。共有が見えない間は送らずに理由だけ)
+- 同じ物を2回送る(続けて2回・手元の記録が欠けて全部送り直し・2台が同じ発注キーを持つ)
+- 2台が同時に書く(Python 同士・Rust 同士・Python と Rust。全部が1回ずつ届く・番号が重ならない・在庫が両方の分だけ増える)
+
+**実機待ち:** 本物の共有フォルダ(ネットワーク越しの錠の効き方)と、本当に線を抜いたときの動き。
+
 ### 業務の区切り
 
 | 番号 | 中身 | 道 | Python の元 | 状態の持ち主 | 見本 | 重さ |

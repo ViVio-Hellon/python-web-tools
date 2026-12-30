@@ -1044,6 +1044,43 @@ def golden_settings(many: int) -> dict:
     return out
 
 
+# 土6 共有DBへの書き込みの守り(送る表の決まり・守りの文言。送る動きは tools/writeback_check.py で Python 版と並べる)
+def golden_writeback(many: int) -> dict:
+    from packaging_tool import outbox_sync as ob, shared_link, sync_writeback as sw
+
+    specs = []
+    for s in sw.WRITEBACK_SPECS:
+        specs.append({"sqlite_table": s.sqlite_table, "access_table": s.access_table, "key_column": s.key_column,
+                      "op_id_column": s.op_id_column, "use_op_id_guard": s.use_op_id_guard, "mark_columns": list(s.mark_columns),
+                      "mark_pending": s.mark_pending, "source_key": s.source_key, "mark_blockers": [list(b) for b in s.mark_blockers],
+                      "unique_column": s.unique_column, "match_columns": list(s.match_columns), "on_insert": s.on_insert is not None,
+                      "optional_columns": list(s.optional_columns), "number_column": s.number_column,
+                      "identity_columns": list(s.identity_columns), "local_columns": list(s.local_columns),
+                      "origin_column": s.origin_column, "unmark": list(s.unmark),
+                      "index": ob.index_name_for(s), "identity_index": ob.identity_index_name(s),
+                      "ddl": sw.SHARED_TABLE_DDL.get(s.access_table)})
+    consts = [ob.SYNC_LOG_TABLE, ob.SYNC_SENDING, ob.SYNC_DONE, ob.STALE_CLAIM_MINUTES, ob.DEFAULT_OP_ID_COLUMN,
+              ob.ORIGIN_LOCAL, ob.ORIGIN_IMPORTED, ob.UNMARK_PREFIX, sw.ORIGIN_COLUMN, shared_link.TABLE]
+    added = {k: [list(c) for c in v] for k, v in sw.SHARED_ADDED_COLUMNS.items()}
+    states = []
+    for kw in ({"error": "壊れた"}, {"has_column": False}, {"has_column": True, "blanks": 3},
+               {"has_column": True, "blanks": 1}, {"has_column": True, "has_index": True, "has_identity_index": False,
+                                                   "identity_columns": ("発注キー",), "identity_dupes": 2},
+               {"has_column": True, "has_index": True, "has_identity_index": False, "identity_columns": ("a", "b")},
+               {"has_column": True, "has_index": True, "has_identity_index": False, "identity_missing": ("a",)},
+               {"has_column": True, "has_index": True}):
+        st = ob.GuardState(table="表", **kw)
+        states.append([{k: (list(v) if isinstance(v, tuple) else v) for k, v in kw.items()}, st.ok, st.why()])
+    places = [["//srv/share/a.db", "//SRV/share/./a.db"], ["/x/y/../a.db", "/x/a.db"], ["a/b", "a//b/"], ["/a", "//a"],
+              ["../a", "a"], ["", "."], ["/a/b", "/A/B"], ["x/../../y", "../y"]]
+    links = []
+    for prev, pending in ((None, 0), ("/x/a.db", 0), ("/x/b.db", 0), ("/x/b.db", 3)):
+        lk = shared_link.Link(current="/x/a.db", previous=prev, pending=pending)
+        links.append([prev, pending, lk.blocked, lk.why()])
+    return {"specs": specs, "consts": consts, "added": added, "states": states,
+            "same_place": [[a, b, shared_link.same_place(a, b)] for a, b in places], "links": links}
+
+
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
     "土2_取り込み元.json": golden_sources,
@@ -1052,6 +1089,7 @@ GOLDENS = {
     "土3_読み書き.json": golden_kit,
     "土4_ログ.json": golden_logs,
     "土5_設定.json": golden_settings,
+    "土6_書き戻し.json": golden_writeback,
 }
 
 

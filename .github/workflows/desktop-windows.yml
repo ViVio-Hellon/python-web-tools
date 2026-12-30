@@ -55,6 +55,12 @@ jobs:
         working-directory: src-tauri
         run: cargo test --release --workspace
 
+      - name: 共有DBへの書き込みの守りを Python 版と並べる(試験用の共有DBだけ。2台同時・通信切れ・2回送る)
+        if: success() || failure()
+        run: |
+          cargo build --release --manifest-path src-tauri/Cargo.toml -p pt-biz --bin pt-writeback
+          python tools/writeback_check.py --bin src-tauri/target/release/pt-writeback.exe
+
       - name: exe を作る
         id: build
         if: success() || failure()

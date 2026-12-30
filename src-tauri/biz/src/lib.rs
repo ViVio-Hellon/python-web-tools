@@ -28,3 +28,5 @@ pub mod logs;
 pub mod settings;
 pub mod distribution;
 pub mod access;
+// 土6 共有DBへの書き込みの守り(元: packaging_tool/outbox_sync.py・sync_writeback.py・shared_link.py)
+pub mod writeback;

@@ -9,6 +9,11 @@ publish = false
 [lib]
 name = "pt_biz"
 
+# 試験用(共有DBへの書き込みの守りを、Python 版と並べて確かめる。配らない)
+[[bin]]
+name = "pt-writeback"
+path = "src/bin/pt_writeback.rs"
+
 [dependencies]
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }

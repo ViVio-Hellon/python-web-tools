@@ -1,0 +1,437 @@
+{
+ "specs": [
+  {
+   "sqlite_table": "資材パレット注文管理",
+   "access_table": "資材パレット注文管理",
+   "key_column": "管理番号",
+   "op_id_column": "送信ID",
+   "use_op_id_guard": true,
+   "mark_columns": [
+    "確認済み",
+    "確認日時",
+    "取り消し済",
+    "取り消し日時"
+   ],
+   "mark_pending": "印未反映",
+   "source_key": "取込元管理番号",
+   "mark_blockers": [
+    [
+     "確認済み",
+     "取り消し済"
+    ],
+    [
+     "取り消し済",
+     "確認済み"
+    ]
+   ],
+   "unique_column": "発注キー",
+   "match_columns": [
+    "登録日時",
+    "LotNo",
+    "品名"
+   ],
+   "on_insert": false,
+   "optional_columns": [
+    "送信端末",
+    "発注キー",
+    "受注番号",
+    "ロットの受注"
+   ],
+   "number_column": "管理番号",
+   "identity_columns": [
+    "発注キー"
+   ],
+   "local_columns": [],
+   "origin_column": "作成元",
+   "unmark": [
+    "確認済み",
+    "確認日時"
+   ],
+   "index": "IX_資材パレット注文管理_送信ID",
+   "identity_index": "UX_資材パレット注文管理_固定番号",
+   "ddl": null
+  },
+  {
+   "sqlite_table": "パレット入出庫履歴",
+   "access_table": "パレット入出庫履歴",
+   "key_column": "id",
+   "op_id_column": "送信ID",
+   "use_op_id_guard": true,
+   "mark_columns": [],
+   "mark_pending": "",
+   "source_key": "",
+   "mark_blockers": [],
+   "unique_column": "",
+   "match_columns": [],
+   "on_insert": true,
+   "optional_columns": [],
+   "number_column": "管理番号",
+   "identity_columns": [],
+   "local_columns": [],
+   "origin_column": "作成元",
+   "unmark": [],
+   "index": "IX_パレット入出庫履歴_送信ID",
+   "identity_index": "UX_パレット入出庫履歴_固定番号",
+   "ddl": null
+  },
+  {
+   "sqlite_table": "ボード使用実績",
+   "access_table": "ボード使用実績",
+   "key_column": "管理番号",
+   "op_id_column": "送信ID",
+   "use_op_id_guard": true,
+   "mark_columns": [],
+   "mark_pending": "",
+   "source_key": "",
+   "mark_blockers": [],
+   "unique_column": "",
+   "match_columns": [],
+   "on_insert": false,
+   "optional_columns": [],
+   "number_column": "管理番号",
+   "identity_columns": [],
+   "local_columns": [],
+   "origin_column": "作成元",
+   "unmark": [],
+   "index": "IX_ボード使用実績_送信ID",
+   "identity_index": "UX_ボード使用実績_固定番号",
+   "ddl": "CREATE TABLE IF NOT EXISTS \"ボード使用実績\" ( 管理番号 INTEGER PRIMARY KEY AUTOINCREMENT, ボード幅 INTEGER NOT NULL DEFAULT 0, ボード丈 INTEGER NOT NULL DEFAULT 0, ボードタイプ TEXT NOT NULL DEFAULT '', 枚数 INTEGER NOT NULL DEFAULT 0, 切断後幅 INTEGER NOT NULL DEFAULT 0, 切断後丈 INTEGER NOT NULL DEFAULT 0, 製品幅 INTEGER NOT NULL DEFAULT 0, 製品丈 INTEGER NOT NULL DEFAULT 0, パレット幅 INTEGER NOT NULL DEFAULT 0, パレット丈 INTEGER NOT NULL DEFAULT 0, ロット番号 TEXT NOT NULL DEFAULT '', 使用日時 TEXT NOT NULL DEFAULT '')"
+  },
+  {
+   "sqlite_table": "発注コメント",
+   "access_table": "発注コメント",
+   "key_column": "管理番号",
+   "op_id_column": "送信ID",
+   "use_op_id_guard": true,
+   "mark_columns": [],
+   "mark_pending": "",
+   "source_key": "",
+   "mark_blockers": [],
+   "unique_column": "",
+   "match_columns": [],
+   "on_insert": false,
+   "optional_columns": [],
+   "number_column": "管理番号",
+   "identity_columns": [
+    "コメントID"
+   ],
+   "local_columns": [],
+   "origin_column": "作成元",
+   "unmark": [],
+   "index": "IX_発注コメント_送信ID",
+   "identity_index": "UX_発注コメント_固定番号",
+   "ddl": "CREATE TABLE IF NOT EXISTS \"発注コメント\" ( 管理番号 INTEGER PRIMARY KEY AUTOINCREMENT, 発注キー TEXT NOT NULL DEFAULT '', コメントID TEXT NOT NULL DEFAULT '', 書いた端末 TEXT NOT NULL DEFAULT '', 書いた側 TEXT NOT NULL DEFAULT '', 本文 TEXT NOT NULL DEFAULT '', 書いた日時 TEXT NOT NULL DEFAULT '')"
+  },
+  {
+   "sqlite_table": "発注コメント閲覧",
+   "access_table": "発注コメント閲覧",
+   "key_column": "管理番号",
+   "op_id_column": "送信ID",
+   "use_op_id_guard": true,
+   "mark_columns": [],
+   "mark_pending": "",
+   "source_key": "",
+   "mark_blockers": [],
+   "unique_column": "",
+   "match_columns": [],
+   "on_insert": false,
+   "optional_columns": [],
+   "number_column": "管理番号",
+   "identity_columns": [
+    "コメントID",
+    "見た端末",
+    "見た側"
+   ],
+   "local_columns": [],
+   "origin_column": "作成元",
+   "unmark": [],
+   "index": "IX_発注コメント閲覧_送信ID",
+   "identity_index": "UX_発注コメント閲覧_固定番号",
+   "ddl": "CREATE TABLE IF NOT EXISTS \"発注コメント閲覧\" ( 管理番号 INTEGER PRIMARY KEY AUTOINCREMENT, コメントID TEXT NOT NULL DEFAULT '', 見た端末 TEXT NOT NULL DEFAULT '', 見た側 TEXT NOT NULL DEFAULT '', 見た日時 TEXT NOT NULL DEFAULT '')"
+  },
+  {
+   "sqlite_table": "切断依頼",
+   "access_table": "切断依頼",
+   "key_column": "管理番号",
+   "op_id_column": "送信ID",
+   "use_op_id_guard": true,
+   "mark_columns": [],
+   "mark_pending": "",
+   "source_key": "",
+   "mark_blockers": [],
+   "unique_column": "",
+   "match_columns": [],
+   "on_insert": false,
+   "optional_columns": [],
+   "number_column": "管理番号",
+   "identity_columns": [
+    "依頼ID"
+   ],
+   "local_columns": [],
+   "origin_column": "作成元",
+   "unmark": [],
+   "index": "IX_切断依頼_送信ID",
+   "identity_index": "UX_切断依頼_固定番号",
+   "ddl": "CREATE TABLE IF NOT EXISTS \"切断依頼\" ( 管理番号 INTEGER PRIMARY KEY AUTOINCREMENT, 依頼ID TEXT NOT NULL DEFAULT '', LotNo TEXT NOT NULL DEFAULT '', 要約 TEXT NOT NULL DEFAULT '', 送った端末 TEXT NOT NULL DEFAULT '', 送った日時 TEXT NOT NULL DEFAULT '', 題名 TEXT NOT NULL DEFAULT '', 紙面 TEXT NOT NULL DEFAULT '', 差し替え元 TEXT NOT NULL DEFAULT '')"
+  },
+  {
+   "sqlite_table": "切断依頼状態",
+   "access_table": "切断依頼状態",
+   "key_column": "管理番号",
+   "op_id_column": "送信ID",
+   "use_op_id_guard": true,
+   "mark_columns": [],
+   "mark_pending": "",
+   "source_key": "",
+   "mark_blockers": [],
+   "unique_column": "",
+   "match_columns": [],
+   "on_insert": false,
+   "optional_columns": [],
+   "number_column": "管理番号",
+   "identity_columns": [
+    "依頼ID",
+    "状態",
+    "端末",
+    "側",
+    "日時"
+   ],
+   "local_columns": [],
+   "origin_column": "作成元",
+   "unmark": [],
+   "index": "IX_切断依頼状態_送信ID",
+   "identity_index": "UX_切断依頼状態_固定番号",
+   "ddl": "CREATE TABLE IF NOT EXISTS \"切断依頼状態\" ( 管理番号 INTEGER PRIMARY KEY AUTOINCREMENT, 依頼ID TEXT NOT NULL DEFAULT '', 状態 TEXT NOT NULL DEFAULT '', 端末 TEXT NOT NULL DEFAULT '', 側 TEXT NOT NULL DEFAULT '', 日時 TEXT NOT NULL DEFAULT '')"
+  },
+  {
+   "sqlite_table": "パレット在庫引当",
+   "access_table": "パレット在庫引当",
+   "key_column": "管理番号",
+   "op_id_column": "送信ID",
+   "use_op_id_guard": true,
+   "mark_columns": [],
+   "mark_pending": "",
+   "source_key": "",
+   "mark_blockers": [],
+   "unique_column": "",
+   "match_columns": [],
+   "on_insert": false,
+   "optional_columns": [],
+   "number_column": "管理番号",
+   "identity_columns": [
+    "引当ID"
+   ],
+   "local_columns": [],
+   "origin_column": "作成元",
+   "unmark": [],
+   "index": "IX_パレット在庫引当_送信ID",
+   "identity_index": "UX_パレット在庫引当_固定番号",
+   "ddl": "CREATE TABLE IF NOT EXISTS \"パレット在庫引当\" ( 管理番号 INTEGER PRIMARY KEY AUTOINCREMENT, 引当ID TEXT NOT NULL DEFAULT '', 発注キー TEXT NOT NULL DEFAULT '', LotNo TEXT NOT NULL DEFAULT '', 幅 INTEGER NOT NULL DEFAULT 0, 丈 INTEGER NOT NULL DEFAULT 0, 位置 TEXT NOT NULL DEFAULT '', 区分 TEXT NOT NULL DEFAULT '', 台数 INTEGER NOT NULL DEFAULT 0, 端末 TEXT NOT NULL DEFAULT '', 日時 TEXT NOT NULL DEFAULT '')"
+  },
+  {
+   "sqlite_table": "予定ロット",
+   "access_table": "予定ロット",
+   "key_column": "管理番号",
+   "op_id_column": "送信ID",
+   "use_op_id_guard": true,
+   "mark_columns": [],
+   "mark_pending": "",
+   "source_key": "",
+   "mark_blockers": [],
+   "unique_column": "",
+   "match_columns": [],
+   "on_insert": false,
+   "optional_columns": [],
+   "number_column": "管理番号",
+   "identity_columns": [
+    "予定ID"
+   ],
+   "local_columns": [
+    "共有番号"
+   ],
+   "origin_column": "作成元",
+   "unmark": [],
+   "index": "IX_予定ロット_送信ID",
+   "identity_index": "UX_予定ロット_固定番号",
+   "ddl": "CREATE TABLE IF NOT EXISTS \"予定ロット\" ( 管理番号 INTEGER PRIMARY KEY AUTOINCREMENT, 予定ID TEXT NOT NULL DEFAULT '', LotNo TEXT NOT NULL DEFAULT '', ライン TEXT NOT NULL DEFAULT '', 状態 TEXT NOT NULL DEFAULT '', 送った端末 TEXT NOT NULL DEFAULT '', 送った人 TEXT NOT NULL DEFAULT '', 送った日時 TEXT NOT NULL DEFAULT '', 要約 TEXT NOT NULL DEFAULT '')"
+  }
+ ],
+ "consts": [
+  "Access同期記録",
+  "送信中",
+  "済",
+  10,
+  "送信ID",
+  "手元",
+  "取込",
+  "外す:",
+  "作成元",
+  "つながっている共有"
+ ],
+ "added": {
+  "資材パレット注文管理": [
+   [
+    "送信端末",
+    "TEXT"
+   ],
+   [
+    "発注キー",
+    "TEXT"
+   ],
+   [
+    "受注番号",
+    "TEXT"
+   ],
+   [
+    "ロットの受注",
+    "TEXT"
+   ]
+  ]
+ },
+ "states": [
+  [
+   {
+    "error": "壊れた"
+   },
+   false,
+   "確かめられませんでした(壊れた)"
+  ],
+  [
+   {
+    "has_column": false
+   },
+   false,
+   "表 に送信ID列がありません。次の「取り込み元へ反映」で足します。"
+  ],
+  [
+   {
+    "has_column": true,
+    "blanks": 3
+   },
+   false,
+   "表 の送信IDが空の行が3件あり、一意インデックスを作れません。次の取り込みか「取り込み元へ反映」で空欄を未採番に直して作ります。"
+  ],
+  [
+   {
+    "has_column": true,
+    "blanks": 1
+   },
+   false,
+   "表 に送信IDの一意インデックスがありません。次の取り込み(起動時の自動取り込みを含む)か「取り込み元へ反映」で作ります。"
+  ],
+  [
+   {
+    "has_column": true,
+    "has_index": true,
+    "has_identity_index": false,
+    "identity_columns": [
+     "発注キー"
+    ],
+    "identity_dupes": 2
+   },
+   false,
+   "表 に、同じ発注キーの行が2組あるため、「同じ番号は1つだけ」の決まりを付けられません。重複を消すと付けられます。"
+  ],
+  [
+   {
+    "has_column": true,
+    "has_index": true,
+    "has_identity_index": false,
+    "identity_columns": [
+     "a",
+     "b"
+    ]
+   },
+   false,
+   "表 に「同じa・bは1つだけ」の決まりがまだありません。次の取り込みか「取り込み元へ反映」で付けます。"
+  ],
+  [
+   {
+    "has_column": true,
+    "has_index": true,
+    "has_identity_index": false,
+    "identity_missing": [
+     "a"
+    ]
+   },
+   true,
+   ""
+  ],
+  [
+   {
+    "has_column": true,
+    "has_index": true
+   },
+   true,
+   ""
+  ]
+ ],
+ "same_place": [
+  [
+   "//srv/share/a.db",
+   "//SRV/share/./a.db",
+   true
+  ],
+  [
+   "/x/y/../a.db",
+   "/x/a.db",
+   true
+  ],
+  [
+   "a/b",
+   "a//b/",
+   true
+  ],
+  [
+   "/a",
+   "//a",
+   false
+  ],
+  [
+   "../a",
+   "a",
+   false
+  ],
+  [
+   "",
+   ".",
+   true
+  ],
+  [
+   "/a/b",
+   "/A/B",
+   true
+  ],
+  [
+   "x/../../y",
+   "../y",
+   true
+  ]
+ ],
+ "links": [
+  [
+   null,
+   0,
+   false,
+   ""
+  ],
+  [
+   "/x/a.db",
+   0,
+   false,
+   ""
+  ],
+  [
+   "/x/b.db",
+   0,
+   false,
+   ""
+  ],
+  [
+   "/x/b.db",
+   3,
+   true,
+   "共有マスタの置き場所が変わりました(前: /x/b.db → いま: /x/a.db)。前の共有マスタ向けに作って、まだ送っていないものが 3件 あるので、新しい共有マスタへは送りません(2つの共有の中身が混ざるため)。設定の置き場所を前に戻すと送れます。送り終われば、新しい置き場所に切り替えられます。"
+  ]
+ ]
+}
