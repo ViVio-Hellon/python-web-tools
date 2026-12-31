@@ -24,6 +24,8 @@ use crate::{config, instance, logs, process};
 pub const PROTOCOL: i64 = 1;
 /// 準備中の知らせを、これより長く途切れさせない(ランチャーは止まったのと見分けられない)
 const PROGRESS_EVERY: Duration = Duration::from_secs(8);
+/// ready の前に状態ファイルを書けるまで待つ上限
+const READY_WRITE_LIMIT: Duration = Duration::from_secs(3);
 
 // ------------------------------------------------------------------
 // 標準出力。**書けなくても止まらない**(println! は書けないと落ちるので使わない)
@@ -103,17 +105,45 @@ fn reply_file() -> PathBuf {
     config::runtime_dir().join("stop_reply.json")
 }
 
+/// 書いて置き換える。Windows では、ほかの人(ランチャー・`--status`)が読んでいる最中だと置き換えが断られるので、
+/// 少し待って何度かやり直す(1回で諦めると、ready のあとも「準備中」が残っていた)
 fn write_json(path: &PathBuf, v: &Value) -> bool {
     let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
-    if std::fs::write(&tmp, v.to_string()).is_ok() && std::fs::rename(&tmp, path).is_ok() {
-        return true;
+    if std::fs::write(&tmp, v.to_string()).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return false;
+    }
+    for _ in 0..WRITE_TRIES {
+        if std::fs::rename(&tmp, path).is_ok() {
+            return true;
+        }
+        std::thread::sleep(RETRY_GAP);
     }
     let _ = std::fs::remove_file(&tmp);
     false
 }
 
+const WRITE_TRIES: usize = 20;
+const READ_TRIES: usize = 10;
+const RETRY_GAP: Duration = Duration::from_millis(50);
+
+/// 読む。ファイルはあるのに読めない(置き換えの最中・書きかけ)ときは、少し待って何度か読み直す
 fn read_json(path: &PathBuf) -> Option<Value> {
-    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+    for i in 0..READ_TRIES {
+        match std::fs::read(path) {
+            Ok(bytes) => {
+                if let Ok(v) = serde_json::from_slice(&bytes) {
+                    return Some(v);
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
+            Err(_) => {}
+        }
+        if i + 1 < READ_TRIES {
+            std::thread::sleep(RETRY_GAP);
+        }
+    }
+    None
 }
 
 // ------------------------------------------------------------------
@@ -263,7 +293,11 @@ pub fn set_ready() {
             }
         }
     }
-    write_state(); // 先に状態を書く(知らせを受けてすぐ --status を呼ばれても食い違わない)
+    // 先に状態を書く(知らせを受けてすぐ --status を呼ばれても食い違わない)。**書けるまで ready を出さない**
+    let deadline = Instant::now() + READY_WRITE_LIMIT;
+    while !write_state() && Instant::now() < deadline {
+        std::thread::sleep(RETRY_GAP);
+    }
     if let Some((mode, url, secs)) = said {
         logs::info(&format!("使えるようになりました({mode}・{secs}秒)"));
         emit_ready(&mode, std::process::id(), &url, false);
@@ -343,9 +377,10 @@ pub fn finish() {
     }
 }
 
-fn write_state() {
+/// 状態ファイルを書く。書けた(または変わっていない)なら true
+fn write_state() -> bool {
     let mut guard = live();
-    let Some(l) = guard.as_mut() else { return };
+    let Some(l) = guard.as_mut() else { return true };
     let state = if !l.ready || l.stopping || !l.failed.is_empty() {
         "starting"
     } else if l.test_busy || !l.left.is_empty() {
@@ -360,9 +395,14 @@ fn write_state() {
     });
     let text = v.to_string();
     // 書けなかったら(読まれている最中など)、次の見回りでもう一度書く
-    if text != l.last_written && write_json(&state_file(), &v) {
-        l.last_written = text;
+    if text == l.last_written {
+        return true;
     }
+    if write_json(&state_file(), &v) {
+        l.last_written = text;
+        return true;
+    }
+    false
 }
 
 fn handle_request() {
