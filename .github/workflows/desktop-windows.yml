@@ -105,6 +105,17 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File contract/contract_check.ps1 -Exe src-tauri/target/release/PackagingTool.exe -AppId nlm.packaging-tool -Strict
           exit $LASTEXITCODE
 
+      - name: ready のすぐあとの --status が 0 か(状態ファイルを読まれている最中に起動)
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        shell: powershell
+        env:
+          PACKAGING_TOOL_QUIET: "1"
+          PACKAGING_TOOL_LOCAL_DIR: ${{ runner.temp }}\readycheck
+          LOCALAPPDATA: ${{ runner.temp }}\readycheck-local
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/ready_status_check.ps1 -Exe src-tauri/target/release/PackagingTool.exe -Rounds 3
+          exit $LASTEXITCODE
+
       - name: ブラウザの部品を入れる(画面の試験用。配らない)
         id: pw
         if: (success() || failure()) && steps.build.outcome == 'success'
