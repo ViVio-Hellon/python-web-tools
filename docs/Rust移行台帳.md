@@ -127,6 +127,20 @@ Windows Actions でも毎回流す)。送ったあとの共有DB と手元の同
 
 | 区切り | 版 | 結果 |
 |---|---|---|
+| 0 起動の直し | 4.10.1 | 状態ファイルを書けるまで ready を出さない。`tools/ready_status_check.ps1`(読まれている最中に3回起動)を Windows Actions で |
+| 業10 メモ | 4.10.2 | `/api/memo/sheets*` を Rust(`pt_biz::memo_store`)。見本 51 件(`業10_メモ.json`)・同じ exe で Python に戻したときと 51 件同じ(`tools/part_compare.py`)・メモの控え3場面・8画面の押し確かめ。画面(`/memo`・`/memo/print`)の組み立ては終2 まで Python(読むだけ) |
+
+### 切り替えの仕組み(業10 で作った。どの区切りも同じものを使う)
+
+- **Python に戻す**: `<ローカル領域>\data\rust_off.txt` に区切りの番号を1行ずつ(`全部` で全部)。次の要求から効く。
+  配る一式で戻すときは `config/app.json` の `"rust_off": ["業10"]`(起動のときに読む)
+- **確かめの持ち主は Python の1か所**: Rust が答える前に、同じ要求に `X-Rust-Gate: 1` を付けて Python に送り、
+  合言葉・譲ったタブ・現場の画面の権限・モードの追従・操作の記録を通す(`app/__init__.py` の `_register_rust_gate`。通れば 204)。
+  断られたら、その答えをそのまま返す。外から来た `X-Rust-Gate` は外枠が消す。終1・終2 で確かめを Rust に移すまでこの形
+- 答えの本文は Flask の `jsonify` と同じ書き方(鍵の並べ替え・ASCII だけ・最後に改行)。頭(nosniff・no-store など)も同じ
+- Python と同じにできない入力(本文が JSON の物でも空でもない値・`<int:…>` に合わない番号・HEAD など)は Python にそのまま渡す。
+  画面はそういう要求を送らない
+- Python が落ちているときは、確かめを通せないので Rust も答えない(前と同じ「Python の処理が動いていません」)
 
 ## 4-3. Python の誤りと思うもの(いまの動きに合わせてある)
 

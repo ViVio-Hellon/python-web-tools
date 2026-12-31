@@ -105,6 +105,13 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File contract/contract_check.ps1 -Exe src-tauri/target/release/PackagingTool.exe -AppId nlm.packaging-tool -Strict
           exit $LASTEXITCODE
 
+      - name: Rust へ移した区切りを、同じ exe で Python に戻したときと並べる
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        env:
+          PACKAGING_TOOL_QUIET: "1"
+        run: |
+          python tools/part_compare.py --exe src-tauri/target/release/PackagingTool.exe --part 業10
+
       - name: ready のすぐあとの --status が 0 か(状態ファイルを読まれている最中に起動)
         if: (success() || failure()) && steps.build.outcome == 'success'
         shell: powershell

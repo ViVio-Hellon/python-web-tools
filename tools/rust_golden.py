@@ -1081,6 +1081,116 @@ def golden_writeback(many: int) -> dict:
             "same_place": [[a, b, shared_link.same_place(a, b)] for a, b in places], "links": links}
 
 
+# 業10 メモ(`app/routes/memo.py` の API を Flask の試験用の口で流し、答えの本文と手元DB を記録する)
+MEMO_STEPS = [
+    # (方法, 経路, 本文(JSON の文字。None は本文なし), Content-Type, いまの日時)
+    ("GET", "/api/memo/sheets", None, None, "2026-12-01 09:00:00"),
+    ("POST", "/api/memo/sheets", '{"name": "  発注 /メモ[1]  "}', "application/json", "2026-12-01 09:01:00"),
+    ("POST", "/api/memo/sheets", '{}', "application/json", "2026-12-01 09:02:00"),
+    ("POST", "/api/memo/sheets", '{"name": "発注 メモ1"}', "application/json", "2026-12-01 09:02:30"),
+    ("POST", "/api/memo/sheets", '{"name": "' + "長" * 40 + '"}', "application/json", "2026-12-01 09:03:00"),
+    ("POST", "/api/memo/sheets", '{"name": "   "}', "application/json", "2026-12-01 09:03:30"),
+    ("POST", "/api/memo/sheets", '{"name": 5}', "application/json", "2026-12-01 09:03:40"),
+    ("POST", "/api/memo/sheets", 'name=x', "application/x-www-form-urlencoded", "2026-12-01 09:03:50"),
+    ("POST", "/api/memo/sheets", '{壊れた', "application/json", "2026-12-01 09:03:55"),
+    ("GET", "/api/memo/sheets/1", None, None, "2026-12-01 09:04:00"),
+    ("GET", "/api/memo/sheets/999", None, None, "2026-12-01 09:04:10"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 1, "ops": [{"op": "cells", "cells": [{"r": 0, "c": 0, "v": "品名", "f": {"b": true, "bg": "#ff0", "x": 1, "i": 0, "color": ""}}, {"r": 2, "c": 3, "v": 12}, {"r": 4, "c": 1, "v": 1.5}, {"r": 5, "c": 2, "v": true, "f": {"align": "' + "x" * 41 + '", "wrap": 1}}]}]}', "application/json", "2026-12-01 09:05:00"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 2, "ops": [{"op": "cells", "cells": [{"r": 2, "c": 3, "v": ""}]}, {"op": "size", "col_widths": {"1": 150, "03": 1, "x": 5, "2": "9000"}, "row_heights": {"1": 40}}]}', "application/json", "2026-12-01 09:06:00"),
+    # 別の窓: 古い版で違うセル → 重ねる / 同じセル → ぶつかる / 行の足し引き → ぶつかる
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 1, "ops": [{"op": "cells", "cells": [{"r": 9, "c": 9, "v": "別"}]}]}', "application/json", "2026-12-01 09:07:00"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 1, "ops": [{"op": "cells", "cells": [{"r": 0, "c": 0, "v": "上書き"}, {"r": 2, "c": 3, "v": "x"}]}]}', "application/json", "2026-12-01 09:07:30"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 1, "ops": [{"op": "insert_rows", "at": 0, "n": 1}]}', "application/json", "2026-12-01 09:07:40"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": "4", "ops": [{"op": "insert_rows", "at": 1, "n": 2}, {"op": "insert_cols", "at": 0, "n": 1}]}', "application/json", "2026-12-01 09:08:00"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 5, "ops": [{"op": "delete_rows", "at": 0, "n": 1}, {"op": "delete_cols", "at": 2, "n": 1}]}', "application/json", "2026-12-01 09:08:30"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 6, "ops": [{"op": "insert_cols", "at": 0, "n": 9999}]}', "application/json", "2026-12-01 09:09:00"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 6, "ops": [{"op": "size", "rows": "7", "cols": 0}]}', "application/json", "2026-12-01 09:09:10"),
+    # 読めない内容は何も書かない
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 7, "ops": [{"op": "cells", "cells": [{"r": 0, "c": 0, "v": "a"}, {"r": "x", "c": 0, "v": "b"}]}]}', "application/json", "2026-12-01 09:10:00"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 7, "ops": [{"op": "cells", "cells": [{"r": 0, "c": 0, "v": "a"}, {"c": 0, "v": "b"}]}]}', "application/json", "2026-12-01 09:10:10"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 7, "ops": [{"op": "cells", "cells": [{"r": 20000, "c": 0, "v": "a"}]}]}', "application/json", "2026-12-01 09:10:20"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 7, "ops": [{"op": "cells", "cells": [{"r": 0, "c": 0, "v": "' + "あ" * 32768 + '"}]}]}', "application/json", "2026-12-01 09:10:30"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 7, "ops": [{"op": "cells", "cells": "ab"}]}', "application/json", "2026-12-01 09:10:40"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 7, "ops": [{"op": "cells", "cells": 5}]}', "application/json", "2026-12-01 09:10:45"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 7, "ops": [5]}', "application/json", "2026-12-01 09:10:50"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 7, "ops": [{"op": "fly"}]}', "application/json", "2026-12-01 09:10:55"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 7, "ops": [{"op": ["a"]}]}', "application/json", "2026-12-01 09:10:56"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 7, "ops": [{"op": "size", "col_widths": [1]}]}', "application/json", "2026-12-01 09:10:57"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 7, "ops": [{"op": "insert_rows", "at": "x"}]}', "application/json", "2026-12-01 09:10:58"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": "x", "ops": []}', "application/json", "2026-12-01 09:10:59"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 7, "ops": {}}', "application/json", "2026-12-01 09:11:00"),
+    ("POST", "/api/memo/sheets/1/save", '{"rev": 7, "ops": [{"op": "cells", "cells": [{"r": 1, "c": 1, "v": [1, "a"], "f": {"bt": 1.5}}, {"r": 3, "c": 0, "v": {"k": null}}]}]}', "application/json", "2026-12-01 09:11:30"),
+    ("POST", "/api/memo/sheets/1/rename", '{"name": "発注 メモ1"}', "application/json", "2026-12-01 09:12:00"),
+    ("POST", "/api/memo/sheets/1/rename", '{"name": "朝の:メモ"}', "application/json", "2026-12-01 09:12:10"),
+    ("POST", "/api/memo/sheets/1/rename", '{}', "application/json", "2026-12-01 09:12:20"),
+    ("POST", "/api/memo/sheets/1/duplicate", '{}', "application/json", "2026-12-01 09:13:00"),
+    ("POST", "/api/memo/sheets/1/duplicate", '{}', "application/json", "2026-12-01 09:13:10"),
+    ("POST", "/api/memo/sheets/3/move", '{"to": 0}', "application/json", "2026-12-01 09:14:00"),
+    ("POST", "/api/memo/sheets/3/move", '{"to": 99}', "application/json", "2026-12-01 09:14:10"),
+    ("POST", "/api/memo/sheets/999/move", '{"to": 1}', "application/json", "2026-12-01 09:14:20"),
+    ("POST", "/api/memo/sheets/2/delete", '{}', "application/json", "2026-12-01 09:15:00"),
+    ("POST", "/api/memo/sheets/3/delete", '{}', "application/json", "2026-12-03 09:15:00"),
+    ("POST", "/api/memo/sheets/2/restore", '{}', "application/json", "2026-12-04 09:00:00"),
+    ("POST", "/api/memo/sheets/2/restore", '{}', "application/json", "2026-12-04 09:00:10"),
+    ("POST", "/api/memo/sheets/4/delete", '{}', "application/json", "2026-12-05 09:00:00"),
+    # 30日を過ぎた分は消える
+    ("POST", "/api/memo/sheets/5/delete", '{}', "application/json", "2027-01-03 10:00:00"),
+    ("GET", "/api/memo/sheets", None, None, "2027-01-03 10:01:00"),
+    ("POST", "/api/memo/sheets/1/fly", '{}', "application/json", "2027-01-03 10:02:00"),
+    ("POST", "/api/memo/sheets/999/save", '{"rev": 1, "ops": []}', "application/json", "2027-01-03 10:02:10"),
+]
+
+
+def memo_dump(conn) -> dict:
+    return {"sheets": [list(r) for r in conn.execute('SELECT * FROM "メモシート" ORDER BY シートID')],
+            "cells": [list(r) for r in conn.execute('SELECT * FROM "メモセル" ORDER BY シートID, 行, 列')]}
+
+
+def golden_memo(many: int) -> dict:
+    import datetime as _dt
+    import sqlite3
+
+    from app.routes import memo as routes
+    from packaging_tool import db, memo_store
+    from tests import _web
+
+    base = Path(tempfile.mkdtemp(prefix="pt-memo-"))
+    conn = sqlite3.connect(str(base / "手元.db"))
+    conn.row_factory = sqlite3.Row
+    db.apply_schema(conn)
+    for t in ("メモシート", "メモセル"):
+        conn.execute(f'DELETE FROM "{t}"')
+    conn.execute("DELETE FROM sqlite_sequence WHERE name = 'メモシート'")
+    conn.commit()
+    real_db, real_now, real_dt = routes.get_db, memo_store.now_db_string, memo_store.datetime
+    routes.get_db = lambda: conn
+    client = _web.make_client("field")
+    steps = []
+    try:
+        for method, path, body, ctype, now in MEMO_STEPS:
+            moment = _dt.datetime.strptime(now, "%Y-%m-%d %H:%M:%S")
+
+            class Fixed(_dt.datetime):
+                @classmethod
+                def now(cls, tz=None):
+                    return moment
+            memo_store.now_db_string = lambda now=now: now
+            memo_store.datetime = Fixed
+            headers = dict(_web.auth())
+            if ctype:
+                headers["Content-Type"] = ctype
+            data = body.encode("utf-8") if body is not None else None
+            r = client.open(path, method=method, data=data, headers=headers)
+            text = r.get_data(as_text=True)
+            steps.append({"method": method, "path": path, "body": body, "content_type": ctype or "", "now": now,
+                          "status": r.status_code, "reply": text if r.status_code != 500 else None,
+                          "db": memo_dump(conn)})
+    finally:
+        routes.get_db, memo_store.now_db_string, memo_store.datetime = real_db, real_now, real_dt
+        conn.close()
+    return {"steps": steps}
+
+
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
     "土2_取り込み元.json": golden_sources,
@@ -1090,6 +1200,7 @@ GOLDENS = {
     "土4_ログ.json": golden_logs,
     "土5_設定.json": golden_settings,
     "土6_書き戻し.json": golden_writeback,
+    "業10_メモ.json": golden_memo,
 }
 
 

@@ -63,12 +63,16 @@ impl Shared {
 }
 
 pub fn router(shared: Shared) -> Router {
-    use axum::routing::{get, post};
+    use axum::routing::{any, get, post};
     Router::new()
         // ここに Rust へ移した機能の経路を足していく(docs/Rust移行台帳.md)
         // メモの未送信の変更の控え(Python が落ちていても書けるように、Rust が直接書く。`memo.rs`)
         .route("/api/memo/sheets/{id}/backup", get(memo_backup_read).post(memo_backup_write))
         .route("/api/memo/backup/import", post(memo_backup_import))
+        // 業10 メモ(`pt_biz::memo_store`)。画面(`/memo`・`/memo/print`)の組み立ては終2 まで Python
+        .route("/api/memo/sheets", any(memo_api))
+        .route("/api/memo/sheets/{id}", any(memo_api))
+        .route("/api/memo/sheets/{id}/{action}", any(memo_api))
         .fallback(relay)
         .layer(middleware::from_fn_with_state(shared.clone(), gate))
         .with_state(shared)
@@ -88,8 +92,10 @@ pub async fn answer(router: Router, request: axum::http::Request<Vec<u8>>) -> ax
 // ------------------------------------------------------------------
 // 入口の確かめ
 // ------------------------------------------------------------------
-async fn gate(State(shared): State<Shared>, request: Request, next: Next) -> Response {
+async fn gate(State(shared): State<Shared>, mut request: Request, next: Next) -> Response {
     shared.touched.store(shared.born.elapsed().as_secs(), Ordering::SeqCst);
+    // 「確かめだけ」の印は外枠だけが付ける(`rust_part`)
+    request.headers_mut().remove(RUST_GATE_HEADER);
     if let Via::Browser(port) = shared.via {
         if let Err((code, why)) = allowed(port, request.headers()) {
             return json_error(StatusCode::FORBIDDEN, code, why);
@@ -319,6 +325,93 @@ fn relay_blocking(shared: &Shared, parts: &axum::http::request::Parts, body: &[u
     builder
         .body(Body::from(reply.body))
         .unwrap_or_else(|_| json_error(StatusCode::INTERNAL_SERVER_ERROR, "bad_reply", "応答を組み立てられませんでした"))
+}
+
+
+// ------------------------------------------------------------------
+// Rust へ移した区切り(docs/Rust移行台帳.md)
+// ------------------------------------------------------------------
+/// Python に「確かめだけ」を頼む印(`app/__init__.py` の `_register_rust_gate`)
+const RUST_GATE_HEADER: &str = "x-rust-gate";
+
+/// Rust の答えにも、Python(`_register_security` の `_headers`・`_apply_cache_policy`)と同じ頭を付ける
+fn flask_reply(status: u16, body: String) -> Response {
+    Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, "application/json")
+        .header("X-Content-Type-Options", "nosniff")
+        .header("X-Frame-Options", "SAMEORIGIN")
+        .header("Referrer-Policy", "no-referrer")
+        .header(header::CACHE_CONTROL, "no-store")
+        .header(header::PRAGMA, "no-cache")
+        .header(header::EXPIRES, "0")
+        .body(Body::from(body))
+        .unwrap_or_else(|_| json_error(StatusCode::INTERNAL_SERVER_ERROR, "bad_reply", "応答を組み立てられませんでした"))
+}
+
+/// 同じ要求に「確かめだけ」の印を付けたもの
+fn gate_parts(parts: &axum::http::request::Parts) -> axum::http::request::Parts {
+    let mut builder = axum::http::Request::builder().method(parts.method.clone()).uri(parts.uri.clone()).version(parts.version);
+    for (k, v) in &parts.headers {
+        builder = builder.header(k, v);
+    }
+    let mut out = builder.body(()).map(|r| r.into_parts().0).unwrap_or_else(|_| axum::http::Request::new(()).into_parts().0);
+    out.headers.insert(RUST_GATE_HEADER, axum::http::HeaderValue::from_static("1"));
+    out
+}
+
+/// 区切りを Rust で答える。Python に戻す設定なら、Python に渡す。
+/// 先に Python で確かめ(合言葉・譲ったタブ・権限・操作の記録)を通し、断られたらその答えを返す。
+/// `work` が None を返したら(Python と同じにできない入力)、Python に渡す
+fn rust_part(shared: &Shared, part: &str, parts: &axum::http::request::Parts, body: &[u8],
+             work: impl FnOnce(&axum::http::request::Parts, &[u8]) -> Option<Response>) -> Response {
+    if !crate::switch::rust_on(part) {
+        return relay_blocking(shared, parts, body);
+    }
+    let checked = relay_blocking(shared, &gate_parts(parts), body);
+    if checked.status() != StatusCode::NO_CONTENT {
+        return checked;
+    }
+    match work(parts, body) {
+        Some(reply) => reply,
+        None => relay_blocking(shared, parts, body),
+    }
+}
+
+async fn memo_api(State(shared): State<Shared>, request: Request) -> Response {
+    let (parts, body) = request.into_parts();
+    let Ok(body) = to_bytes(body, BODY_LIMIT).await else {
+        return json_error(StatusCode::PAYLOAD_TOO_LARGE, "too_large", crate::bridge::TOO_LARGE_MESSAGE);
+    };
+    tokio::task::spawn_blocking(move || rust_part(&shared, "業10", &parts, &body, memo_work))
+        .await
+        .unwrap_or_else(|_| json_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", "処理できませんでした"))
+}
+
+fn memo_work(parts: &axum::http::request::Parts, body: &[u8]) -> Option<Response> {
+    use pt_biz::memo_store as m;
+    let path = parts.uri.path().strip_prefix("/api/memo/")?;
+    let pieces: Vec<&str> = path.split('/').collect();
+    let content_type = parts.headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
+    let body = m::body_of(content_type, body)?;
+    let conn = match pt_biz::local_db::get_connection(&crate::switch::local_db_path()) {
+        Ok(c) => c,
+        Err(e) => {
+            crate::logs::info(&format!("メモ: 手元の DB を開けませんでした: {e}"));
+            return Some(json_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", "手元の DB を開けませんでした"));
+        }
+    };
+    let now = chrono::Local::now().naive_local();
+    let backup = |id: i64| crate::memo::read(&id.to_string());
+    match m::answer(&conn, parts.method.as_str(), &pieces, &body, &now, &backup) {
+        m::Reply::Python => None,
+        m::Reply::Json(status, value) => {
+            if status == 500 {
+                crate::logs::info(&format!("メモ: 思わぬエラー {} {}: {value}", parts.method, parts.uri.path()));
+            }
+            Some(flask_reply(status, m::flask_json(&value)))
+        }
+    }
 }
 
 // ------------------------------------------------------------------

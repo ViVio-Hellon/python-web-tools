@@ -8,7 +8,7 @@ members = ["core", "biz"]
 
 [package]
 name = "packaging-tool-desktop"
-version = "4.10.1"
+version = "4.10.2"
 edition = "2021"
 publish = false
 

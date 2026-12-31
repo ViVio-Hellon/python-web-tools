@@ -2520,7 +2520,7 @@ dependencies = [
 
 [[package]]
 name = "packaging-tool-desktop"
-version = "4.10.1"
+version = "4.10.2"
 dependencies = [
  "pt-core",
  "serde",
@@ -2849,7 +2849,9 @@ name = "pt-core"
 version = "4.10.0"
 dependencies = [
  "axum",
+ "chrono",
  "open",
+ "pt-biz",
  "serde_json",
  "tokio",
  "tower",

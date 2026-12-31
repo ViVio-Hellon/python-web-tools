@@ -21,4 +21,5 @@ pub mod memo;
 pub mod pages;
 pub mod process;
 pub mod router;
+pub mod switch;
 pub mod web;

@@ -44,7 +44,7 @@ fn read_json(path: &Path) -> Value {
         .unwrap_or(Value::Null)
 }
 
-fn conf() -> &'static Value {
+pub(crate) fn conf() -> &'static Value {
     static CONF: OnceLock<Value> = OnceLock::new();
     CONF.get_or_init(|| read_json(&app_root().join("config").join("app.json")))
 }

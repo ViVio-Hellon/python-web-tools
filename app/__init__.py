@@ -173,6 +173,7 @@ def create_app(mode: str = modes.FIELD, *,
     _register_security(app)
     _register_db(app)
     _register_mode_follow(app)
+    _register_rust_gate(app)
     _register_static_version(app)
     _register_routes(app)
 
@@ -446,6 +447,8 @@ def _register_trace(app: Flask) -> None:
             log.warning("断り %s → %s %s「%s」(%dms)%s", what, response.status_code,
                         info.get("code", ""), why, took, tail,
                         extra={"keep": True, "kind": "断った操作"} if keep else None)
+        elif g.get("rust_gate"):
+            log.info("操作 %s → 確かめを通しました(Rust が答えます)(%dms)%s", what, took, tail)
         else:
             log.info("操作 %s → %s (%dms)%s", what, response.status_code, took, tail)
         if took >= SLOW_KEEP_MS:
@@ -485,6 +488,26 @@ def _register_trace(app: Flask) -> None:
         return (f"<!doctype html><meta charset=\"utf-8\"><title>エラー</title>"
                 f"<body style=\"font-family:sans-serif;padding:2em\"><p>{message}</p>",
                 500, {"Content-Type": "text/html; charset=utf-8"})
+
+
+RUST_GATE_HEADER = "X-Rust-Gate"
+
+
+def _register_rust_gate(app: Flask) -> None:
+    """Rust へ移した道の「確かめだけ」(docs/Rust移行台帳.md)。
+
+    Rust が答える要求も、先に**ここまでの確かめ**(合言葉・譲ったタブ・現場の画面の権限・モードの追従・
+    操作の記録)を Python で通す ── 確かめの持ち主を Python と Rust の2つにしないため。外枠が
+    `X-Rust-Gate: 1` を付けて同じ要求を送り、ここまで通れば 204 を返す(画面の処理はしない)。
+    断られたら、その答えを外枠がそのまま画面へ返す。外から来た `X-Rust-Gate` は外枠が消してから渡す。
+    **ほかの `before_request` より後に登録する**(ここより前の確かめが全部済んでから)。
+    """
+    @app.before_request
+    def _rust_gate():                           # noqa: ANN202 - Flaskのフック
+        if request.headers.get(RUST_GATE_HEADER) != "1":
+            return None
+        g.rust_gate = True
+        return "", 204
 
 
 def _register_security(app: Flask) -> None:
