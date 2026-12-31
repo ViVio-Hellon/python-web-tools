@@ -7,7 +7,7 @@
 - VER4.9.0 メモページの Windows CI を確かめる。現場での実機確認待ち(Excel 往復コピー・WebView2・プリンター)
 
 ## 完了した作業(直近のみ)
-- 方針: 全部の業務機能を台帳の順番どおりに Rust へ(before-switch ブランチ)。4.10.1 ready 直し・4.10.2 業10 メモ(rust_off.txt で Python に戻せる・X-Rust-Gate で確かめは Python)。次は業9・業11
+- 方針: 全部の業務機能を台帳の順番どおりに Rust へ(before-switch ブランチ)。4.10.1 ready 直し・4.10.2 業10 メモ(rust_off.txt で Python に戻せる・X-Rust-Gate で確かめは Python)・4.10.3 業9 包装仕様書(pyurl・spec_prefetch)。次は業11
 - 土1〜土6 を Rust に(src-tauri/biz。画面につないでいない)。見本 tests/golden・tools/rust_golden.py。土6 は tools/writeback_check.py で試験用の共有DB に Python 版と並べて送る(2台同時・通信切れ・2回送る)。before-rust-stage1 ブランチ=VER4.9.10。画面への切り替えは修正の依頼か指示が来たとき
 - VER4.10.0 指示3の(3)(4): src-tauri/core(Coil-tools とそろえた外枠)・control_state.py・shell.py・起動ファイル5本・tools/(memo_loss_check・browser_click_check・make_trial・check_trial)・contract/。Windows Actions の結果待ち。次は (5) docs/Rust移行台帳.md
 - VER4.9.10 指示3の(1)(2): memo_backup.py(控えをファイルに)・client_store.py(画面の覚え)・store.js・取り込みの記録を書き出し先へ。次は第1段の実装(Coil-tools の最新を見てそろえる)

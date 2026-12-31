@@ -1,0 +1,391 @@
+{
+ "server": {
+  "/spec/P001": [
+   200,
+   [
+    [
+     "Content-Type",
+     "image/png"
+    ]
+   ],
+   "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  ],
+  "/spec/P002": [
+   200,
+   [
+    [
+     "Content-Type",
+     "application/pdf; charset=binary"
+    ]
+   ],
+   "255044462d312e34"
+  ],
+  "/spec/P003": [
+   404,
+   [
+    [
+     "Content-Type",
+     "text/html"
+    ]
+   ],
+   "3c703e"
+  ],
+  "/spec/P004": [
+   401,
+   [],
+   ""
+  ],
+  "/spec/P005": [
+   403,
+   [],
+   ""
+  ],
+  "/spec/P006": [
+   500,
+   [],
+   ""
+  ],
+  "/spec/P007": [
+   200,
+   [
+    [
+     "Content-Type",
+     "text/html; charset=utf-8"
+    ]
+   ],
+   "3c68746d6c3e"
+  ],
+  "/spec/P008": [
+   302,
+   [
+    [
+     "Location",
+     "/spec/P001"
+    ]
+   ],
+   ""
+  ],
+  "/spec/P009": [
+   200,
+   [
+    [
+     "Content-Type",
+     "image/jpeg"
+    ]
+   ],
+   "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  ],
+  "/spec/P010": [
+   200,
+   [],
+   "89504e47"
+  ],
+  "/spec/P011": [
+   302,
+   [
+    [
+     "Location",
+     "/spec/P011"
+    ]
+   ],
+   ""
+  ],
+  "/spec/P012": [
+   200,
+   [
+    [
+     "Content-Type",
+     "image/gif"
+    ],
+    [
+     "Transfer-Encoding",
+     "chunked"
+    ]
+   ],
+   "chunked:474946383961"
+  ]
+ },
+ "max_bytes": 1000,
+ "steps": [
+  {
+   "kind": "unset",
+   "method": "GET",
+   "path": "/api/spec-sheet/P001",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u5305\\u88c5\\u4ed5\\u69d8\\u66f8\\u306e\\u53d6\\u5f97\\u5148URL\\u304c\\u672a\\u8a2d\\u5b9a\\u3067\\u3059\\u3002\\u8a2d\\u5b9a\\u753b\\u9762\\u3067\\u8a2d\\u5b9a\\u3059\\u308b\\u3068\\u3001\\u3053\\u3053\\u306b\\u56f3\\u9762\\u304c\\u51fa\\u307e\\u3059\",\"no\":\"P001\",\"size\":0,\"source_url\":\"\",\"state\":\"unset\"}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/x-y",
+   "status": 400,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"error\":{\"code\":\"bad_no\",\"message\":\"\\u5305\\u88c5\\u4ed5\\u69d8NO\\u306e\\u5f62\\u304c\\u6b63\\u3057\\u304f\\u3042\\u308a\\u307e\\u305b\\u3093: x-y\"}}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/ABCDEFGHIJKLM",
+   "status": 400,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"error\":{\"code\":\"bad_no\",\"message\":\"\\u5305\\u88c5\\u4ed5\\u69d8NO\\u306e\\u5f62\\u304c\\u6b63\\u3057\\u304f\\u3042\\u308a\\u307e\\u305b\\u3093: ABCDEFGHIJKLM\"}}\n"
+  },
+  {
+   "kind": "server",
+   "method": "POST",
+   "path": "/api/spec-sheet/x-y/refresh",
+   "status": 400,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"error\":{\"code\":\"bad_no\",\"message\":\"\\u5305\\u88c5\\u4ed5\\u69d8NO\\u306e\\u5f62\\u304c\\u6b63\\u3057\\u304f\\u3042\\u308a\\u307e\\u305b\\u3093: x-y\"}}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/x%2Dy/image",
+   "status": 400,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"error\":{\"code\":\"bad_no\",\"message\":\"\\u5305\\u88c5\\u4ed5\\u69d8NO\\u306e\\u5f62\\u304c\\u6b63\\u3057\\u304f\\u3042\\u308a\\u307e\\u305b\\u3093: x-y\"}}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P001/image",
+   "status": 404,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"error\":{\"code\":\"not_ready\",\"message\":\"\\u56f3\\u9762\\u304c\\u307e\\u3060\\u624b\\u5143\\u306b\\u3042\\u308a\\u307e\\u305b\\u3093\"}}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P001",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"image/png\",\"fetched_at\":\"<時刻>\",\"image_url\":\"/api/spec-sheet/P001/image\",\"message\":\"\",\"no\":\"P001\",\"size\":48,\"source_url\":\"http://127.0.0.1:<port>/spec/P001\",\"state\":\"ready\"}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P002",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"application/pdf\",\"fetched_at\":\"<時刻>\",\"image_url\":\"/api/spec-sheet/P002/image\",\"message\":\"\",\"no\":\"P002\",\"size\":8,\"source_url\":\"http://127.0.0.1:<port>/spec/P002\",\"state\":\"ready\"}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P003",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u305d\\u306e\\u5305\\u88c5\\u4ed5\\u69d8NO\\u306e\\u56f3\\u9762\\u304c\\u898b\\u3064\\u304b\\u308a\\u307e\\u305b\\u3093 (HTTP 404)\\u3002\\u53d6\\u5f97\\u5148URL\\u306e\\u5f62\\u304c\\u9055\\u3046\\u53ef\\u80fd\\u6027\\u3082\\u3042\\u308a\\u307e\\u3059\",\"no\":\"P003\",\"size\":0,\"source_url\":\"http://127.0.0.1:<port>/spec/P003\",\"state\":\"error\"}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P004",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u95b2\\u89a7\\u30b7\\u30b9\\u30c6\\u30e0\\u306b\\u62d2\\u5426\\u3055\\u308c\\u307e\\u3057\\u305f (HTTP 401)\\u3002\\u30d6\\u30e9\\u30a6\\u30b6\\u3067\\u4e00\\u5ea6\\u30ed\\u30b0\\u30a4\\u30f3\\u3057\\u3066\\u304b\\u3089\\u3001\\u3082\\u3046\\u4e00\\u5ea6\\u8a66\\u3057\\u3066\\u304f\\u3060\\u3055\\u3044\",\"no\":\"P004\",\"size\":0,\"source_url\":\"http://127.0.0.1:<port>/spec/P004\",\"state\":\"error\"}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P005",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u95b2\\u89a7\\u30b7\\u30b9\\u30c6\\u30e0\\u306b\\u62d2\\u5426\\u3055\\u308c\\u307e\\u3057\\u305f (HTTP 403)\\u3002\\u30d6\\u30e9\\u30a6\\u30b6\\u3067\\u4e00\\u5ea6\\u30ed\\u30b0\\u30a4\\u30f3\\u3057\\u3066\\u304b\\u3089\\u3001\\u3082\\u3046\\u4e00\\u5ea6\\u8a66\\u3057\\u3066\\u304f\\u3060\\u3055\\u3044\",\"no\":\"P005\",\"size\":0,\"source_url\":\"http://127.0.0.1:<port>/spec/P005\",\"state\":\"error\"}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P006",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u95b2\\u89a7\\u30b7\\u30b9\\u30c6\\u30e0\\u304c\\u30a8\\u30e9\\u30fc\\u3092\\u8fd4\\u3057\\u307e\\u3057\\u305f (HTTP 500)\",\"no\":\"P006\",\"size\":0,\"source_url\":\"http://127.0.0.1:<port>/spec/P006\",\"state\":\"error\"}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P007",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u56f3\\u9762\\u3067\\u306f\\u306a\\u304f text/html \\u304c\\u8fd4\\u308a\\u307e\\u3057\\u305f\\u3002\\u53d6\\u5f97\\u5148URL\\u306f\\u753b\\u9762\\u3067\\u306f\\u306a\\u304f**\\u753b\\u50cf\\u3092\\u8fd4\\u3059\\u30a2\\u30c9\\u30ec\\u30b9**\\u3092\\u6307\\u5b9a\\u3057\\u3066\\u304f\\u3060\\u3055\\u3044\",\"no\":\"P007\",\"size\":0,\"source_url\":\"http://127.0.0.1:<port>/spec/P007\",\"state\":\"error\"}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P008",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"image/png\",\"fetched_at\":\"<時刻>\",\"image_url\":\"/api/spec-sheet/P008/image\",\"message\":\"\",\"no\":\"P008\",\"size\":48,\"source_url\":\"http://127.0.0.1:<port>/spec/P008\",\"state\":\"ready\"}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P009",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u56f3\\u9762\\u304c\\u5927\\u304d\\u3059\\u304e\\u307e\\u3059(0MB\\u8d85)\\u3002\\u53d6\\u5f97\\u5148URL\\u304c\\u56f3\\u9762\\u4ee5\\u5916\\u3092\\u6307\\u3057\\u3066\\u3044\\u308b\\u53ef\\u80fd\\u6027\\u304c\\u3042\\u308a\\u307e\\u3059\",\"no\":\"P009\",\"size\":0,\"source_url\":\"http://127.0.0.1:<port>/spec/P009\",\"state\":\"error\"}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P010",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u56f3\\u9762\\u3067\\u306f\\u306a\\u304f \\u4e0d\\u660e\\u306a\\u5f62\\u5f0f \\u304c\\u8fd4\\u308a\\u307e\\u3057\\u305f\\u3002\\u53d6\\u5f97\\u5148URL\\u306f\\u753b\\u9762\\u3067\\u306f\\u306a\\u304f**\\u753b\\u50cf\\u3092\\u8fd4\\u3059\\u30a2\\u30c9\\u30ec\\u30b9**\\u3092\\u6307\\u5b9a\\u3057\\u3066\\u304f\\u3060\\u3055\\u3044\",\"no\":\"P010\",\"size\":0,\"source_url\":\"http://127.0.0.1:<port>/spec/P010\",\"state\":\"error\"}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P011",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u95b2\\u89a7\\u30b7\\u30b9\\u30c6\\u30e0\\u304c\\u30a8\\u30e9\\u30fc\\u3092\\u8fd4\\u3057\\u307e\\u3057\\u305f (HTTP 302)\",\"no\":\"P011\",\"size\":0,\"source_url\":\"http://127.0.0.1:<port>/spec/P011\",\"state\":\"error\"}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P012",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"image/gif\",\"fetched_at\":\"<時刻>\",\"image_url\":\"/api/spec-sheet/P012/image\",\"message\":\"\",\"no\":\"P012\",\"size\":6,\"source_url\":\"http://127.0.0.1:<port>/spec/P012\",\"state\":\"ready\"}\n"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P001/image",
+   "status": 200,
+   "content_type": "image/png",
+   "disposition": "inline; filename=\"P001\"",
+   "csp": "default-src 'none'; sandbox",
+   "body": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P002/image",
+   "status": 200,
+   "content_type": "application/pdf",
+   "disposition": "inline; filename=\"P002\"",
+   "csp": "default-src 'none'; sandbox",
+   "body": "255044462d312e34"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P012/image",
+   "status": 200,
+   "content_type": "image/gif",
+   "disposition": "inline; filename=\"P012\"",
+   "csp": "default-src 'none'; sandbox",
+   "body": "474946383961"
+  },
+  {
+   "kind": "server",
+   "method": "GET",
+   "path": "/api/spec-sheet/P003",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u305d\\u306e\\u5305\\u88c5\\u4ed5\\u69d8NO\\u306e\\u56f3\\u9762\\u304c\\u898b\\u3064\\u304b\\u308a\\u307e\\u305b\\u3093 (HTTP 404)\\u3002\\u53d6\\u5f97\\u5148URL\\u306e\\u5f62\\u304c\\u9055\\u3046\\u53ef\\u80fd\\u6027\\u3082\\u3042\\u308a\\u307e\\u3059\",\"no\":\"P003\",\"size\":0,\"source_url\":\"http://127.0.0.1:<port>/spec/P003\",\"state\":\"error\"}\n"
+  },
+  {
+   "kind": "server",
+   "method": "POST",
+   "path": "/api/spec-sheet/P003/refresh",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u56f3\\u9762\\u3092\\u53d6\\u5f97\\u3057\\u3066\\u3044\\u307e\\u3059\",\"no\":\"P003\",\"size\":0,\"source_url\":\"\",\"state\":\"loading\"}\n"
+  },
+  {
+   "kind": "server",
+   "method": "POST",
+   "path": "/api/spec-sheet/P001/refresh",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u56f3\\u9762\\u3092\\u53d6\\u5f97\\u3057\\u3066\\u3044\\u307e\\u3059\",\"no\":\"P001\",\"size\":0,\"source_url\":\"\",\"state\":\"loading\"}\n"
+  },
+  {
+   "kind": "refused",
+   "method": "GET",
+   "path": "/api/spec-sheet/R001",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u95b2\\u89a7\\u30b7\\u30b9\\u30c6\\u30e0\\u306b\\u63a5\\u7d9a\\u3067\\u304d\\u307e\\u305b\\u3093 ([Errno 111] Connection refused)\\u3002http://127.0.0.1:<closed>/spec/R001\",\"no\":\"R001\",\"size\":0,\"source_url\":\"http://127.0.0.1:<closed>/spec/R001\",\"state\":\"error\"}\n"
+  },
+  {
+   "kind": "dns",
+   "method": "GET",
+   "path": "/api/spec-sheet/D001",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u95b2\\u89a7\\u30b7\\u30b9\\u30c6\\u30e0\\u306b\\u63a5\\u7d9a\\u3067\\u304d\\u307e\\u305b\\u3093 ([Errno -2] Name or service not known)\\u3002http://nohost.invalid/spec/D001\",\"no\":\"D001\",\"size\":0,\"source_url\":\"http://nohost.invalid/spec/D001\",\"state\":\"error\"}\n"
+  },
+  {
+   "kind": "ftp",
+   "method": "GET",
+   "path": "/api/spec-sheet/F001",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u53d6\\u5f97\\u5148URL\\u306f http:// \\u307e\\u305f\\u306f https:// \\u3067\\u59cb\\u3081\\u3066\\u304f\\u3060\\u3055\\u3044\",\"no\":\"F001\",\"size\":0,\"source_url\":\"ftp://x/F001\",\"state\":\"error\"}\n"
+  },
+  {
+   "kind": "unset",
+   "method": "GET",
+   "path": "/api/spec-sheet/P001",
+   "status": 200,
+   "content_type": "application/json",
+   "disposition": "",
+   "csp": "",
+   "body": "{\"content_type\":\"\",\"fetched_at\":0.0,\"image_url\":\"\",\"message\":\"\\u5305\\u88c5\\u4ed5\\u69d8\\u66f8\\u306e\\u53d6\\u5f97\\u5148URL\\u304c\\u672a\\u8a2d\\u5b9a\\u3067\\u3059\\u3002\\u8a2d\\u5b9a\\u753b\\u9762\\u3067\\u8a2d\\u5b9a\\u3059\\u308b\\u3068\\u3001\\u3053\\u3053\\u306b\\u56f3\\u9762\\u304c\\u51fa\\u307e\\u3059\",\"no\":\"P001\",\"size\":0,\"source_url\":\"\",\"state\":\"unset\"}\n"
+  }
+ ]
+}

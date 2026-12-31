@@ -73,6 +73,9 @@ pub fn router(shared: Shared) -> Router {
         .route("/api/memo/sheets", any(memo_api))
         .route("/api/memo/sheets/{id}", any(memo_api))
         .route("/api/memo/sheets/{id}/{action}", any(memo_api))
+        // 業9 包装仕様書(`pt_biz::spec_sheet`)。ロット検索からの取り始めは Python が外枠に頼む(`spec_prefetch`)
+        .route("/api/spec-sheet/{no}", any(spec_api))
+        .route("/api/spec-sheet/{no}/{tail}", any(spec_api))
         .fallback(relay)
         .layer(middleware::from_fn_with_state(shared.clone(), gate))
         .with_state(shared)
@@ -411,6 +414,55 @@ fn memo_work(parts: &axum::http::request::Parts, body: &[u8]) -> Option<Response
             }
             Some(flask_reply(status, m::flask_json(&value)))
         }
+    }
+}
+
+/// 包装仕様書を取りに行く係(プロセスに1つ)
+pub fn spec_fetcher() -> &'static pt_biz::spec_sheet::Fetcher {
+    static ONE: std::sync::OnceLock<pt_biz::spec_sheet::Fetcher> = std::sync::OnceLock::new();
+    ONE.get_or_init(|| {
+        let user_config = match std::env::var_os("PACKAGING_TOOL_CONFIG_PATH").filter(|v| !v.is_empty()) {
+            Some(p) => std::path::PathBuf::from(p),
+            None => config::local_root().join("data").join("user_config.json"),
+        };
+        pt_biz::spec_sheet::Fetcher::new(pt_biz::spec_sheet::Place {
+            cache_dir: config::local_root().join("cache").join("spec"),
+            user_config,
+            max_bytes: pt_biz::spec_sheet::MAX_BYTES,
+        })
+    })
+}
+
+async fn spec_api(State(shared): State<Shared>, request: Request) -> Response {
+    let (parts, body) = request.into_parts();
+    let Ok(body) = to_bytes(body, BODY_LIMIT).await else {
+        return json_error(StatusCode::PAYLOAD_TOO_LARGE, "too_large", crate::bridge::TOO_LARGE_MESSAGE);
+    };
+    tokio::task::spawn_blocking(move || rust_part(&shared, "業9", &parts, &body, spec_work))
+        .await
+        .unwrap_or_else(|_| json_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", "処理できませんでした"))
+}
+
+fn spec_work(parts: &axum::http::request::Parts, _body: &[u8]) -> Option<Response> {
+    use pt_biz::spec_sheet as s;
+    let (no, tail) = s::route_parts(parts.uri.path())?;
+    let no = s::decode_path(&no);
+    match s::answer(spec_fetcher(), parts.method.as_str(), &no, &tail) {
+        s::Reply::Python => None,
+        s::Reply::Json(status, value) => Some(flask_reply(status, pt_biz::memo_store::flask_json(&value))),
+        s::Reply::Image(bytes, content_type, no) => Response::builder()
+            .status(200)
+            .header(header::CONTENT_TYPE, content_type)
+            .header("X-Content-Type-Options", "nosniff")
+            .header("Content-Security-Policy", "default-src 'none'; sandbox")
+            .header("Content-Disposition", format!("inline; filename=\"{no}\""))
+            .header("X-Frame-Options", "SAMEORIGIN")
+            .header("Referrer-Policy", "no-referrer")
+            .header(header::CACHE_CONTROL, "no-store")
+            .header(header::PRAGMA, "no-cache")
+            .header(header::EXPIRES, "0")
+            .body(Body::from(bytes))
+            .ok(),
     }
 }
 

@@ -67,6 +67,8 @@ pub enum Event {
     Existing(String, u32),
     /// 「終了してよい」と言われた
     Quit,
+    /// 包装仕様書を裏で取り始めてほしい(業9 を Rust で答えるとき。Python のロット検索から)
+    SpecPrefetch(String),
     /// 言われもせずに居なくなった
     Lost,
 }
@@ -422,6 +424,7 @@ impl Bridge {
             }
             "stage" => self.tell(Event::Stage(head["text"].as_str().unwrap_or("").to_string())),
             "ready" => self.tell(Event::Ready),
+            "spec_prefetch" => self.tell(Event::SpecPrefetch(head["no"].as_str().unwrap_or("").to_string())),
             "state" => self.tell(Event::Left(
                 head["left"]
                     .as_array()

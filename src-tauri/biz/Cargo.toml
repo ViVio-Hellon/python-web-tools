@@ -17,6 +17,8 @@ path = "src/bin/pt_writeback.rs"
 [dependencies]
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+# 包装仕様書を https で取るとき(Windows は OS の TLS。Python の urllib と同じく OS の証明書を使う)
+native-tls = "0.2"
 encoding_rs = "0.8"
 hmac = "0.12"
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
@@ -26,3 +28,7 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 # preserve_order: 設定の JSON の並びを変えない(Python の json と同じ)
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 unicode-normalization = "0.1"
+
+# プロキシの設定を読む(Python の urllib と同じく Windows のインターネット設定)
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_System_Registry", "Win32_Foundation"] }

@@ -321,6 +321,12 @@ class Fetcher:
         if not (template and is_valid_no(no)):
             return False
 
+        # 業9 を Rust で答えているときは、取りに行く係は外枠(`pt_biz::spec_sheet`)。頼むだけにする
+        # (取っている最中・失敗の覚えを Python と Rust の2か所に持たない。docs/Rust移行台帳.md)
+        from . import rust_switch, shell_events
+        if rust_switch.rust_on("業9") and shell_events.send("spec_prefetch", no=no):
+            return True
+
         meta = _read_meta(no)
         if meta is not None and not _is_stale(meta):
             return False

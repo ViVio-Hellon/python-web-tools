@@ -264,6 +264,9 @@ fn listen(mode: &'static str, bridge: &Arc<Bridge>, lost: impl Fn() + Send + Syn
             control::request_exit(0);
         }
         Event::Quit => control::request_exit(0),
+        Event::SpecPrefetch(no) => {
+            crate::router::spec_fetcher().prefetch(&no);
+        }
         Event::Lost if control::exiting() => {}
         Event::Lost => {
             logs::info("Python が途中で居なくなりました");

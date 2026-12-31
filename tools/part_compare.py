@@ -18,6 +18,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -35,11 +36,33 @@ def steps_for(part: str) -> list[tuple[str, str, str | None, str | None]]:
         import rust_golden
         # 日時を進められないので、30日たって消える場面は除く(見本との照合で確かめている)
         return [(m, p, b, c) for (m, p, b, c, _now) in rust_golden.MEMO_STEPS]
+    if part == "業9":
+        nos = [f"P{n:03d}" for n in range(1, 13)]
+        out = [("GET", "/api/spec-sheet/x-y", None, None), ("GET", "/api/spec-sheet/P001/image", None, None)]
+        out += [("WAIT", f"/api/spec-sheet/{no}", None, None) for no in nos]
+        out += [("GET", f"/api/spec-sheet/{no}/image", None, None) for no in ("P001", "P002", "P003", "P012")]
+        out += [("POST", "/api/spec-sheet/P003/refresh", None, None), ("WAIT", "/api/spec-sheet/P003", None, None)]
+        return out
     raise SystemExit(f"知らない区切り: {part}")
 
 
 def tables_for(part: str) -> list[str]:
-    return {"業10": ["メモシート", "メモセル"]}[part]
+    return {"業10": ["メモシート", "メモセル"], "業9": []}[part]
+
+
+def prepare(part: str, local: Path) -> dict:
+    """区切りの準備(業9 は試験用の閲覧システムを立てて、取得先を設定に書く)。"""
+    if part != "業9":
+        return {"auto_import_on_start": False}
+    global _SPEC
+    if "_SPEC" not in globals():
+        import rust_golden
+        rust_golden.SPEC_MAX_BYTES = 20 * 1024 * 1024
+        _SPEC = rust_golden.spec_server()
+    return {"auto_import_on_start": False, "spec_sheet_url": f"http://127.0.0.1:{_SPEC.server_address[1]}/spec/{{no}}"}
+
+
+FETCHED = re.compile(r'"fetched_at":(?!0\.0[,}])[0-9.e+]+')
 
 
 def send(url: str, method: str, path: str, body: str | None, ctype: str | None) -> tuple[int, str]:
@@ -52,7 +75,9 @@ def send(url: str, method: str, path: str, body: str | None, ctype: str | None) 
         req.add_header("Content-Type", ctype)
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
-            return r.status, r.read().decode("utf-8")
+            data = r.read()
+            kind = r.headers.get("Content-Type", "")
+            return r.status, data.decode("utf-8") if "json" in kind else f"{kind} {r.headers.get('Content-Disposition', '')} {data.hex()}"
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode("utf-8")
 
@@ -69,22 +94,33 @@ def dump(db: Path, tables: list[str]) -> dict:
 def run(exe: Path, part: str, python: bool) -> dict:
     local = Path(tempfile.mkdtemp(prefix=f"pt_part_{'py' if python else 'rs'}_"))
     (local / "data").mkdir(parents=True)
-    (local / "data" / "user_config.json").write_text(json.dumps({"auto_import_on_start": False}), encoding="utf-8")
+    (local / "data" / "user_config.json").write_text(json.dumps(prepare(part, local)), encoding="utf-8")
     if python:
         (local / "data" / "rust_off.txt").write_text(part + "\n", encoding="utf-8")
     env = dict(os.environ, PACKAGING_TOOL_LOCAL_DIR=str(local), PACKAGING_TOOL_QUIET="1")
-    env.pop("PACKAGING_TOOL_DB_PATH", None)
+    for name in ("PACKAGING_TOOL_DB_PATH", "PACKAGING_TOOL_CONFIG_PATH", "PACKAGING_TOOL_LOG_DIR"):
+        env.pop(name, None)                        # 見本作り(rust_golden)の置き場所を exe に渡さない
     proc, ready = start(exe, env)
     answers = []
     try:
         for method, path, body, ctype in steps_for(part):
-            status, text = send(ready["url"], method, path, body, ctype)
-            answers.append([method, path, status, STAMP.sub("<日時>", text) if status != 500 else "(500)"])
+            if method == "WAIT":                      # 取り終わるまで聞き直す
+                end = time.time() + 30
+                while True:
+                    status, text = send(ready["url"], "GET", path, None, None)
+                    if '"state":"loading"' not in text or time.time() > end:
+                        break
+                    time.sleep(0.2)
+            else:
+                status, text = send(ready["url"], method, path, body, ctype)
+            text = FETCHED.sub('"fetched_at":"<時刻>"', STAMP.sub("<日時>", text))
+            answers.append([method, path, status, text if status != 500 else "(500)"])
     finally:
         subprocess.run([str(exe), "--stop", "--force"], env=env, capture_output=True, timeout=60)
         proc.wait(timeout=60)
     logs = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in (local / "logs").rglob("*.log")) if (local / "logs").exists() else ""
-    return {"answers": answers, "db": dump(local / "data" / "packaging_tool.db", tables_for(part)),
+    cache = sorted(str(p.relative_to(local)) + ":" + str(p.stat().st_size) for p in (local / "cache").rglob("*.bin")) if (local / "cache").exists() else []
+    return {"answers": answers, "db": dump(local / "data" / "packaging_tool.db", tables_for(part)) if tables_for(part) else cache,
             "gate_lines": logs.count("Rust が答えます")}
 
 

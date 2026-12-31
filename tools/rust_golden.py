@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import logging
 import os
 import random
@@ -1191,6 +1192,141 @@ def golden_memo(many: int) -> dict:
     return {"steps": steps}
 
 
+# 業9 包装仕様書(試験用の閲覧システムを立て、`app/routes/spec_sheet.py` の API を流す)
+SPEC_SERVER = {
+    # 道 → (状態番号, 頭, 中身)
+    "/spec/P001": (200, [["Content-Type", "image/png"]], "89504e470d0a1a0a" + "00" * 40),
+    "/spec/P002": (200, [["Content-Type", "application/pdf; charset=binary"]], "255044462d312e34"),
+    "/spec/P003": (404, [["Content-Type", "text/html"]], "3c703e"),
+    "/spec/P004": (401, [], ""),
+    "/spec/P005": (403, [], ""),
+    "/spec/P006": (500, [], ""),
+    "/spec/P007": (200, [["Content-Type", "text/html; charset=utf-8"]], "3c68746d6c3e"),
+    "/spec/P008": (302, [["Location", "/spec/P001"]], ""),
+    "/spec/P009": (200, [["Content-Type", "image/jpeg"]], "ff" * 1500),
+    "/spec/P010": (200, [], "89504e47"),
+    "/spec/P011": (302, [["Location", "/spec/P011"]], ""),
+    "/spec/P012": (200, [["Content-Type", "image/gif"], ["Transfer-Encoding", "chunked"]], "chunked:474946383961"),
+}
+SPEC_MAX_BYTES = 1000
+SPEC_STEPS = [
+    # (ひな形の種類, 方法, 経路)。ひな形: unset / server / refused / dns / ftp
+    ("unset", "GET", "/api/spec-sheet/P001"),
+    ("server", "GET", "/api/spec-sheet/x-y"),
+    ("server", "GET", "/api/spec-sheet/ABCDEFGHIJKLM"),
+    ("server", "POST", "/api/spec-sheet/x-y/refresh"),
+    ("server", "GET", "/api/spec-sheet/x%2Dy/image"),
+    ("server", "GET", "/api/spec-sheet/P001/image"),
+] + [("server", "GET", f"/api/spec-sheet/P{n:03d}") for n in range(1, 13)] + [
+    ("server", "GET", "/api/spec-sheet/P001/image"),
+    ("server", "GET", "/api/spec-sheet/P002/image"),
+    ("server", "GET", "/api/spec-sheet/P012/image"),
+    ("server", "GET", "/api/spec-sheet/P003"),
+    ("server", "POST", "/api/spec-sheet/P003/refresh"),
+    ("server", "POST", "/api/spec-sheet/P001/refresh"),
+    ("refused", "GET", "/api/spec-sheet/R001"),
+    ("dns", "GET", "/api/spec-sheet/D001"),
+    ("ftp", "GET", "/api/spec-sheet/F001"),
+    ("unset", "GET", "/api/spec-sheet/P001"),
+]
+
+
+def spec_body(text: str) -> tuple[bytes, bool]:
+    if text.startswith("chunked:"):
+        return bytes.fromhex(text[8:]), True
+    return bytes.fromhex(text), False
+
+
+def spec_server():
+    import http.server
+    import threading
+
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            status, headers, body = SPEC_SERVER.get(self.path, (404, [], ""))
+            data, chunked = spec_body(body)
+            self.send_response(status)
+            for k, v in headers:
+                self.send_header(k, v)
+            if not chunked:
+                self.send_header("Content-Length", str(len(data)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            if chunked:
+                self.wfile.write(f"{len(data):x}\r\n".encode() + data + b"\r\n0\r\n\r\n")
+            else:
+                self.wfile.write(data)
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def spec_template(kind: str, port: int, closed: int) -> str:
+    return {"unset": "", "server": f"http://127.0.0.1:{port}/spec/{{no}}", "refused": f"http://127.0.0.1:{closed}/spec/{{no}}",
+            "dns": "http://nohost.invalid/spec/{no}", "ftp": "ftp://x/{no}"}[kind]
+
+
+def spec_mask(text: str, port: int, closed: int) -> str:
+    import re
+    text = text.replace(f":{port}/", ":<port>/").replace(f":{closed}/", ":<closed>/")
+    return re.sub(r'"fetched_at":(?!0\.0[,}])[0-9.e+]+', '"fetched_at":"<時刻>"', text)
+
+
+def free_port() -> int:
+    import socket
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+def golden_spec(many: int) -> dict:
+    import time as _time
+
+    from packaging_tool import app_config, spec_sheet, user_settings
+    from tests import _web
+
+    shutil.rmtree(app_config.local_dir("cache") / "spec", ignore_errors=True)
+    spec_sheet.reset_fetcher()
+    real_max = spec_sheet.MAX_BYTES
+    spec_sheet.MAX_BYTES = SPEC_MAX_BYTES
+    srv = spec_server()
+    port, closed = srv.server_address[1], free_port()
+    client = _web.make_client("field")
+    steps = []
+    try:
+        for kind, method, path in SPEC_STEPS:
+            user_settings.save("spec_sheet_url", spec_template(kind, port, closed))
+            r = client.open(path, method=method, headers=_web.auth())
+            fetcher = spec_sheet.get_fetcher()
+            end = _time.time() + 30
+            while fetcher._running and _time.time() < end:
+                _time.sleep(0.02)
+            if method == "GET" and not path.endswith("/image"):
+                r = client.open(path, method=method, headers=_web.auth())    # 取り終わってからの答え
+            ctype = r.headers.get("Content-Type", "")
+            if ctype.startswith("application/json"):
+                body = spec_mask(r.get_data(as_text=True), port, closed)
+            else:
+                body = r.get_data().hex()
+            steps.append({"kind": kind, "method": method, "path": path, "status": r.status_code, "content_type": ctype,
+                          "disposition": r.headers.get("Content-Disposition", ""), "csp": r.headers.get("Content-Security-Policy", ""),
+                          "body": body})
+    finally:
+        spec_sheet.MAX_BYTES = real_max
+        srv.shutdown()
+        user_settings.save("spec_sheet_url", "")
+        spec_sheet.reset_fetcher()
+    return {"server": SPEC_SERVER, "max_bytes": SPEC_MAX_BYTES, "steps": steps}
+
+
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
     "土2_取り込み元.json": golden_sources,
@@ -1201,6 +1337,7 @@ GOLDENS = {
     "土5_設定.json": golden_settings,
     "土6_書き戻し.json": golden_writeback,
     "業10_メモ.json": golden_memo,
+    "業9_包装仕様書.json": golden_spec,
 }
 
 

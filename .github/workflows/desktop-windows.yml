@@ -111,6 +111,7 @@ jobs:
           PACKAGING_TOOL_QUIET: "1"
         run: |
           python tools/part_compare.py --exe src-tauri/target/release/PackagingTool.exe --part 業10
+          python tools/part_compare.py --exe src-tauri/target/release/PackagingTool.exe --part 業9
 
       - name: ready のすぐあとの --status が 0 か(状態ファイルを読まれている最中に起動)
         if: (success() || failure()) && steps.build.outcome == 'success'

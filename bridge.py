@@ -267,6 +267,8 @@ def make_server_class():
 
             log.info("外枠からの要求を受け付けます(ポートは使いません)")
             self.writer.event("started")
+            from packaging_tool import shell_events
+            shell_events.set_sender(self.writer.event)
             watch = control_state.start(
                 lambda left, admin_stop: self.writer.event("state", left=left, admin_stop=admin_stop))
             try:

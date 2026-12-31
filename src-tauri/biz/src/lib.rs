@@ -32,3 +32,6 @@ pub mod access;
 pub mod writeback;
 // 業10 メモ(元: packaging_tool/memo_store.py・app/routes/memo.py の API)
 pub mod memo_store;
+// 業9 包装仕様書(元: packaging_tool/spec_sheet.py・app/routes/spec_sheet.py)。取り方は urllib と同じ(pyurl)
+pub mod pyurl;
+pub mod spec_sheet;

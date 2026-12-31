@@ -129,6 +129,7 @@ Windows Actions でも毎回流す)。送ったあとの共有DB と手元の同
 |---|---|---|
 | 0 起動の直し | 4.10.1 | 状態ファイルを書けるまで ready を出さない。`tools/ready_status_check.ps1`(読まれている最中に3回起動)を Windows Actions で |
 | 業10 メモ | 4.10.2 | `/api/memo/sheets*` を Rust(`pt_biz::memo_store`)。見本 51 件(`業10_メモ.json`)・同じ exe で Python に戻したときと 51 件同じ(`tools/part_compare.py`)・メモの控え3場面・8画面の押し確かめ。画面(`/memo`・`/memo/print`)の組み立ては終2 まで Python(読むだけ) |
+| 業9 包装仕様書 | 4.10.3 | `/api/spec-sheet/*` を Rust(`pt_biz::spec_sheet`・取り方は `pyurl` で urllib と同じ)。ロット検索からの取り始めは Python が外枠に頼む(`spec_prefetch`。取っている最中・失敗の覚えは Rust の1か所)。見本 28 件(試験用の閲覧システム: 正常・PDF・404・401・403・500・図面でない・大きすぎる・転送・転送の輪・種類なし・分割送り・つながらない・名前が引けない・ftp)・同じ exe で Python に戻したときと 20 件同じ。**実機待ち**: 社内の閲覧システム(https の証明書・プロキシ・TLS の失敗の文言は OS の TLS の文になる) |
 
 ### 切り替えの仕組み(業10 で作った。どの区切りも同じものを使う)
 
@@ -141,6 +142,11 @@ Windows Actions でも毎回流す)。送ったあとの共有DB と手元の同
 - Python と同じにできない入力(本文が JSON の物でも空でもない値・`<int:…>` に合わない番号・HEAD など)は Python にそのまま渡す。
   画面はそういう要求を送らない
 - Python が落ちているときは、確かめを通せないので Rust も答えない(前と同じ「Python の処理が動いていません」)
+
+### Python と違うところ(わざと・同じにできない)
+
+- 業9: TLS(https)で失敗したときの理由の文は、Python は OpenSSL の文、Rust は OS(Windows は schannel)の文。送る User-Agent は `Python-urllib/3.12` に固定
+  (Python は動いている版の番号)。プロキシの除外は、名前を引き直した別名(`getfqdn`)では見ない
 
 ## 4-3. Python の誤りと思うもの(いまの動きに合わせてある)
 
