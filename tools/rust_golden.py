@@ -1387,6 +1387,92 @@ def golden_nippou(many: int) -> dict:
     return out
 
 
+# 業8 の部品: 発注コメント(`order_comments`)。手元DB に発注とコメントを置き、書く・開く・まとめて既読・まとめ を流す
+COMMENT_ORDERS = [
+    # (管理番号, 発注キー, 取込元管理番号, 確認済み, 取り消し済)
+    (1, "K-1", None, None, None),
+    (2, "", 7, None, None),
+    (3, "", None, None, None),
+    (4, "K-4", None, "1", None),
+    (5, " K-5 ", None, None, "1"),
+    (6, "", "0", None, None),
+    (7, "", 12.0, None, None),
+]
+COMMENT_STEPS = [
+    # (何を, 引数)。端末・側は ("PC1", "現場") など
+    ("add", 1, "  最初の\tコメント\r\n です ", "PC1", "現場"),
+    ("add", 1, "倉庫から", "SOUKO-1", "倉庫"),
+    ("add", 1, "", "PC1", "現場"),
+    ("add", 1, "長" * 301, "PC1", "現場"),
+    ("add", 99, "無い発注", "PC1", "現場"),
+    ("add", 3, "鍵が無い", "PC1", "現場"),
+    ("add", 4, "確認済み", "PC1", "現場"),
+    ("add", 5, "取消済み", "PC1", "現場"),
+    ("add", 2, "取込元の番号で結ぶ", "pc1", "倉庫"),
+    ("add", 7, "小数の番号", "PC2", "現場"),
+    ("list", 1, "", "PC1", "現場"),
+    ("list", 1, "", "pc1", "倉庫"),
+    ("read", 1, "", "pc1", ""),
+    ("read", 1, "", "PC1", "現場"),
+    ("read", 1, "", "SOUKO-1", "倉庫"),
+    ("read", 1, "", "SOUKO-1", "倉庫"),
+    ("read", 1, "", "SOUKO-2", "倉庫"),
+    ("list", 1, "", "PC1", "現場"),
+    ("summary", 0, "", "PC1", "現場"),
+    ("summary", 0, "", "SOUKO-1", "倉庫"),
+    ("summary", 0, "", "PC9", ""),
+    ("all", 0, "", "PC9", "倉庫"),
+    ("all", 0, "", "PC9", "倉庫"),
+    ("list", 2, "", "PC9", "倉庫"),
+    ("list", 99, "", "PC1", "現場"),
+    ("read", 3, "", "PC1", "現場"),
+]
+
+
+def golden_comments(many: int) -> dict:
+    import sqlite3
+
+    from packaging_tool import db, order_comments as oc
+
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    db.apply_schema(conn)
+    for row in COMMENT_ORDERS:
+        conn.execute('INSERT INTO "資材パレット注文管理" (管理番号, 登録日時, LotNo, 品名, 発注コード, 単位, 厚, 幅, 丈, 発注キー, 取込元管理番号, 確認済み, 取り消し済)'
+                     " VALUES (?, 'x', 'L', '品', 'C', '枚', 1, 1, 1, ?, ?, ?, ?)", row)
+    conn.commit()
+    ids = iter(f"c{i:031x}" for i in range(1000))
+    real_uuid, real_now = oc.uuid.uuid4, oc.db.now_db_string
+
+    class U:
+        def __init__(self):
+            self.hex = next(ids)
+    steps = []
+    try:
+        oc.uuid.uuid4 = U
+        for i, (what, mgr, text, term, side) in enumerate(COMMENT_STEPS):
+            now = f"2026/12/{1 + i // 10:02d} 09:{i:02d}:00"
+            oc.db.now_db_string = lambda now=now: now
+            if what == "add":
+                r = oc.add(conn, mgr, text, terminal=term, side=side)
+                got = {"ok": r.ok, "message": r.message, "comments": [oc.to_dict(c) for c in r.comments]}
+            elif what == "list":
+                got = [oc.to_dict(c) for c in oc.comments_for(conn, mgr, terminal=term, side=side)]
+            elif what == "read":
+                got = oc.mark_read(conn, mgr, terminal=term, side=side)
+            elif what == "all":
+                got = oc.mark_all_read(conn, terminal=term, side=side)
+            else:
+                got = {k: vars(v) for k, v in oc.summaries(conn, terminal=term, side=side).items()}
+            dump = {t: [list(r) for r in conn.execute(f'SELECT * FROM "{t}" ORDER BY rowid')]
+                    for t in ("発注コメント", "発注コメント既読", "発注コメント閲覧")}
+            steps.append({"what": what, "mgr": mgr, "text": text, "terminal": term, "side": side, "now": now,
+                          "got": got, "db": dump})
+    finally:
+        oc.uuid.uuid4, oc.db.now_db_string = real_uuid, real_now
+    return {"orders": COMMENT_ORDERS, "steps": steps}
+
+
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
     "土2_取り込み元.json": golden_sources,
@@ -1399,6 +1485,7 @@ GOLDENS = {
     "業10_メモ.json": golden_memo,
     "業9_包装仕様書.json": golden_spec,
     "業11_日報.json": golden_nippou,
+    "業8_コメント.json": golden_comments,
 }
 
 

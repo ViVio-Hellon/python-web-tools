@@ -37,3 +37,5 @@ pub mod pyurl;
 pub mod spec_sheet;
 // 業11 の部品(日報の読み方・終わった判定。書き込みは業3 と同じ版でつなぐ)
 pub mod nippou;
+// 業8 の部品(倉庫連携。画面につなぐのは業2 と同じ版)
+pub mod order_comments;
