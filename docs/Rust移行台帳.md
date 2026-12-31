@@ -149,6 +149,20 @@ Windows Actions でも毎回流す)。送ったあとの共有DB と手元の同
 - 業9: TLS(https)で失敗したときの理由の文は、Python は OpenSSL の文、Rust は OS(Windows は schannel)の文。送る User-Agent は `Python-urllib/3.12` に固定
   (Python は動いている版の番号)。プロキシの除外は、名前を引き直した別名(`getfqdn`)では見ない
 
+### 業8 の分け方(決まり 2 を守るため。2026-12-31 に道21本を調べて決めた)
+
+業8 の道には、ほかの区切りの持ち物に触るものがある。持ち主を2つにしないため、次のように分ける:
+
+| 分け | 道 | 持ち物 | いつ |
+|---|---|---|---|
+| 8a | コメント(`/api/warehouse/comments*`・`/comment`)・取消(`/cancel`)・確認(`/confirm`・`/unconfirm`)・切断依頼(`/api/cut-requests*`・`/report/cut-sent/*`)・書き出し(`/export`)・一覧(`/orders`・`/refresh`)・同じロット(`/same-lot`)・在庫の下書き(`/stock/plan`・`/drafts/discard`) | 倉庫発注・発注コメント・切断依頼(手元DB の送り箱) | 業8 の版 |
+| 8b | 送信(`/api/warehouse/send`) | 倉庫発注に書くが、**資材選択の作業状態(業4・メモリ)を読む** | 業8 の版。選択の中身は Python に「読むだけ」で頼む(業4 を移すまで) |
+| → 業3 | 予定ロット(`/api/warehouse/lot-plan*`) | 予定ロットの表(業3 の持ち物) | 業3 の版(業11 と一緒) |
+
+**共有DB への送り(書き戻し)は、業8 の版から外枠(土6 の `writeback.rs`)の1か所にする。** Python の残りの処理が送りを頼むとき
+(`data_sync.write_back_in_background`)は、外枠に知らせて外枠が送る(`spec_prefetch` と同じ形)。Python に戻す設定のときは Python が送る。
+同じ PC の中で2つが同時に送っても、手元の同期記録の予約(`BEGIN IMMEDIATE`)で同じ行は1度しか拾わない(土6 で確かめた形)
+
 ## 4-3. Python の誤りと思うもの(いまの動きに合わせてある)
 
 なし
