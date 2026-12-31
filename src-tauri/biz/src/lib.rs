@@ -35,3 +35,5 @@ pub mod memo_store;
 // 業9 包装仕様書(元: packaging_tool/spec_sheet.py・app/routes/spec_sheet.py)。取り方は urllib と同じ(pyurl)
 pub mod pyurl;
 pub mod spec_sheet;
+// 業11 の部品(日報の読み方・終わった判定。書き込みは業3 と同じ版でつなぐ)
+pub mod nippou;

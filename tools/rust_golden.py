@@ -1327,6 +1327,66 @@ def golden_spec(many: int) -> dict:
     return {"server": SPEC_SERVER, "max_bytes": SPEC_MAX_BYTES, "steps": steps}
 
 
+# 業11 の部品(日報の明細の読み方・終わった判定。`nippou_done.read_rows`・`finished_after`)
+NIPPOU_SQL = {
+    "ふつう": [
+        'CREATE TABLE "T_日報明細_1P" (報告日, 直, 頁, 行番号, LOT, KZ, KH, SZ, SH, MAI)',
+        "INSERT INTO \"T_日報明細_1P\" VALUES ('2026/12/03', 1, 1, 1, 'ａ１２３', '1.5', '', '', '', '')",
+        "INSERT INTO \"T_日報明細_1P\" VALUES ('2026/12/03', 1, 1, 2, 'A123', '', '', '', '', '')",
+        "INSERT INTO \"T_日報明細_1P\" VALUES ('2026-12-03 00:00:00', '１', '2', 1, 'B200', '', '', '3', '', '')",
+        "INSERT INTO \"T_日報明細_1P\" VALUES ('2026/12/2', 2, 1, 1, 'C300', '', '', '', '', ' ')",
+        "INSERT INTO \"T_日報明細_1P\" VALUES ('2026/12/04', 1, 3, 5, '  ', 'x', '', '', '', '')",
+        "INSERT INTO \"T_日報明細_1P\" VALUES ('2026/12/04', 1, 3, 6, NULL, 'x', '', '', '', '')",
+        "INSERT INTO \"T_日報明細_1P\" VALUES ('2026/12/04', 1, 4, 1, 'D400', NULL, '', NULL, '', 2)",
+        "INSERT INTO \"T_日報明細_1P\" VALUES ('2026/12/04', 1, 4, 2, 'A123', '', '', '', '', '')",
+        "INSERT INTO \"T_日報明細_1P\" VALUES ('2026/12/05', 2.0, 1, 1, 'E500', 'y', '', '', '', '')",
+        "INSERT INTO \"T_日報明細_1P\" VALUES ('20261205', 1, 1, 1, 'F600', 'y', '', '', '', '')",
+        "INSERT INTO \"T_日報明細_1P\" VALUES ('2026-123-4', 1, 1, 1, 'G700', 'y', '', '', '', '')",
+        "INSERT INTO \"T_日報明細_1P\" VALUES ('2026/12/05', 1, '第2頁', '7行', 'h800', 'y', '', '', '', '')",
+        'CREATE TABLE "T_日報ヘッダー_1P" (報告日, 直, 頁, テスト)',
+        "INSERT INTO \"T_日報ヘッダー_1P\" VALUES ('2026/12/04', '1', 3, 'テスト')",
+        "INSERT INTO \"T_日報ヘッダー_1P\" VALUES ('2026/12/05', 2, 1, '')",
+        'CREATE TABLE "T_日報明細_2P" (報告日, 直, ページ, 行番号, LOT, MAI)',
+        "INSERT INTO \"T_日報明細_2P\" VALUES ('2026/12/03', 1, 1, 1, 'X1', 1)",
+        "INSERT INTO \"T_日報明細_2P\" VALUES ('2026/12/03', 1, 1, 2, 'X2', NULL)",
+        'CREATE TABLE "T_日報ヘッダー_2P" (報告日, 直, ページ)',
+        'CREATE TABLE "T_日報明細_3P" (報告日, 直, 行番号, LOT)',
+        'CREATE TABLE "T_日報明細_4P" (報告日, 直, 頁, 行番号)',
+    ],
+}
+NIPPOU_ASKS = [("1P", "2026-12-01"), ("1P", "2026-12-04"), ("1P", ""), ("2P", "2026-12-01"), ("3P", ""), ("4P", ""), ("5P", "")]
+NIPPOU_LOTS = ["A123", "ａ１２３", "B200", "C300", "D400", "E500", "X1", "X2", "Z9", " a123 "]
+
+
+def golden_nippou(many: int) -> dict:
+    import sqlite3
+
+    from packaging_tool import nippou_done as nd, source_db
+
+    base = Path(tempfile.mkdtemp(prefix="pt-nippou-"))
+    out = {"sql": NIPPOU_SQL, "asks": []}
+    for name, sqls in NIPPOU_SQL.items():
+        path = base / f"{name}.sqlite3"
+        conn = sqlite3.connect(str(path))
+        for s in sqls:
+            conn.execute(s)
+        conn.commit()
+        conn.close()
+        for line, since in NIPPOU_ASKS:
+            try:
+                rows = nd.read_rows(path, line, since)
+            except source_db.SourceError as exc:
+                out["asks"].append({"file": name, "line": line, "since": since, "error": str(exc)})
+                continue
+            item = {"file": name, "line": line, "since": since,
+                    "rows": [[list(r.key), r.lot, r.worked, r.where] for r in rows], "after": {}}
+            for lot in NIPPOU_LOTS:
+                hit = nd.finished_after(rows, lot)
+                item["after"][lot] = None if hit is None else [hit[0].where, hit[1].lot, hit[1].where]
+            out["asks"].append(item)
+    return out
+
+
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
     "土2_取り込み元.json": golden_sources,
@@ -1338,6 +1398,7 @@ GOLDENS = {
     "土6_書き戻し.json": golden_writeback,
     "業10_メモ.json": golden_memo,
     "業9_包装仕様書.json": golden_spec,
+    "業11_日報.json": golden_nippou,
 }
 
 
