@@ -42,12 +42,21 @@ for ($i = 1; $i -le $Rounds; $i++) {
     }
     if (-not $ready) { Write-Host "[NG] $i 回目: ready が来ない"; $bad++ }
     else {
-        $out = & $Exe --status 2>$null
-        $code = $LASTEXITCODE
+        # 窓を持つ exe は `&` だと終わりを待たない。終わるまで待って答えと戻り値を受け取る
+        $si = New-Object System.Diagnostics.ProcessStartInfo
+        $si.FileName = $Exe
+        $si.Arguments = '--status'
+        $si.UseShellExecute = $false
+        $si.RedirectStandardOutput = $true
+        $si.StandardOutputEncoding = [Text.Encoding]::UTF8
+        $sp = [Diagnostics.Process]::Start($si)
+        $out = $sp.StandardOutput.ReadToEnd()
+        [void]$sp.WaitForExit(30000)
+        $code = $sp.ExitCode
         if ($code -eq 0) { Write-Host "[OK] $i 回目: ready のすぐあとの --status は 0" }
         else { Write-Host "[NG] $i 回目: ready のすぐあとの --status が $code ($out)"; $bad++ }
     }
-    & $Exe --stop --force | Out-Null
+    Start-Process -FilePath $Exe -ArgumentList '--stop','--force' -Wait -NoNewWindow
     if (-not $p.WaitForExit(60000)) { $p.Kill() }
     Start-Sleep -Seconds 2
 }
