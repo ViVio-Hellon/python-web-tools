@@ -87,6 +87,11 @@ fn 包装仕様書のapiはpythonと全件同じ() {
     let steps = list(&g["steps"]);
     for st in steps {
         let kind = st["kind"].as_str().unwrap();
+        // つながらない・名前が引けないときの理由の文は OS が書く(見本は Linux)。Windows では
+        // 同じ Windows の上で Python 版と並べて比べる(tools/part_compare.py --part 業9)
+        if cfg!(windows) && (kind == "refused" || kind == "dns") {
+            continue;
+        }
         let template = match kind {
             "unset" => String::new(),
             "server" => format!("http://127.0.0.1:{port}/spec/{{no}}"),

@@ -42,6 +42,9 @@ def steps_for(part: str) -> list[tuple[str, str, str | None, str | None]]:
         out += [("WAIT", f"/api/spec-sheet/{no}", None, None) for no in nos]
         out += [("GET", f"/api/spec-sheet/{no}/image", None, None) for no in ("P001", "P002", "P003", "P012")]
         out += [("POST", "/api/spec-sheet/P003/refresh", None, None), ("WAIT", "/api/spec-sheet/P003", None, None)]
+        # つながらない・名前が引けない(理由の文は OS が書くので、同じ PC の上で Python と並べる)
+        out += [("SET", "refused", None, None), ("WAIT", "/api/spec-sheet/R001", None, None),
+                ("SET", "dns", None, None), ("WAIT", "/api/spec-sheet/D001", None, None)]
         return out
     raise SystemExit(f"知らない区切り: {part}")
 
@@ -62,6 +65,16 @@ def prepare(part: str, local: Path) -> dict:
     return {"auto_import_on_start": False, "spec_sheet_url": f"http://127.0.0.1:{_SPEC.server_address[1]}/spec/{{no}}"}
 
 
+def _closed_port() -> int:
+    import socket
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+CLOSED = _closed_port()
 FETCHED = re.compile(r'"fetched_at":(?!0\.0[,}])[0-9.e+]+')
 
 
@@ -104,6 +117,12 @@ def run(exe: Path, part: str, python: bool) -> dict:
     answers = []
     try:
         for method, path, body, ctype in steps_for(part):
+            if method == "SET":                       # 取得先を変える(業9)
+                conf = json.loads((local / "data" / "user_config.json").read_text(encoding="utf-8"))
+                conf["spec_sheet_url"] = {"refused": f"http://127.0.0.1:{CLOSED}/spec/{{no}}",
+                                          "dns": "http://nohost.invalid/spec/{no}"}[path]
+                (local / "data" / "user_config.json").write_text(json.dumps(conf), encoding="utf-8")
+                continue
             if method == "WAIT":                      # 取り終わるまで聞き直す
                 end = time.time() + 30
                 while True:
