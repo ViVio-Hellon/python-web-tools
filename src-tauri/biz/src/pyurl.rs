@@ -246,7 +246,12 @@ fn os_reason(e: &std::io::Error) -> String {
         Some(code) => {
             let text = e.to_string();
             let msg = text.rsplit_once(" (os error").map(|x| x.0).unwrap_or(&text).to_string();
-            if cfg!(windows) && code >= 10000 { format!("[WinError {code}] {msg}") } else { format!("[Errno {code}] {msg}") }
+            if cfg!(windows) && code >= 10000 {
+                // Python は Windows の文の最後の「.」と改行を落とす
+                format!("[WinError {code}] {}", msg.trim_end_matches(['.', ' ', '\r', '\n']))
+            } else {
+                format!("[Errno {code}] {msg}")
+            }
         }
         None => e.to_string(),
     }
