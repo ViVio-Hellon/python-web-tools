@@ -350,6 +350,13 @@ fn key_hash(text: &str) -> u64 {
     h.finish()
 }
 
+/// 写す(Python の `shutil.copyfile`)。**共有のファイルに `std::fs::copy` を使わない**。Windows では写すあいだ
+/// ほかの台の書き込みを締め出し、SQLite がその間に開くと黙って読み取り専用になる(「attempt to write a readonly database」)
+pub fn copy_file(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<u64> {
+    let mut from = std::fs::File::open(from)?;
+    io::copy(&mut from, &mut std::fs::File::create(to)?)
+}
+
 /// 手元への写し。同じ目印なら前の写しを使う
 fn copy_of(resolved: &Path) -> io::Result<PathBuf> {
     let stamp = stamp_of(resolved)?;
@@ -387,7 +394,7 @@ fn snapshot(resolved: &Path, copy: &Path) -> bool {
         src.busy_timeout(BUSY_TIMEOUT).map_err(|e| error_text(&e))?;
         src.execute_batch("BEGIN").map_err(|e| error_text(&e))?;
         src.query_row("SELECT COUNT(*) FROM sqlite_master", [], |_| Ok(())).map_err(|e| error_text(&e))?;
-        std::fs::copy(resolved, copy).map_err(|e| e.to_string())?;
+        copy_file(resolved, copy).map_err(|e| e.to_string())?;
         src.execute_batch("COMMIT").map_err(|e| error_text(&e))
     })();
     if let Err(e) = done {
@@ -415,9 +422,9 @@ fn raw_copy(resolved: &Path, copy: &Path, mut stamp: Stamp) -> io::Result<Stamp>
                 Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
                 _ => {}
             }
-            std::fs::copy(&side, with_suffix(copy, extra))?;
+            copy_file(&side, with_suffix(copy, extra))?;
         }
-        std::fs::copy(resolved, copy)?;
+        copy_file(resolved, copy)?;
         let now = stamp_of(resolved)?;
         if now == stamp && (!wal || wal_stamp() == before) {
             return Ok(stamp);

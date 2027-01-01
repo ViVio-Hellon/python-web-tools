@@ -1207,7 +1207,7 @@ fn precheck(path: &Path, ops: &[Op]) -> Fit<()> {
 fn backup(path: &Path, folder: &Path, why: &str, now: &Now) -> Fit<String> {
     let name = sdb::file_name(path);
     let target = folder.join(format!("{}_{why}_{}{}", sdb::stem_of(&name), now.file(), sdb::py_suffix(&name)));
-    std::fs::create_dir_all(folder).and_then(|_| std::fs::copy(path, &target)).map_err(|x| FitError(x.to_string(), SOURCE))?;
+    std::fs::create_dir_all(folder).and_then(|_| sdb::copy_file(path, &target)).map_err(|x| FitError(x.to_string(), SOURCE))?;
     Ok(target.to_string_lossy().into_owned())
 }
 

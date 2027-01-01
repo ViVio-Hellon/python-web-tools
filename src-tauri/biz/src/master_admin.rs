@@ -616,7 +616,7 @@ pub fn drop_table(table: &str, confirm: &str, at: &Places) -> Done<String> {
     let digits: String = at.now.chars().filter(char::is_ascii_digit).collect();
     let (day, time) = digits.split_at_checked(8).unwrap_or((&digits, ""));
     let backup = at.backup.join(format!("{}_表を持ってくる前_{day}_{time}{}", sdb::stem_of(&name), sdb::py_suffix(&name)));
-    if let Err(e) = std::fs::create_dir_all(&at.backup).and_then(|_| std::fs::copy(path, &backup)) {
+    if let Err(e) = std::fs::create_dir_all(&at.backup).and_then(|_| sdb::copy_file(path, &backup)) {
         return no(format!("消す前の控えを取れませんでした({e})。何も消していません。"), WRITE_FAILED);
     }
     SourceConnection::open(path)

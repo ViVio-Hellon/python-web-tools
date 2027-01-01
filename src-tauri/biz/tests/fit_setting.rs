@@ -125,3 +125,29 @@ fn 二台が同時に反映しても書けるのは一台だけ() {
         assert_eq!(dump(&t)[fs::LOG_TABLE]["rows"].as_object().unwrap().len(), 1);
     }
 }
+
+/// 控えを写しているあいだも、ほかの台は書き込みで開ける(Windows の CopyFileEx は締め出す)
+#[test]
+fn 写しているあいだもほかの台は書ける() {
+    let tmp = Tmp::new();
+    let (from, to) = (tmp.0.join("大きい.sqlite3"), tmp.0.join("控え.sqlite3"));
+    let c = Connection::open(&from).unwrap();
+    c.execute_batch("CREATE TABLE 記録 (中身 BLOB); INSERT INTO 記録 VALUES (zeroblob(60000000)); CREATE TABLE 札 (数 INTEGER);").unwrap();
+    drop(c);
+    let over = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            for _ in 0..6 {
+                pt_biz::source_db::copy_file(&from, &to).unwrap();
+            }
+            over.store(true, std::sync::atomic::Ordering::SeqCst);
+        });
+        let mut times = 0;
+        while !over.load(std::sync::atomic::Ordering::SeqCst) || times == 0 {
+            let c = Connection::open(&from).unwrap();
+            c.execute("INSERT INTO 札 VALUES (1)", []).unwrap_or_else(|e| panic!("{times} 回目: {e}"));
+            times += 1;
+        }
+        eprintln!("写しているあいだに {times} 回書けた");
+    });
+}
