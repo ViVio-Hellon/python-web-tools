@@ -30,6 +30,7 @@ pub mod logs;
 pub mod settings;
 pub mod distribution;
 pub mod access;
+pub mod access_ace;
 // 画面の覚え(元: packaging_tool/client_store.py)
 pub mod client_store;
 // 土6 共有DBへの書き込みの守り(元: packaging_tool/outbox_sync.py・sync_writeback.py・shared_link.py)

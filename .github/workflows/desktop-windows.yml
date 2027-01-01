@@ -137,6 +137,25 @@ jobs:
           python tools/screen_compare.py --exe src-tauri/target/release/pt_answers.exe --seeds 300-329 --steps 60 --jobs 4
           if ($LASTEXITCODE) { exit 1 }
 
+      - name: Access の部品(ACE)を入れる(試験用。配らない)
+        id: ace
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        run: |
+          Invoke-WebRequest -Uri https://download.microsoft.com/download/3/5/C/35C84C36-661A-44E6-9324-8786B8DBE231/accessdatabaseengine_X64.exe -OutFile $env:RUNNER_TEMP\ace.exe
+          $p = Start-Process -FilePath $env:RUNNER_TEMP\ace.exe -ArgumentList '/quiet' -Wait -PassThru
+          "exit $($p.ExitCode)"
+          if ($p.ExitCode) { exit 1 }
+          python -m pip install pyodbc
+
+      - name: Access の読み方2つ(pyodbc と、cscript → ADODB → ACE)を並べる
+        if: (success() || failure()) && steps.ace.outcome == 'success'
+        run: |
+          Push-Location src-tauri
+          cargo build --release -p pt-biz --bin pt_access
+          if ($LASTEXITCODE) { exit 1 }
+          Pop-Location
+          python tools/access_compare.py --bin src-tauri/target/release/pt_access.exe
+
       - name: ready のすぐあとの --status が 0 か(状態ファイルを読まれている最中に起動)
         if: (success() || failure()) && steps.build.outcome == 'success'
         shell: powershell

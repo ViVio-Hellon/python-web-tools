@@ -19,7 +19,7 @@ use crate::imports::{self, comma, Diag};
 use crate::pynum::{repr, strip, Value};
 use crate::source_db::{self as sdb, file_name, quote_identifier as q, SourceConnection, SourceTransaction};
 use crate::sqlite_toolkit::{now_db_string, Row};
-use crate::{dedupe, log, master_admin, patterns, writeback as wb};
+use crate::{access_ace, dedupe, log, master_admin, patterns, writeback as wb};
 
 const NAME: &str = "packaging_tool.table_bring";
 const PALLETS: &str = "PalletMaster";
@@ -119,7 +119,7 @@ pub struct Tool {
 pub struct Converter {
     /// 同梱の変換ツールのフォルダ
     pub bundled: PathBuf,
-    /// 使う Python(試す順)
+    /// 使う Python(試す順)。空なら Python を使わず、cscript → ADODB → ACE で読む
     pub pythons: Vec<Vec<String>>,
 }
 /// 呼ぶ側が決めるもの
@@ -576,6 +576,18 @@ impl Tool {
         }
         let name = file_name(src);
         self.stage(&format!("Access({name})を sqlite3 に変換しています。大きいファイルは1分ほどかかります"), Some(10));
+        if self.how.pythons.is_empty() {
+            let out = env.local.join("work").join(format!("表を持ってくる_{}_{}.sqlite3", sdb::stem_of(&name), stamp_now()));
+            let engine = self.read_ace(&env.local.join("work"), src, &out).inspect_err(|_| {
+                let _ = std::fs::remove_file(&out);
+            })?;
+            if let Some((_, old, _)) = &cached {
+                let _ = std::fs::remove_file(old);
+            }
+            lock(&self.cache).insert(key, (stamp, out.clone(), engine.clone()));
+            log::info(NAME, &format!("Access を変換しました: {} → {} ({engine})", src.display(), out.display()));
+            return Ok((out, engine));
+        }
         let folder = self.converter(env).ok_or("Access を読む部品(vendor\\accdb_converter)が見つかりません。ツールのフォルダが欠けていないか確かめてください。")?;
         let work = env.local.join("work");
         std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
@@ -619,6 +631,32 @@ impl Tool {
             return Err(format!("Access を読む部品が見つかりません。ツールに同梱している予備の部品(vendor\\accdb_converter\\_libs)が欠けていないか確かめてください(PC の Python に pyodbc + Access のドライバ、または access_parser が入っていればそちらでも読めます)。詳しく: {}", tried.join(" / ")));
         }
         Err(format!("Access を変換できませんでした。{}", tried[tried.len().saturating_sub(2)..].join(" / ")))
+    }
+    /// Access を ACE で読む。返すのは読んだ道具の名前
+    pub fn read_ace(&self, work: &Path, src: &Path, out: &Path) -> Result<String, String> {
+        std::fs::create_dir_all(work).map_err(|e| e.to_string())?;
+        let text = out.with_extension("txt");
+        let (mut why, mut missing) = (Vec::new(), true);
+        for cmd in access_ace::commands(work, src, &text)? {
+            let (code, _, stderr) = match self.run_child(&cmd, work, &[]) {
+                Ok(x) => x,
+                Err(e) => (None, String::new(), e),
+            };
+            let got = if code == Some(0) { std::fs::read(&text).map_err(|e| e.to_string()).and_then(|b| access_ace::store(&b, out)) } else { Err(access_ace::said(&stderr)) };
+            let _ = std::fs::remove_file(&text);
+            match got {
+                Ok(engine) => return Ok(format!("Access ({engine})")),
+                Err(e) if e.contains(access_ace::NO_ENGINE) => {}
+                Err(e) => {
+                    missing = false;
+                    why.push(e);
+                }
+            }
+        }
+        if missing {
+            return Err("Access を読む部品(Microsoft ACE OLE DB)が、この PC にありません。Access か「Microsoft Access データベース エンジン」が入った PC で持ってきてください。".into());
+        }
+        Err(format!("Access のファイル({})を読めませんでした。Access で開けるなら、Access で「データベースの最適化/修復」をしてから選び直してください。詳しく: {}", file_name(src), why.join(" / ")))
     }
     /// 読めるファイル(sqlite3)と、読んだ道具
     fn readable(&self, env: &Env, src: &Path) -> Result<(PathBuf, String), String> {
