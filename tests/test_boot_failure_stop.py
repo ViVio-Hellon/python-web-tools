@@ -208,8 +208,10 @@ class CommandLineTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "Windows だけ")
     def test_PowerShellで自分のコマンドラインを引ける(self) -> None:
-        line = launch_guard._command_line_powershell(os.getpid())
-        self.assertIn("python", line.lower())
+        why: list[str] = []
+        with mock.patch.object(launch_guard.log, "warning", side_effect=lambda m, *a: why.append(m % a)):
+            line = launch_guard._command_line_powershell(os.getpid())
+        self.assertIn("python", line.lower(), why)
         self.assertIn("python", launch_guard.process_command_line(os.getpid()).lower())
 
 

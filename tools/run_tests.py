@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# ほかの試験と同時に流さない(本物の PowerShell を、製品と同じ15秒の期限で動かす。重いと期限に間に合わない)
+ALONE = ("test_boot_failure_stop.py",)
 
 
 def main() -> int:
@@ -20,18 +22,27 @@ def main() -> int:
         i = args.index("-j")
         n = int(args[i + 1])
         del args[i:i + 2]
-    files = sorted((ROOT / "tests").glob("test_*.py"), key=lambda p: -p.stat().st_size)
+    every = list((ROOT / "tests").glob("test_*.py"))
+    alone = [str(f) for f in every if f.name in ALONE]
+    files = sorted((f for f in every if f.name not in ALONE), key=lambda p: -p.stat().st_size)
     groups: list[list[str]] = [[] for _ in range(n)]
     sizes = [0] * n
     for f in files:                                # 大きい順に、いちばん軽い組へ
         i = sizes.index(min(sizes))
         groups[i].append(str(f))
         sizes[i] += f.stat().st_size
-    running = [subprocess.Popen([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *args, *g], cwd=ROOT,
+
+    def launch(g: list[str]) -> subprocess.Popen:
+        return subprocess.Popen([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *args, *g], cwd=ROOT,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
-               for g in groups if g]
+
+    running = [launch(g) for g in groups if g]
     bad = 0
-    for p in running:
+    for p in [*running, None]:
+        if p is None:                              # みんな終わってから
+            if not alone:
+                break
+            p = launch(alone)
         out = p.communicate()[0]
         lines = out.strip().splitlines()
         if p.returncode not in (0, 5):
