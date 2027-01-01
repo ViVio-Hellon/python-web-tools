@@ -95,20 +95,42 @@ def other_pc(*sqls: str):
     return work
 
 
-def settle(local: Path) -> None:
-    """裏の送りが終わるまで待つ(手元の未送信が無くなる・動かなくなる)。"""
+URLS: dict = {}                                     # 置き場所 → 動いている本体(心拍を送る先)
+
+
+def settle(local: Path, *, sent: bool = True) -> None:
+    """裏の仕事(送り・取り込み直し)が止まるまで待つ。`sent` なら、手元の未送信が無くなるまで。
+
+    止まった = 送信中の行が無い・手元のDB も共有のファイルも 0.4 秒動かない。待ちきれなければ**落とす**
+    (黙って先へ進むと、裏の仕事の順で結果が変わる)。送り直しは画面の心拍が起こす(30 秒に1回まで)ので、
+    画面の代わりに心拍を送りながら、それより長く待つ。
+    """
     from packaging_tool import outbox_sync, sync_writeback
-    end, quiet = time.time() + 20, 0
-    while time.time() < end and quiet < 3:
-        conn = sqlite3.connect(str(local / "data" / "packaging_tool.db"), timeout=30)
-        conn.row_factory = sqlite3.Row
-        try:
-            left = sum(outbox_sync.unsent_tables(conn, sync_writeback.WRITEBACK_SPECS, ensure=False).values()) \
-                + sum(outbox_sync.unpushed_mark_tables(conn, sync_writeback.WRITEBACK_SPECS).values())
-        finally:
-            conn.close()
-        quiet = quiet + 1 if not left else 0
-        time.sleep(0.1)
+    end, last, since, beat = time.time() + 75, None, time.time(), time.time() + 1
+    conn = sqlite3.connect(str(local / "data" / "packaging_tool.db"), timeout=30)
+    conn.row_factory = sqlite3.Row
+    try:
+        while True:
+            left = conn.execute(f"SELECT COUNT(*) FROM sqlite_master WHERE name = '{outbox_sync.SYNC_LOG_TABLE}'").fetchone()[0] \
+                and conn.execute(f"SELECT COUNT(*) FROM {outbox_sync.SYNC_LOG_TABLE} WHERE 状態 = ?", (outbox_sync.SYNC_SENDING,)).fetchone()[0]
+            if sent:
+                left += sum(outbox_sync.unsent_tables(conn, sync_writeback.WRITEBACK_SPECS, ensure=False).values()) \
+                    + sum(outbox_sync.unpushed_mark_tables(conn, sync_writeback.WRITEBACK_SPECS).values())
+            share = share_of(local)
+            at = share.stat() if share.exists() else None
+            now = (conn.execute("PRAGMA data_version").fetchone()[0], at and (at.st_size, at.st_mtime_ns))
+            if left or now != last:
+                last, since = now, time.time()
+            elif time.time() - since >= 0.4:
+                return
+            if time.time() > end:
+                raise RuntimeError(f"裏の仕事が止まりません(残り {left})")
+            if sent and left and time.time() > beat:
+                send(URLS[local], "GET", "/api/health?beat=1", None, None)
+                beat = time.time() + 2
+            time.sleep(0.05)
+    finally:
+        conn.close()
 
 
 def hide(local: Path) -> None:
@@ -370,6 +392,7 @@ def run(exe: Path, part: str, python: bool) -> dict:
         env.pop(name, None)                        # 見本作り(rust_golden)の置き場所を exe に渡さない
     proc, ready = start(exe, env)
     answers = []
+    URLS[local] = ready["url"]
     try:
         for method, path, body, ctype in steps_for(part):
             if method == "POST" and path.startswith("/api/memo/") and path.endswith("/delete"):
@@ -410,6 +433,8 @@ def run(exe: Path, part: str, python: bool) -> dict:
                     time.sleep(0.2)
             else:
                 status, text = send(ready["url"], method, path, body, ctype)
+            if part in ("業8", "業2", "業3"):            # 裏の仕事と次の要求の順で結果が変わらないように
+                settle(local, sent=False)
             text = mask(FETCHED.sub('"fetched_at":"<時刻>"', text), local, ready["url"])
             text = re.sub(r'"elapsed_sec":[0-9.]+', '"elapsed_sec":<秒>', text)
             answers.append([method, mask(path, local), status, text if status != 500 else "(500)"])
@@ -439,8 +464,8 @@ def run(exe: Path, part: str, python: bool) -> dict:
     if part == "業3":
         for k, v in dump(share_of(local), ["予定ロット"]).items():
             db[f"共有.{k}"] = [r[1:] for r in v]
-        # 手元の番号と共有の番号は、裏の取り込みが何回走ったかで動くので外す(並びは見る)
-        db["予定ロット"] = [r[1:-1] for r in db["予定ロット"]]
+        # 手元の番号は、裏の取り込みが何回走ったかで動くので外す(共有の番号と並びは見る)
+        db["予定ロット"] = [r[1:] for r in db["予定ロット"]]
     if part == "業8":                               # 共有の表ぜんぶと、書き出した CSV
         conn = sqlite3.connect(str(share_of(local)))
         names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
@@ -448,6 +473,7 @@ def run(exe: Path, part: str, python: bool) -> dict:
         db.update({f"共有.{k}": v for k, v in dump(share_of(local), names).items()})
         db["csv"] = [mask(p.read_bytes().decode("utf-8"), local) for p in sorted((local / "out").rglob("*.csv"))]
     return {"answers": answers, "db": db, "errors": [x for x in logs.splitlines() if "| ERROR |" in x or "Traceback" in x],
+            "trail": [mask(x, local)[:220] for x in (logs + "\n" + shell_log(local)).splitlines() if re.search("取り込み直し|反映|送れ|頼まれた|WARNING", x)][-40:],
             "gate_lines": logs.count("Rust が答えます"), "asked": shell_log(local).count("頼まれた仕事を済ませました: " + ("plan_" if part == "業3" else "import")), "top": top}
 
 
@@ -501,6 +527,8 @@ def main(argv=None) -> int:
             bad += 1
             a, b = [(s["db"].get(k) or []) for s in (rs, py)]
             i = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+            for name, x, y in (("Rust", a, b), ("Python", b, a)):
+                print(f"  {name} だけにある行:", str([r for r in x if r not in y or x.count(r) > y.count(r)][:6])[:900])
             print(f"[NG] 終わったあとの中身が違う: {k}({len(a)} / {len(b)} 行。{i} 行目から)\n  Rust   {str(a[i:i + 3])[:900]}\n  Python {str(b[i:i + 3])[:900]}")
     for name, side in (("Rust", rs), ("Python", py)):
         if args.part == "業2":                      # わざと書けない・読めない表を混ぜてある。数と中身を比べる
@@ -516,6 +544,9 @@ def main(argv=None) -> int:
     print(f"[{'OK' if rs['gate_lines'] else 'NG'}] Rust で答えた側は、Python で確かめを通している(記録 {rs['gate_lines']} 行)")
     print(f"[{'OK' if not py['gate_lines'] else 'NG'}] Python に戻した側は、Python がそのまま答えている(記録 {py['gate_lines']} 行)")
     bad += (not rs["gate_lines"]) + bool(py["gate_lines"])
+    if bad:
+        for name, side in (("Rust", rs), ("Python", py)):
+            print(f"--- {name} の側の記録\n" + "\n".join(side["trail"]))
     if args.verbose:
         print("手元の先頭の番号: Rust", rs["top"], "/ Python", py["top"])
     print(f"{args.part}: 要求 {len(rs['answers'])} 件", "結果: OK" if not bad else f"結果: NG ({bad})")
