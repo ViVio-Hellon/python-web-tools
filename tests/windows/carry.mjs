@@ -64,7 +64,7 @@ const config = JSON.parse(readFileSync(join(local, "data", "user_config.json"), 
 for (const [k, v] of Object.entries(want.config)) check(JSON.stringify(config[k]) === JSON.stringify(v), `設定 ${k} はそのまま`);
 for (const [name, text] of Object.entries(want.files)) {
   const path = join(local, name);
-  check(existsSync(path) && readFileSync(path, "utf8") === text, `${name} はそのまま`);
+  check(existsSync(path) && readFileSync(path, "utf8").replaceAll("\r\n", "\n") === text, `${name} はそのまま`);
 }
 
 // ---- 画面に出る

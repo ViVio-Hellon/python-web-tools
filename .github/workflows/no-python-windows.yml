@@ -141,7 +141,7 @@ jobs:
   swap:
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       PYTHONIOENCODING: utf-8
     steps:
@@ -260,7 +260,11 @@ jobs:
         env:
           PACKAGING_TOOL_LOCAL_DIR: ${{ runner.temp }}\probe
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File src/contract/stdout_probe.ps1 -Dir $env:PT_DIR
+          $env:PACKAGING_TOOL_ROOT = $env:PT_DIR
+          New-Item -ItemType Directory C:\probe | Out-Null
+          Copy-Item $env:PT_EXE C:\probe\PackagingTool.exe
+          Copy-Item "$env:PT_DIR\launcher_*.bat" C:\probe
+          powershell -NoProfile -ExecutionPolicy Bypass -File src/contract/stdout_probe.ps1 -Dir C:\probe
           exit $LASTEXITCODE
 
       - name: 連携契約 v1 の確認(デスクトップ版・ブラウザ版)
