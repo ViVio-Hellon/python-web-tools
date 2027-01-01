@@ -1730,8 +1730,12 @@ def master_admin_data() -> dict:
     }
 
 
+def floor_plan_data() -> dict:
+    return json.loads((ROOT / "packaging_tool" / "floor_plan_default.json").read_text(encoding="utf-8"))
+
+
 DATA_FILES = {"local_schema.json": local_schema_data, "import_specs.json": import_specs_data, "warehouse_view.json": warehouse_view_data,
-              "master_admin.json": master_admin_data}
+              "master_admin.json": master_admin_data, "floor_plan_default.json": floor_plan_data}
 
 # 業2 取り込み(表の総入れ替え・仕掛台帳・実績)
 def import_files(rnd) -> dict:
@@ -2713,6 +2717,203 @@ def golden_boards(many: int = 0) -> dict:
     return {"stocks": stocks, "cases": cases}
 
 
+def golden_supplies(many: int = 0) -> dict:
+    """業4 資材選択の部品: パレットの一覧・絞り込み・自動選定(選定ログごと)・アングル・棚・在庫考慮・保護材・プロテック・限定・裸梱包・寸法の受け付け。"""
+    import logging
+    import sqlite3
+    import zlib
+    from dataclasses import astuple, asdict
+
+    from packaging_tool import (angle_service as an, board_selection_service as bs, db, floor_plan as fp, kanban_shelves as ks, location_service as lo, logging_utils, map_data as md, material_service as ms,
+                                pallet_limit_rules as pl, protec_rules as pr, special_packaging as sp, user_log as ul)
+    rnd = random.Random(20270105)
+    pick = rnd.choice
+    spec = ["1P1216", "1P1211", "1P1125", "1P1255", " 1p1255", "1P1185", "1P0113", "1P0001", "", "1P9999"]
+    labels = ["lblItem1", "lblItem2", "lblItem3", "lblItem4", "lblItem14", "lblItem15", "lblItem17", "lblItem23", "lblItem31", "lblItem99", "拠点L1", "拠点 仮置き", "拠点", " lblItem7 ", "", "LVC"]
+    label = lambda: ",".join(pick(labels) for _ in range(pick([0, 1, 1, 2, 3])))                # noqa: E731
+    dims = [(600, 900), (1000, 2000), (1219, 2438), (1525, 3050), (1250, 2500), (1300, 1300), (914, 1829), (1550, 3080), (750, 1050), (1000, 1000)]
+    texts = ["1000", "1219.9", " 600 ", "", "abc", "nan", "1e3", "-5", "0", "１０００", "2000", "1525", "3050"]
+    plan_data = fp.load(fp.DEFAULT_PATH).to_dict()
+    lines: list = []
+    names = ("special_packaging", "material_service", "angle_service", "location_service", "board_selection_service", "pallet_limit_rules", "protec_rules", "kanban_shelves")
+
+    class Keep(logging.Handler):
+        def emit(self, record):
+            name = record.name.removeprefix("packaging_tool.")
+            if name in names:
+                lines.append(name + "|" + record.getMessage())
+    logging_utils.configure_logging()
+    root = logging.getLogger("packaging_tool")
+    others, was = root.handlers[:], root.manager.disable
+    root.handlers[:] = [Keep(logging.DEBUG)]
+    logging.disable(logging.NOTSET)
+    seal = lambda rows: [len(rows), zlib.crc32("\n".join(rows).encode())] + ([list(rows)] if os.environ.get("PT_GOLDEN_LOGS") else [])   # noqa: E731
+    pallet = lambda r: None if r is None else [*list(astuple(r)), r.list_label]                  # noqa: E731
+    sets = []
+    real = fp.load
+    try:
+        for n in range(many or 40):
+            conn = sqlite3.connect(":memory:")
+            conn.row_factory = sqlite3.Row
+            db.apply_schema(conn)
+            plan = fp.FloorPlan.from_dict(json.loads(json.dumps(plan_data)))
+            if n % 4 == 1:
+                plan.base_points.append(md.MapItem("仮置き", 10.5, 20.25))
+                plan.base_points[:] = [b for b in plan.base_points if b.name != "HVC"]
+                plan.items = plan.items[:20]
+            fp.load = lambda path=None, _p=plan: _p
+            put = []
+
+            def add(table, **row):
+                put.append([table, {k: enc(v) for k, v in row.items()}])
+                conn.execute(f'INSERT INTO "{table}" ({", ".join(chr(34) + k + chr(34) for k in row)}) VALUES ({", ".join("?" * len(row))})', list(row.values()))  # noqa: B023
+
+            def run(sql):
+                put.append([None, sql])
+                conn.execute(sql)                                                               # noqa: B023
+            run("UPDATE パレット限定条件 SET 取引先名称 = '取引先A'")
+            for _ in range(pick([0, 3, 12, 25, 40, 40])):
+                w, l = pick(dims)
+                if rnd.random() < .3:
+                    w, l = w + rnd.randrange(-60, 60), l + rnd.randrange(-60, 60)
+                a, b = rnd.randrange(5, 120), rnd.randrange(5, 160)
+                r = {"巾適合min": w - a, "巾適合max": w - 10, "丈適合min": l - b, "丈適合max": l - 10}
+                if rnd.random() < .12:
+                    r.update(pick([{"巾適合min": 0}, {"巾適合max": w - 200}, {"丈適合max": l + 60}, {"丈適合min": l + 100}, {"巾適合max": w + 30, "丈適合max": l + 30}]))
+                add("PalletMaster", 幅=pick([w] * 30 + [0]), 丈=l, 業界=pick(["一般", "一般", "一般", "", "5×10", "5×10", "4×8", "タイト", "スカシ", "全面"]), 記号=pick(["", "C1", "強度UP", "強度UP ﾊﾟﾚｯﾄ台 薄板用", "EX2", " ex ", "P7"]),
+                    位置="", 桁数=pick([0, 2, 3, 5, 4]), 脚数=pick([0, 2, 3, 4]), コード=pick(["", "", "11111", "22222", "単価表のマトリックス", " 33333 "]), 単位=pick(["台", "台", "台", "枚", "", " 台 "]), 備考=pick(["", "C1", "薄板用"]), 更新日時="", **r)
+            for _ in range(pick([0, 5, 20])):
+                w, l = pick(dims)
+                add("BoardMaster", ボード幅=pick([w, w, l]), ボード丈=pick([l, l, w, 0]), ボードタイプ=pick(["ハードボード", "ハードボード", "IKボード", "プロテックボード", "拠点", "その他"]), データラベル=label())
+            for _ in range(pick([0, 2, 6, 9])):
+                add("CornerboardMaster", アングル丈=pick([0, 300, 500, 800, 1000, 1050, 1219, 1500, 2000, 2500, 3050, rnd.randrange(200, 3200)]), データラベル=label())
+            for table in ("看板_L1", "看板_LVC", "看板_HVC", "看板_大板小板", "看板_コイル"):
+                for _ in range(pick([0, 2, 5])):
+                    w, l = pick(dims)
+                    add(table, 資材=pick(["ハードボード", "ハードボード", "IKボード", "ハードボード(大板棚)", "ハードボード（大板棚） ", "(注記)", "ハードボード(a(b)", "ほか"]),
+                        サイズ=pick([f"{w}×{l}", f"{l}x{w}:10枚", "１０００×２０００", "細", "", f" {w} {l}"]), 欲=pick(["", "〇", "〇"]), 不=pick(["", "", "〇"]))
+            for _ in range(pick([0, 1, 3])):
+                w, l = pick(dims)
+                add("看板置き場", 看板=pick(["看板_L1", "看板_コイル", " 看板_HVC"]), 資材の注記=pick(["", "大板棚", "b"]), 置き場=label(), 幅=pick([None, w]), 丈=pick([None, l]), 有効=pick([1, 1, 0]), 並び順=rnd.randrange(50))
+            for _ in range(pick([0, 2, 5])):
+                add("梱包保護材", 材質=pick([None, "", "*50*", "5052", "1*,≠1100", "≠*75S", "Ａ５０"]), 調質=pick([None, "", "H*", "≠O", "*", "*2"]), 用途コード=pick([None, "", "A,B", "≠A,≠B", "*ｰ1"]),
+                    板厚下=pick([None, 0, 1.5]), 板厚上=pick([None, 0, 6.0]), 板幅下=pick([None, 900]), 板幅上=pick([None, 1300]), 板丈下=pick([None, 0]), 板丈上=pick([None, 2500]), 使用保護材=pick(["松板", "アングル", "ラワン", ""]))
+            for _ in range(pick([0, 3, 8])):
+                add("松板角材", 品名=pick(["溝切角材", "松板"]), 厚=pick([75, 24, 24.0]), 幅=pick([75, 120]), 丈min=pick([0, 500, 940]), 丈max=pick([1000, 1700, 3000]), コード=pick([None, "", "K1", "K2"]), 単位=pick([None, "本", "枚"]), 備考=pick([None, "", " 長い "]))
+            for _ in range(pick([0, 2])):
+                add("プロテック条件", 包装仕様NO=pick(spec), オーダー厚_最小=pick([None, 2.5]), オーダー厚_最大=pick([None, 2.5, 9.25]), オーダー幅_最小=pick([None, 0]), オーダー幅_最大=pick([None, 1300]), 有効=pick([1, 1, 0]), 並び順=rnd.randrange(50))
+            for _ in range(pick([0, 2, 3])):
+                w, l = pick(dims)
+                add("パレット限定条件", 包装仕様NO=pick(spec[:7]), 取引先名称=pick(["", "取引先A", " B "]), 納入先名称=pick(["", "", "倉庫"]), 製造板幅_最小=pick([None, 900.0]), 製造板幅_最大=pick([None, 900.0, 1400.5]), オーダー板厚_最小=pick([None, 3.0]),
+                    オーダー板丈_最大=pick([None, 2500.0]), 業界=pick(["", "タイト", "一般"]), パレット幅=pick([w, w, 0]), パレット丈=l, 有効=1, 並び順=rnd.randrange(50))
+            if n % 15 == 7:
+                for t in ("プロテック条件", "看板置き場", "パレット限定条件", "松板角材"):
+                    run(f"DROP TABLE {t}")
+            conn.commit()
+            asks = []
+
+            def ask(what, args, got):
+                asks.append([what, args, got, seal(lines)])                                     # noqa: B023
+                lines.clear()
+            lines.clear()
+            ask("規則", [], [[[r.spec, r.describe()] for r in pr.load(conn)], [[r.spec, r.describe()] for r in pl.load(conn)],
+                             [[r.kanban, r.note, sorted(r.shelves), r.size] for r in ks.load(conn)]])
+            limits = [None]
+            for _ in range(8):
+                name, at, w, l = pick(spec), pick(["", "取引先A", "株)B C", "倉庫"]), pick([900.0, 1245.0, 1300.7, 0]), pick([1245.0, 2000.0, 0])
+                order = pick([(0, 0, 0), (2.5, 1200.0, 2400.0), (12.0, 1078.0, 2335.0), (3.0, 1245.0, 1245.0), (9.25, 1300.0, 2500.0)])
+                forced = rnd.random() < .2
+                st = sp.protec_state(name, thickness=order[0], width=order[1], length=order[2], rules=pr.load(conn), forced=forced)
+                lim = sp.check_1p1185_mode(name, at, w, l, rules=pl.load(conn), order_size=order, delivery_name=at)
+                if lim:
+                    limits.append(lim)
+                ask("判定", [name, at, [enc(float(w)), enc(float(l))], [enc(float(v)) for v in order], forced], [st.is_protec, st.is_1p1216, st.rule, st.board_type, asdict(lim) if lim else None, [r.describe() for r in pr.specs_with_size(pr.load(conn), name)]])
+            for _ in range(8):
+                flags = {"show_all": rnd.random() < .3, "ex_only": rnd.random() < .25, "is_ex_order": rnd.random() < .3, "last_hosozai": pick(["", "アングル", "松板", "一致なし"]), "is_1p1185_mode": pick(limits) if rnd.random() < .3 else sp.Mode1P1185State()}
+                flags["is_1p1185_mode"] = flags["is_1p1185_mode"] or sp.Mode1P1185State()
+                two, thick = rnd.random() < .4, pick([None, 6.0, 13.0, 20.5])
+                sent = [flags["show_all"], flags["ex_only"], flags["is_ex_order"], two, flags["last_hosozai"], asdict(flags["is_1p1185_mode"]) if flags["is_1p1185_mode"] else None, enc(thick)]
+                w, l = pick(dims)
+                w, l = w - rnd.randrange(8, 60), l - rnd.randrange(8, 80)
+                if rnd.random() < .25:
+                    w, l = l, w
+                if two and rnd.random() < .7:
+                    w, l = pick([(w // 2, l), (w, l // 2)])
+                w, l = (str(w), str(l)) if rnd.random() < .85 else (pick(texts), pick(texts))
+                ulog = ul.UserLog()
+                got = bs.auto_select_pallet(conn, product_width_text=w, product_length_text=l, two_stack=two, manufactured_thickness=thick, user_log=ulog, **flags)
+                ask("自動", [w, l, sent], [list(astuple(got)), seal([f"{int(e.emphasis)}{e.area}|{e.text}" for e in ulog.entries])])
+                for a, b in ((w, l), pick([(w, ""), ("", l), ("x", "")])):
+                    ulog = ul.UserLog()
+                    got = bs.list_pallets_by_product_dims(conn, product_width_text=a, product_length_text=b, two_stack=two, manufactured_thickness=thick, user_log=ulog, **flags)
+                    ask("絞り込み", [a, b, sent], [[pallet(r) for r in got], seal([f"{int(e.emphasis)}{e.area}|{e.text}" for e in ulog.entries])])
+                a, b = pick(texts), pick(texts)
+                ask("直接", [a, b, sent], [pallet(r) for r in bs.search_pallet_direct(conn, pallet_width_text=a, pallet_length_text=b, **flags)])
+            pool = conn.execute("SELECT * FROM PalletMaster").fetchall()
+            for _ in range(8 if pool else 1):
+                r = pick(pool) if pool else {"幅": 1, "丈": 2, "記号": "", "管理番号": 1, "コード": "", "単位": "", "業界": ""}
+                row_id, mark, hoso, ex = pick([None, r["管理番号"], 3, 0]), pick([r["記号"], "C1"]), pick(["", "松板"]), rnd.random() < .3
+                got = bs.find_pallet_row(conn, r["幅"], r["丈"], mark, row_id=row_id, last_hosozai=hoso, is_ex_order=ex)
+                from packaging_tool.pallet_list import refind_pallet_row
+                again = None
+                if got is not None:
+                    got.rotated, got.two_stack, got.code = True, "幅2山", pick([got.code, "11111", "", "99"])
+                    again = refind_pallet_row(conn, got)
+                ask("引く", [r["幅"], r["丈"], mark, row_id, hoso, ex], [pallet(got), pallet(again)])
+            angles = an.load_all_angle_lengths(conn)
+            bases = ["L-1", "l1", "HVC", "仮置き", "無い"]
+            for _ in range(14):
+                length, pw, base = pick([rnd.randrange(100, 3200), rnd.randrange(2500, 7000), 1000, 2500]), pick([(0, 0), pick(dims), pick(dims)]), pick(bases)
+                legs = an.get_leg_count(conn, *pw)
+                fat = lo.build_angle_fatigue_map(conn, angles, base)
+                show = lambda r: [list(r.angles), r.total_len, r.overlap, r.need_cut, r.info]   # noqa: E731
+                best = an.select_angles_lowest_fatigue(length, angles, pw[1], legs, fat)
+                ask("アングル", [length, list(pw), base], [angles, legs, sorted([int(k), v] for k, v in fat.items()), show(an.select_angles(length, angles, pw[1], legs)), show(best[0]), enc(best[1]), enc(best[2])])
+            near = lambda r: [r.shelf_name, r.distance, r.candidate_count, list(r.skipped)]     # noqa: E731
+            ask("拠点", [], [lo.base_point_names(conn), lo.unplaced_base_points(conn), lo.stale_plan_bases(conn, fp.base_points()), lo.unplaced_data_labels(conn), {k: sorted(v) for k, v in sorted(lo.label_categories(conn).items())}])
+            stock = ms.build_board_stock_map(conn)
+            ask("在庫", [], [sorted([k, v == "低"] for k, v in stock.items()), sorted([k, sorted(v)] for k, v in stock.out_shelves.items())])
+            for kind in ["", *bs.list_board_types(conn), "無い"]:
+                ask("ボード", [kind], [bs.list_board_types(conn), [[r.id, r.width, r.length, r.board_type, r.stock_low] for r in bs.list_available_boards(conn, kind, stock_map=stock)]])
+            for _ in range(6):
+                (w, l), kind, base, skip = pick(dims), pick(["", "ハードボード"]), pick(bases), rnd.sample(labels, 4)
+                a, b = pick([(w, l), (w, None), (None, l), (None, None)])
+                ask("棚", [w, l, kind, base, skip, a, b, skip[0]], [near(lo.find_nearest_shelf_for_board(conn, w, l, base, kind, skip=skip)), [[h.kind, near(h.nearest), h.matched_sizes] for h in lo.find_shelves_by_size(conn, a, b, base, kind)],
+                                                                    [list(astuple(m)) for m in lo.materials_at_label(conn, skip[0])]])
+            for _ in range(8):
+                args = [pick(spec), pick(["5052", "1100", "A75S", "50", ""]), pick(["H32", "O", "", "H2"]), pick(["A", "B", "X-1", ""]), *(float(v) for v in (pick([0, 1.5, 3, 9]), pick([0, 900, 1200]), pick([0, 2000, 3000])))]
+                ask("保護材", [enc(a) for a in args], ms.get_upper_part_material(conn, pack=args[0], zai=args[1], tyo=args[2], you=args[3], atu=args[4], hab=args[5], tak=args[6]))
+            for _ in range(5):
+                w, l = pick([(0, 1000), (rnd.randrange(400, 2600), rnd.randrange(400, 3000)), (900, 949), (900, 950), (900, 1800), (900, 2401)])
+                m = sp.load_materials(conn, w, l)
+                hit = lambda h: [h.found, h.info, h.code, h.unit, h.is_ok, h.full_info, h.cell_text]   # noqa: E731
+                ask("裸梱包", [w, l], [m.a_value, m.kakuzai_length, m.base_kakuzai, m.base_matsuita, hit(m.kakuzai), hit(m.matsuita), m.kakuzai_label, m.matsuita_label, m.tip_text])
+            for _ in range(6):
+                (pw, pl_), two, turn = pick(dims), rnd.random() < .5, pick(["", "幅", "丈"])
+                w, l = pick([(str(pw - 5), str(pl_ - 3)), (str(pl_ - 3), str(pw)), (str(pw // 2), str(pl_)), (pick(texts), pick(texts))])
+                res, palette = bs.apply_pallet_size(pick([str(pw)] * 4 + texts), str(pl_))
+                back = bs.apply_product_size(w, l, palette, two_stack=two, stack_dir=turn)
+                ask("寸法", [str(palette.width) if palette.is_set else None, str(pl_), w, l, two, turn], [res.message if palette.is_set else None, [back[0].ok, back[0].message, back[0].reason], [back[1].width, back[1].length], back[2], palette.max_width, palette.max_length])
+            sets.append({"put": put, "plan": n % 4 == 1, "asks": asks})
+            conn.close()
+    finally:
+        fp.load = real
+        root.handlers[:] = others
+        logging.disable(was)
+    lists = ["", "*", "**", "*a*", "a*", "*a", "a", "≠a", "≠*a*", "≠a*", "b,≠a", " a , b ", "≠", ",", "≠a,b", "*あ*", "あ*", "≠*あ"]
+    finds = [[t, v, ms.find_in_list(t, v)] for t in lists for v in ("", "a", "b", "xa", "ax", "xax", "あ", "いあう", "いあ")]
+    arr = []
+    for _ in range(60):
+        boxes = {f"棚{i}": tuple(float(rnd.randrange(0, 60)) / 4 for _ in range(4)) for i in rnd.sample(range(9), rnd.randrange(0, 6))}
+        op = pick(sorted(md.ARRANGE_OPS))
+        arr.append([[[k, list(v)] for k, v in boxes.items()], op, [[k, list(v)] for k, v in md.arrange(boxes, op).items()], md.ARRANGE_LABELS[op]])
+    clamp = []
+    for _ in range(40):
+        v = [rnd.uniform(-20, 1200) for _ in range(6)]
+        clamp.append([v, list(md.clamp_size(*v[:4])), md.clamp_scale(v[0] / 50), list(md.clamp_point(*v)), round(v[0], 1), round(v[1], 3)])
+    return {"sets": sets, "finds": finds, "arrange": arr, "clamp": clamp}
+
+
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
     "土2_取り込み元.json": golden_sources,
@@ -2733,6 +2934,7 @@ GOLDENS = {
     "業3_予定ロット.json": golden_lot_plans,
     "業1_マスタ管理.json": golden_master,
     "業4_選定と配置.json": golden_boards,
+    "業4_資材.json": golden_supplies,
 }
 
 

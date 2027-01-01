@@ -414,6 +414,20 @@ fn move_provisional(conn: &Connection) -> Result<(), String> {
     Ok(())
 }
 
+/// 表の初期値(表を読めないときの判定に使う)
+pub fn seed_rows(table: &str) -> Vec<Row> {
+    DATA["seeds"].as_array().unwrap().iter().filter(|s| text(&s["table"]) == table).flat_map(|s| s["rows"].as_array().unwrap())
+        .map(|r| Row(r.as_array().unwrap().iter().map(|kv| (text(&kv[0]).to_string(), value_of(&kv[1]))).collect())).collect()
+}
+
+/// 判定の条件の表を読む(有効な行だけ・並び順)。読めなければ初期値
+pub fn rule_rows(conn: &Connection, table: &str, name: &str) -> Vec<Row> {
+    select(conn, &format!("SELECT * FROM {} WHERE COALESCE(有効, 1) <> 0 ORDER BY 並び順, rowid", q(table)), &[], &utf8).unwrap_or_else(|x| {
+        log::warn(name, &format!("{table} を読めません(初期値で判定します): {}", error_text(&x)));
+        seed_rows(table)
+    })
+}
+
 /// 空の基準表に初期値を入れる。**入っている表には触らない**(直した値を書き戻さない)
 fn seed_thresholds(conn: &Connection) -> Result<(), String> {
     for seed in DATA["seeds"].as_array().unwrap() {

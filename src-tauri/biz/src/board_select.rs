@@ -3,12 +3,12 @@
 use crate::boards::*;
 use crate::say;
 
-const FILL: &str = "board_selection.fill";
-const NARROW: &str = "board_selection.narrow";
-const LOW: &str = "board_selection.lower";
-const PROTEC: &str = "board_selection.protec";
-const UP: &str = "board_selection.upper";
-const ALG: &str = "board_selection_algorithm";
+const FILL: &str = "packaging_tool.board_selection.fill";
+const NARROW: &str = "packaging_tool.board_selection.narrow";
+const LOW: &str = "packaging_tool.board_selection.lower";
+const PROTEC: &str = "packaging_tool.board_selection.protec";
+const UP: &str = "packaging_tool.board_selection.upper";
+const ALG: &str = "packaging_tool.board_selection_algorithm";
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Flags<'a> {

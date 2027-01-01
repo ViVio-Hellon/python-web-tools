@@ -9,10 +9,10 @@ use crate::board_select::PROTEC_TOLERANCE;
 use crate::boards::*;
 use crate::say;
 
-const FIT: &str = "placement.fit";
-const FILLER: &str = "placement.fill";
-const TRY: &str = "placement.try";
-const ALG: &str = "placement_algorithm";
+const FIT: &str = "packaging_tool.placement.fit";
+const FILLER: &str = "packaging_tool.placement.fill";
+const TRY: &str = "packaging_tool.placement.try";
+const ALG: &str = "packaging_tool.placement_algorithm";
 
 const TAG_Y_STACK: &str = "Y積み";
 const GRID_STEP: usize = 20;

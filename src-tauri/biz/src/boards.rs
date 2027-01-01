@@ -273,10 +273,10 @@ pub fn sort_by_width(boards: &[Board], target: i64, strict: bool, map: Option<&F
     scored.sort_by(|a, b| b.0.total_cmp(&a.0));
     let shown: Vec<_> = scored.iter().filter(|x| x.0 > 0.0).take(5).collect();
     if !label.is_empty() && !shown.is_empty() {
-        say!("board_scoring", "{label}ソート上位{}件:", shown.len());
+        say!("packaging_tool.board_scoring", "{label}ソート上位{}件:", shown.len());
         for (i, (score, b, w, l)) in shown.into_iter().enumerate() {
             let count = if base_length > 0 && *l > 0 { up(base_length, *l).max(1) } else { 1 };
-            say!("board_scoring", "  {}. {}x{} effW={w} score={score:.0} x{count}枚", i + 1, b.width, b.length);
+            say!("packaging_tool.board_scoring", "  {}. {}x{} effW={w} score={score:.0} x{count}枚", i + 1, b.width, b.length);
         }
     }
     let mut seen = HashSet::new();
@@ -308,7 +308,7 @@ pub fn adjust_for_coverage(bw: i64, bl: i64, tw: i64, tl: i64, now: Turn, catego
     if alt.1 > fit || alt.2 < tl {
         return now;
     }
-    say!("board_selection.common", "adjust_orientation: 逆向き採用 {}x{} (幅カット回避・丈カバー優先)", alt.1, alt.2);
+    say!("packaging_tool.board_selection.common", "adjust_orientation: 逆向き採用 {}x{} (幅カット回避・丈カバー優先)", alt.1, alt.2);
     alt
 }
 

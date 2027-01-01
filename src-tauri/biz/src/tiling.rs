@@ -198,7 +198,7 @@ fn row_comps(stock: &[Sku], height: i64, b: &Bounds) -> Vec<Rc<Row>> {
             continue;
         }
         if n >= MAX_THIN_PER {
-            crate::say!("tiling_algorithm", "細ボードの厚みが3種類を超えました: {} を無視します", s.width);
+            crate::say!("packaging_tool.tiling_algorithm", "細ボードの厚みが3種類を超えました: {} を無視します", s.width);
             continue;
         }
         th[n] = s.width;
@@ -371,7 +371,7 @@ pub fn selected(c: &Cand) -> Vec<Sel> {
     put_row(&mut out, &c.c1, c.h1, c.n1 - cut as i64, false);
     if cut {
         put_row(&mut out, &c.c1, c.h1, 1, true);
-        crate::say!("tiling_algorithm", "[敷詰]cand_to_selected: 丈カットの案 → 最後の行をカット前提に");
+        crate::say!("packaging_tool.tiling_algorithm", "[敷詰]cand_to_selected: 丈カットの案 → 最後の行をカット前提に");
     }
     if let Some(c2) = &c.c2 {
         put_row(&mut out, c2, c.h2, c.n2, false);

@@ -94,7 +94,7 @@ fn 選定と配置はpythonと同じ() {
             check("敷き詰め", json!([cands.len(), axes]), t);
         }
         });
-        let said: Vec<String> = said.iter().map(|r| format!("{}|{}", r["name"].as_str().unwrap(), r["message"].as_str().unwrap())).collect();
+        let said: Vec<String> = said.iter().map(|r| format!("{}|{}", r["name"].as_str().unwrap().trim_start_matches("packaging_tool."), r["message"].as_str().unwrap())).collect();
         if json!([said.len(), crc32(&said.join("\n"))]) != c["log"] {
             let want: Vec<&str> = c["log_text"].as_array().into_iter().flatten().map(|t| t.as_str().unwrap()).collect();
             let at = (0..said.len().max(want.len())).find(|&k| said.get(k).map(String::as_str) != want.get(k).copied()).unwrap_or(0);
