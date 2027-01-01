@@ -12,6 +12,7 @@ import argparse
 import datetime as dt
 import decimal
 import random
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -73,7 +74,8 @@ def read(path: Path) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--bin", required=True)
+    ap.add_argument("--bin", help="pt_access(省くと、Python で読んだ答えを残すだけ)")
+    ap.add_argument("--save", type=Path, help="試験用の Access と、Python で読んだ答え(sqlite3)をここに残す(Python なしの版の試験が使う)")
     args = ap.parse_args()
     import engine
     import writers
@@ -87,6 +89,13 @@ def main() -> int:
             before = src.read_bytes()
             tables, desc = engine.read_source(str(src), prefer="pyodbc")
             writers.write_sqlite(tables, str(work / "py.sqlite3"))
+            if args.save:
+                args.save.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, args.save / name)
+                shutil.copy2(work / "py.sqlite3", args.save / f"{name}.sqlite3")
+            if not args.bin:
+                print(f"残しました: {name} 表 {len(tables)}")
+                continue
             done = subprocess.run([args.bin, str(src), str(work / "rs.sqlite3")], capture_output=True, timeout=600)
             said = (done.stdout + done.stderr).decode("utf-8", "replace").strip()
             if done.returncode:
@@ -109,7 +118,7 @@ def main() -> int:
                 bad += 1
                 print(f"[NG] {name} が書き換わった")
         # Access でないファイル・無いファイルは、理由を言って断る
-        for name, body in (("壊れ.accdb", b"\x00\x01\x00\x00Standard ACE DB\x00" + b"x" * 5000), ("無い.accdb", None)):
+        for name, body in () if not args.bin else (("壊れ.accdb", b"\x00\x01\x00\x00Standard ACE DB\x00" + b"x" * 5000), ("無い.accdb", None)):
             if body:
                 (work / name).write_bytes(body)
             done = subprocess.run([args.bin, str(work / name), str(work / "no.sqlite3")], capture_output=True, timeout=600)

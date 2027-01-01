@@ -5,6 +5,9 @@
 # 配るときは、ツールのフォルダの直下に置いてから scripts\make_dist.bat を流す
 # (make_dist が「梱包資材総合ツール.exe」の名前で入れる。VER4.10.0 から exe は必須)。
 #
+# 配る形の一式(Python に戻せる版)は成果物 "PackagingTool-dist"(中身の過不足を確かめてから上げる)。
+# Python なしの版はブランチ rust-only の workflow が作る。
+#
 # 確かめること(ラインPCと同じ Windows の上で):
 #   - Python の試験(標準入出力のやりとりは OS で違いが出やすい)
 #   - Rust の試験(外枠の core と窓の側。--workspace)
@@ -186,6 +189,24 @@ jobs:
         env:
           PACKAGING_TOOL_QUIET: "1"
         run: python tools/memo_loss_check.py --exe src-tauri/target/release/PackagingTool.exe
+
+      - name: 配る zip(Python に戻せる版)を作り、中身がそろっているか確かめる
+        id: dist
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        run: |
+          $v = (Get-Content config/app.json -Raw | ConvertFrom-Json).version
+          python scripts/make_dist.py --exe src-tauri/target/release/PackagingTool.exe --no-settings --zip --out "$env:RUNNER_TEMP\dist\PackagingTool_VER$v"
+          if ($LASTEXITCODE) { exit 1 }
+          python tools/check_dist.py --exe src-tauri/target/release/PackagingTool.exe "$env:RUNNER_TEMP\dist\PackagingTool_VER$v.zip"
+          if ($LASTEXITCODE) { exit 1 }
+          Remove-Item "$env:RUNNER_TEMP\dist\PackagingTool_VER$v.zip"
+
+      - uses: actions/upload-artifact@v6
+        if: (success() || failure()) && steps.dist.outcome == 'success'
+        with:
+          name: PackagingTool-dist
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error
 
       - name: 試しの一式を作る
         id: trial
