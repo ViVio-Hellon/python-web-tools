@@ -1,30 +1,29 @@
-# 梱包資材総合ツール (Python / SQLite版) — VER4.10.10
+# 梱包資材総合ツール (Python なしの版) — VER4.11.0
 
-Excel VBA + Access で作られていた梱包資材管理ツールの Python 移植版です。
-画面は **Flask + HTML/CSS/JS**、業務ロジックは Python、データは SQLite。
-追加で入れるのは `Flask` と `waitress` の2つだけで、フロント側のビルド工程
-(npm / webpack)は持ちません。
+Excel VBA + Access で作られていた梱包資材管理ツールです。**この版は Python を使いません。**
+画面は HTML/CSS/JS、業務の処理は Rust(exe の中)、データは SQLite。**PC に入れるものはありません**
+(`梱包資材総合ツール.exe` 1つが、窓・ブラウザ版・取り込み・計算を全部持ちます)。
 
-VER4.0.0 から **デスクトップ版**(`梱包資材総合ツール.exe`、Rust/Tauri の外枠)で動きます。
-**ポートを使わず**、窓の中の画面と Python を標準入出力でつなぎます。業務ロジックは
-Python のまま。ブラウザ版(`Start.vbs`)も予備として残っています。
-作りは [`docs/デスクトップ版.md`](docs/デスクトップ版.md)。
+Python で動く版は既定のブランチ(`claude/inventory-data-import-x3wedf`)にあります。この版との違いと、
+入れ替え方・戻し方は [`docs/Pythonなしの版.md`](docs/Pythonなしの版.md)。
 
 | 文書 | 中身 |
 |---|---|
+| [`docs/Pythonなしの版.md`](docs/Pythonなしの版.md) | この版の作り・前の版との違い・入れ替え方・作り方・試験 |
 | [`docs/設計.md`](docs/設計.md) | アーキテクチャ・API・守っている約束 |
 | [`docs/デスクトップ版.md`](docs/デスクトップ版.md) | デスクトップ版(Tauri)の作り・ポートを使わない仕組み・作り方 |
 | [`docs/ランチャー連携.md`](docs/ランチャー連携.md) | 業務ツール統合ランチャーから起動・停止するとき(登録する起動ファイル・止め方・起動完了の確かめ方) |
 | [`docs/UIUX設計指針.md`](docs/UIUX設計指針.md) | 画面を作るときの判断基準(認知心理学・情報構造・配色) |
 | [`docs/はじめに読む_起動と使い方.md`](docs/はじめに読む_起動と使い方.md) | 現場向けの手順書 |
-| [`docs/決め打ちの値一覧.md`](docs/決め打ちの値一覧.md) | DBで管理していない許容値などの一覧(`scripts/make_constants_doc.py` がプログラムから作る) |
+| [`docs/決め打ちの値一覧.md`](docs/決め打ちの値一覧.md) | DBで管理していない許容値などの一覧 |
 | [`docs/モード一覧.md`](docs/モード一覧.md) | モードの一覧(着火条件・効き先・解除)。実装と突き合わせる試験付き |
 | [`docs/疲労度の計算.md`](docs/疲労度の計算.md) | 疲労度の式と考え方(運搬・枚数・カットをどう数えるか)と例、看板の位置で距離が変わること(在庫は置き場ごと) |
 | [`docs/データラベルの書き方.md`](docs/データラベルの書き方.md) | マスタの「データラベル」欄の書き方(置き場 lblItem〇〇・拠点〇〇の足し方) |
 | [`docs/変更履歴.md`](docs/変更履歴.md) | 版の上げ方と、版ごとに何が変わったか |
 
 **この README は業務仕様の記録です。** VBA のどの処理をどこへ移したか、
-どこを意図して変えたかを書いてあります。画面の作りは `docs/設計.md` を
+どこを意図して変えたかを書いてあります。文中の `packaging_tool/〇〇.py` は移す前の Python の名前で、
+いまの場所は `src-tauri/biz/src`・`src-tauri/app/src` の各ファイルの先頭の「元:」で引けます。画面の作りは `docs/設計.md` を
 見てください。
 
 ## 画面
@@ -655,17 +654,15 @@ python3 -c "from packaging_tool import db, pallet_service; \
 
 ## 必要環境
 
-- Python 3.9以上
-- `pip install -r requirements.txt`(Flask と waitress の2つだけ)
-- ブラウザ(Edge)。表示環境(tkinter・X)は要りません
+- Windows 10 / 11(窓に WebView2 を使います。ふつうは入っています)
+- Access のファイルから「表を持ってくる」PC だけ: Access か Microsoft Access データベース エンジン(ACE)
 
 ### 起動と停止
 
-**ダブルクリックするのは `Start.vbs` の1つだけです。**
-
 | ファイル | 何をするか |
 |---|---|
-| **`Start.vbs`** | 通常の起動。コンソールを出さずにブラウザが開きます |
+| **`梱包資材総合ツール.exe`** | デスクトップ版(窓)。ポートを使いません |
+| **`Start.vbs`** | ブラウザ版。コンソールを出さずにブラウザが開きます |
 | **`start.bat`** | 診断用の起動。**起動しないときはこちら**。経過と理由がコンソールに出ます |
 | **`stop.bat`** | 停止。このアプリだけを止めます |
 
@@ -673,38 +670,12 @@ python3 -c "from packaging_tool import db, pallet_service; \
 決まります(`アクセス権限` マスタ)。両方の権限がある端末は、画面の上の帯で
 切り替えられます。
 
-> 以前は資材用に `Start_資材.vbs` を別に置いていました。押すものが2つあると、
-> 資材の端末で現場のほうを押したときに「発注一覧が出ない」となり、
-> 権限の問題として調べることになります。どちらで開くかは端末が知っているので、
-> 押すものを分ける必要はありません。
-
-コマンドから使う場合:
-
-```bash
-python start_app.py                      # 端末に許されたモードで開く
-python start_app.py --mode material      # モードを指定する(旧名 warehouse も可)
-python start_app.py --check              # 実行環境の確認だけ(診断用)
-python process_manager.py --status       # 動いているか見る
-python process_manager.py --all          # 現場・資材の両方を止める
-```
-
-`start.bat` は引数をそのまま `start_app.py` へ渡します。両方の権限を持つ
-端末で2つのモードを並べて開きたいときは `start.bat --mode material` を使います。
-
-- 同じアプリを二重に起動しようとすると、**新しく起動せず既存の画面を開きます**
-- 同じアプリを**ブラウザのタブで2枚**開いたときは、**操作できるのは最後に
-  開いた1枚だけ**です。作業状態(Lot・パレット・選定)はプロセスに1つしか
-  無いので、2枚から触ると片方の内容でもう片方の操作が通ってしまいます。
+- 二重に起動しようとすると、**新しく起動せず既存の画面を開きます**
+- ブラウザのタブを2枚開いたときは、**操作できるのは最後に開いた1枚だけ**です。
   古いほうには覆いが出て、「このタブで続ける」で取り戻せます
-  (`packaging_tool/screen_lock.py`)
-- ログ・作業ファイルは **`%LOCALAPPDATA%\PackagingTool`** に置かれます
-  (アプリ本体を共有フォルダに置いても、端末ごとに分かれます)
-- **DB・設定・配置図はアプリのフォルダの中の `data\`** です
-  (`packaging_tool.db` / `user_config.json` / `floor_plan.json` / `pallet_map.json`)。
-  `%LOCALAPPDATA%\PackagingTool\data` も作られますが、**まだ使っていません**
-  (`app_config.py` の「Phase 0」)。版を入れ替えるときは `data\` を持っていくこと
+- DB・設定・配置図・ログは **`%LOCALAPPDATA%\PackagingTool`** に置かれます(前の版と同じ場所・同じ形)
 
-移行できている画面(**7画面すべて**・Phase 7 まで):
+画面:
 
 | URL | 画面 |
 |---|---|
@@ -733,7 +704,6 @@ python process_manager.py --all          # 現場・資材の両方を止める
 | 「サーバを起動できませんでした」 | 表示されるメッセージが「繋がりません」か「応答が返りません」かで原因が分かれます。後者はプロキシ設定に `127.0.0.1` の除外が無い場合が典型です(ブラウザ側の除外も確認してください) |
 | ダブルクリックしても何も起きない | `Start.vbs` だけをデスクトップにコピーしていないか確認してください。アプリ一式のフォルダの中から実行します(ショートカットは可) |
 | 文字が化ける | `.bat` / `.vbs` を UTF-8 で保存し直すと化けます。**CP932(Shift-JIS)+ CRLF** のままにしてください |
-| 「必要なパッケージが入っていません」 | 表示されたコマンドをコマンドプロンプトで実行してください |
 
 `start.bat` はプロキシ設定も表示します。社内PCでは、自分自身
 (`127.0.0.1`)への通信までプロキシへ送られて失敗することがあります。
@@ -747,61 +717,20 @@ python process_manager.py --all          # 現場・資材の両方を止める
 > 一通り書いてあるので、まずはそちらをどうぞ。
 
 初回起動時にDB(`%LOCALAPPDATA%\PackagingTool\data\packaging_tool.db`。VER4.8.124 までは `data/packaging_tool.db`)が自動作成されます。
-起動は `Start.vbs`(コマンドからは `python start_app.py`)です ──
-**`python -m packaging_tool` では起動しません。** tkinter版だったころの
-入口で、Web版には `__main__.py` がありません。
 
-サンプルデータ付きでDBを作り直したい場合:
+試すときは、環境変数で取り込み元を手元のフォルダへ向けます(既定は `config/places.json` の共有フォルダ):
 
-```bash
-python3 scripts/init_db.py --seed
+```bat
+set PACKAGING_TOOL_LOCAL_DIR=C:\試し\手元
+set PACKAGING_TOOL_MASTER_DB_DIR=C:\試し\マスタ
+set PACKAGING_TOOL_LOT_DB_DIR=C:\試し\台帳
 ```
-
-DBファイルの場所は環境変数で変更できます(共有フォルダに置く場合など):
-
-```bash
-PACKAGING_TOOL_DB_PATH=/path/to/shared/packaging_tool.db python start_app.py
-```
-
-### 開発中に取り込み元を別の場所へ向ける
-
-`packaging_tool/config.py` の既定は**本番の共有フォルダ**です。手元で
-試すときは環境変数で向け直します ── **既定を書き換えないでください。**
-書き換えるとリリースのときに戻し忘れます。
-
-```bash
-PACKAGING_TOOL_MASTER_DB_DIR=/path/to/開発用     # 梱包資材マスタ
-PACKAGING_TOOL_LOT_DB_DIR=/path/to/開発用/台帳   # 仕掛台帳
-```
-
-設定画面から変えることもできます。その場合の保存先は
-`data/user_config.json` で、**このファイルは追跡していません** ──
-端末ごとの上書きだからです。追跡していたころは、開発用に向けた
-一時パスがそのまま配布物に入り、本番端末が開発用の共有を見に行く
-状態でした(書き戻しもそちらへ行きます)。
 
 ### 取り込み元(sqlite3)からデータを取り込む
 
 このツールは**手元のDB(`%LOCALAPPDATA%\PackagingTool\data\packaging_tool.db`)しか見ません**。
 共有フォルダに置かれた取り込み元の`.sqlite3`を、使う前に手元へ写します。
 普段は**設定画面(`/settings`)の「取り込みと反映」から1回押すだけ**です。
-画面を開かずに流したいとき(タスクスケジューラなど)だけ、同じ処理を
-コマンドラインから呼べます:
-
-```bash
-python3 scripts/import_source.py                # マスタ+仕掛台帳をまとめて
-python3 scripts/import_source.py --master-only  # マスタだけ
-python3 scripts/import_source.py --lot-only     # 仕掛台帳だけ
-python3 scripts/import_source.py --check        # どのファイルが見つかるかだけ表示
-```
-
-置き場所は設定画面に保存された値を使います。その場かぎりで別の場所を
-指すこともできます:
-
-```bash
-python3 scripts/import_source.py /path/to/梱包資材マスタ.sqlite3
-python3 scripts/import_source.py --lot-only --lot-dir /path/to/台帳
-```
 
 **マスタは3ファイルに分かれています。** 置き場所は設定画面でそれぞれ
 指せます(既定はどれも同じフォルダ)。
@@ -818,14 +747,14 @@ python3 scripts/import_source.py --lot-only --lot-dir /path/to/台帳
 確かめてください。
 
 **パレット閾値マスタが見つからなくても止まりません。** 手元に入れてある
-基準表の初期値(`pallet_threshold.SEED`)で動きます ── ただし資材課が
+基準表の初期値で動きます ── ただし資材課が
 直した値は届いていないので、設定画面がその旨を出します。
 
 **仕掛台帳**(ロット一覧用)は**マスタとは別の3ファイル**を見ます。
 `SIKALOT.sqlite3` / `SIKAHIKI.sqlite3` / `SIKAODR.sqlite3`
 (いずれもテーブル名は「仕掛」)で、ホスト系から出力される参照専用データです。
 VBA版が社内ネットワーク共有 `\\nlmsrvngy03\Read\【New】仕掛\台帳\` の
-`.accdb` を ACE OLEDB で直接読んでいたのに対し、Python版は**同じ3ファイルの
+`.accdb` を ACE OLEDB で直接読んでいたのに対し、このツールは**同じ3ファイルの
 sqlite3版**を取り込みます。取り込むのは元のSELECT文が読んでいた列だけです
 (`仕掛ロット` 17列 / `仕掛引当` 5列 / `仕掛受注` 13列)。
 
@@ -847,122 +776,9 @@ sqlite3版**を取り込みます。取り込むのは元のSELECT文が読ん�
   期待する列が無いときは取り込み結果に理由を出します。ロット番号のような
   鍵の列が無い場合はその表を**取り込みません**(空のまま上書きしない)
 
-## テスト
+## 試験・ディレクトリ構成
 
-```bash
-python3 -m unittest discover -s tests -t . -v
-```
-
-> **`-t .`(トップレベルの指定)を付けてください。** これがあると
-> `tests/__init__.py` が読まれ、テスト中のログ・利用者設定・ローカル領域が
-> 一時フォルダへ向きます。付けないとテストは**パッケージ配下ではなく単体の
-> モジュールとして**取り込まれ、この準備が丸ごと効きません。
->
-> 付け忘れても本物を壊さないよう、`tests/_isolation.py` が取り込み時に
-> 向き先を見て直し、`tests/test_isolation.py` が直っていることを確かめます
-> (`data/user_config.json` は端末ごとの上書きなので**追跡しません**。
-> 上の「開発中に取り込み元を別の場所へ向ける」を参照)。
-> それでもログは `logs/` に毎回8,000行以上が追記されるので、`-t .` を
-> 付けるのが本筋です。
-
-**どこでも全件流せます。** 表示環境は要りません(CI・サーバ・WSLで通ります)。
-残るスキップは実データ(取り込み元の`.sqlite3`)を要求する十数件だけです。
-
-```bash
-python3 scripts/compare_ui.py          # 選定・配置を41通りのゴールデンと突き合わせ
-python3 scripts/check_contrast.py      # 配色のコントラスト比(3テーマ / 387組)
-python3 scripts/check_encoding.py      # 文字化けの切り分け(読み方の問題か、元が壊れているか)
-```
-
-> **`data/packaging_tool.db` は追跡しません。** 取り込みで作り直せる
-> 運用データで、しかも**開くだけで**(`PRAGMA journal_mode=WAL`)中身が
-> 変わります。無ければ起動時に `schema.sql` から作られます
-> (手で作るなら `python scripts/init_db.py`)。
-> 追跡していたころは 2.1MB の実データがリポジトリに入り、アプリを
-> 動かすたびに差分が出ていました。
-
-## ディレクトリ構成
-
-```
-Start.vbs                   通常起動(**利用者が押すのはこれだけ**)
-start.bat                   診断起動(コンソールを出して原因を表示する)
-stop.bat                    停止
-start_app.py                起動の開始点(環境確認 → 多重起動判定 → サーバ)
-launch_guard.py             多重起動の防止・ポート選び・インスタンス判定
-server.py                   waitress の起動と停止。本体はあとから差し込む
-boot_server.py              待機画面だけを出す最小のWSGI(Flask より前に答える)
-process_manager.py          対象プロセスの確認と安全な停止
-
-app/                        画面
-  __init__.py               create_app(mode)。権限で登録するURLを変える
-  routes/                   URLの受付(Blueprint)
-  templates/                画面の骨格(Jinja2)
-  shell.py                  外枠(レール・リボン)に渡す値
-  static/css/tokens.css     色の唯一の出どころ
-  static/js/api.js          サーバとのやりとり。要求に印を付けるのはここ1か所
-  static/js/nav.js          画面を移っても外枠を作り直さない(SPAにはしない)
-  static/js/screen.js       2枚目のタブを開いたときの覆い
-  static/js/svgplan.js      描画計画(JSON)から SVG を組み立てる
-
-packaging_tool/             業務ロジック
-  presenters/               ビューモデルの組み立てと状態機械
-  *_session.py              画面をまたぐ作業状態(プロセスに1つ)
-  work_context.py           リボンに出る事実と、画面間の受け渡し
-  boot_screen.py            起動待機画面の骨格(標準ライブラリだけで組む)
-  idle_exit.py              画面が居なくなったら終わる
-  screen_lock.py            操作できるのは最後に開いたタブだけ
-  jobs.py                   長時間処理の受け付けと進捗
-
-  board_selection_algorithm.py  ボード自動選定(下用の多段階PASS・補填フェーズ)
-  placement_algorithm.py        資材配置(位置探索・幅補填/丈補填・狭幅パレット)
-  placement_render.py           配置図の描画計画(スケール・色・カット表示)
-  angle_render.py               アングル配置図の描画計画
-  board_scoring.py              候補のスコアリング・向き判定・疲労度マップ
-  board_selection_service.py    パレット/製品サイズ・自動選定・候補一覧
-  lot_service.py                ロット検索(仕掛台帳)・梱包数計算
-  pallet_service.py             簡易在庫(検索/受入/払出/適合範囲再計算)
-  warehouse_service.py          倉庫連携(発注登録/一覧/確認/取消)
-  angle_service.py              アングル選定・疲労度計算(旧modAngleSelect)
-  material_service.py           保護材選定・看板在庫薄判定
-  location_service.py           棚検索・疲労度スコアリング(旧frmLayout)
-  pattern_store.py              実績(スナップショット)の保存・読込・一覧・削除
-  pattern_sync.py               実績を全端末で共有(取り込み元との行き来)
-  distribution.py               配布設定(ツール直下の 配布設定\ を配った先で読み込む)
-  special_packaging.py          1P0113 裸梱包・プロテック
-  reports.py / printing.py      帳票の中身と、HTML+印刷用CSSでの出力
-  floor_plan.py / pallet_map.py / map_data.py  棚配置図・保管位置マップ
-  db.py / source_db.py / outbox_sync.py / data_sync.py  データ層
-  master_admin.py               梱包資材マスタの確認と修正(書き先は取り込み元)
-  access_control.py / modes.py  誰が何をできるか・モードの定義
-  admin_password.py             保存ボタンの誤操作ガード(PBKDF2。画面から変えられる)
-  import_specs.py               どのファイルのどの表を、どの列で取り込むか
-  config.py / app_config.py / user_settings.py / user_log.py
-  schema.sql                    SQLiteスキーマ定義
-
-config/app.json             アプリ固有値(アプリID・表示名・ポート・監視)
-scripts/
-  init_db.py                DB初期化(サンプルデータ投入オプションあり)
-  import_source.py          取り込み元(sqlite3)からの一括取り込み
-  dedupe_writeback.py       取り込み元にできた重複行を数える / 消す
-  compare_ui.py             選定・配置をゴールデンと突き合わせる
-  check_contrast.py         配色のコントラスト比を全組み合わせで見る
-  check_encoding.py         文字化けの切り分け(読み方の問題か、元が壊れているか)
-tests/                      `unittest`。golden/ に実データ41通りの期待結果
-requirements.txt            Flask / waitress
-```
-
-上に挙げたのは**入口になるもの**です。大きくなった処理は
-`<名前>_*.py` の一族に分けてあり、**入口の名前は変えていません**
-(呼ぶ側は今までどおり `board_selection_algorithm` を読めばよい)。
-
-| 入口 | 一族 |
-|---|---|
-| `board_selection_algorithm.py` | `board_selection_{types,common,protec,narrow,fill,lower,upper}.py` |
-| `placement_algorithm.py` | `placement_{types,fit,try,fill}.py` |
-| `selection_session.py` | `selection_{common,tiling,angle,records}.py` |
-| `board_selection_service.py` | `pallet_{common,list,auto_select}.py` |
-| `data_sync.py` | `sync_{sources,writeback,import,refresh,auto}.py` |
-| `master_admin.py` | `master_{common,columns,schema,browse}.py` |
+[`docs/Pythonなしの版.md`](docs/Pythonなしの版.md) にまとめてあります。
 
 ## VBA版との主な違い(Access → SQLite移植にあたって)
 

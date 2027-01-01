@@ -1,6 +1,4 @@
-//! 業務の処理を、この exe の中だけで動かす(Python を起こさない)。docs/Rust移行台帳.md の「画面」の区切り。
-//!
-//! 外枠から見た形(起動・要求・知らせ・終わり方)は Python を起こすときと同じにして、`bridge.rs` の裏で替わる。
+//! 業務の処理(`pt_app`)を起こし、外枠(`bridge.rs`)とつなぐ。
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,11 +13,11 @@ use crate::{config, legacy};
 pub fn start_of(token: &str, shell: &Shell) -> Start {
     Start {
         kind: shell.kind, port: shell.port, token: token.into(), root: config::app_root().into(), local: config::local_root(), conf: config::conf().clone(), app_id: config::app_id(), version: config::version(), display_name: config::display_name(),
-        pythons: crate::bridge::python_candidates().into_iter().map(|(p, a)| std::iter::once(p).chain(a).collect()).collect(), fetcher: Some(crate::router::spec_fetcher()),
+        fetcher: Some(crate::router::spec_fetcher()),
     }
 }
 fn failure(code: &str, message: String, hint: String) -> Failure {
-    Failure { code: code.into(), message, hint, log_dir: String::new() }
+    Failure { code: code.into(), message, hint }
 }
 
 /// 起こす(呼ぶ側のスレッドで、画面を開けるようになるまで)

@@ -21,7 +21,7 @@ use crate::pynum::Value;
 use crate::sqlite_util::{error_text, select, utf8, Row};
 
 const NAME: &str = "packaging_tool.db";
-const SCHEMA_SQL: &str = include_str!("../../../packaging_tool/schema.sql");
+const SCHEMA_SQL: &str = include_str!("../data/schema.sql");
 pub(crate) static DATA: LazyLock<J> = LazyLock::new(|| serde_json::from_str(include_str!("../data/local_schema.json")).expect("local_schema.json"));
 
 pub const CORRUPT_MARKERS: [&str; 4] =

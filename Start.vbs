@@ -9,7 +9,7 @@
 '
 '  --- keep this file in CP932 (Shift-JIS) with CRLF line endings ---
 '  WSH reads a .vbs with the system ANSI code page, which is 932 on the
-'  Japanese Windows this tool runs on. tests/test_launch_files.py checks it.
+'  Japanese Windows this tool runs on. tests/windows/repo.mjs checks it.
 ' ===================================================================
 Option Explicit
 
@@ -32,6 +32,6 @@ If Not fso.FileExists(exe) Then
     WScript.Quit 1
 End If
 
-' 起動できない理由(Python が無い など)は exe がブラウザの画面に出す。
+' 起動できない理由は exe がブラウザの画面に出す。
 ' 起動したあとも動き続けるので待たない(False)
 shell.Run Chr(34) & exe & Chr(34) & " --browser", 1, False

@@ -2,11 +2,9 @@
 //!
 //! ```text
 //! 窓(app://)──┐
-//!              ├─▶ 入口の確かめ ─▶ Rust にある機能(いまは静的ファイル・準備中の答え)
-//! ブラウザ版 ──┘                 └▶ 無ければ Python(bridge.py)へ中継
+//!              ├─▶ 入口の確かめ ─▶ 静的ファイル・準備中の答え・メモの控え
+//! ブラウザ版 ──┘                 └▶ 業務の処理(`pt_app`)
 //! ```
-//!
-//! 機能を Rust へ移すときは、`router()` に `.route(...)` を足すだけでよい(残りは中継のまま)。
 
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -25,11 +23,11 @@ use tower::ServiceExt;
 use crate::bridge::{Bridge, Phase};
 use crate::{config, pages};
 
-/// 画面が、Python の受け付け開始を待つ上限。過ぎたら「起動しています」を出して読み直してもらう
+/// 画面が、受け付け開始を待つ上限。過ぎたら「起動しています」を出して読み直してもらう
 const PAGE_WAIT: Duration = Duration::from_millis(400);
 /// 画面以外(静的ファイル・API)が待つ上限
 const CALL_WAIT: Duration = Duration::from_secs(120);
-/// 本文の上限(`bridge.py` の MAX_BODY と同じ)
+/// 本文の上限
 const BODY_LIMIT: usize = crate::bridge::MAX_BODY;
 
 /// 要求がどこから来るか
@@ -38,7 +36,7 @@ pub enum Via {
     /// 窓。外枠の中だけの宛先なので、合言葉は外枠が付ける
     Window,
     /// ブラウザ版(ポート)。ほかのページからも届くので、Host・Origin・Sec-Fetch-Site を確かめ、
-    /// 通ったものにだけ合言葉を付けて Python へ渡す(照合報告 3。URL に `?t=` を載せない)
+    /// 通ったものにだけ合言葉を付けて渡す(照合報告 3。URL に `?t=` を載せない)
     Browser(u16),
 }
 
@@ -63,36 +61,11 @@ impl Shared {
 }
 
 pub fn router(shared: Shared) -> Router {
-    use axum::routing::{any, get, post};
+    use axum::routing::{get, post};
     Router::new()
-        // ここに Rust へ移した機能の経路を足していく(docs/Rust移行台帳.md)
-        // メモの未送信の変更の控え(Python が落ちていても書けるように、Rust が直接書く。`memo.rs`)
+        // メモの未送信の変更の控え(止められている途中でも書けるように、外枠が直接書く。`memo.rs`)
         .route("/api/memo/sheets/{id}/backup", get(memo_backup_read).post(memo_backup_write))
         .route("/api/memo/backup/import", post(memo_backup_import))
-        // 業10 メモ(`pt_biz::memo_store`)。画面(`/memo`・`/memo/print`)の組み立ては終2 まで Python
-        .route("/api/memo/sheets", any(memo_api))
-        .route("/api/memo/sheets/{id}", any(memo_api))
-        .route("/api/memo/sheets/{id}/{action}", any(memo_api))
-        // 業9 包装仕様書(`pt_biz::spec_sheet`)。ロット検索からの取り始めは Python が外枠に頼む(`spec_prefetch`)
-        .route("/api/spec-sheet/{no}", any(spec_api))
-        .route("/api/spec-sheet/{no}/{tail}", any(spec_api))
-        // 業8 倉庫連携(`pt_biz::warehouse_api`)。送信・下書き・在庫を充てる確かめは資材選択の作業状態を使うので、
-        // 業4 まで Python が受け、表に書くところだけ外枠に頼む(`do_ask`)
-        .route("/api/warehouse/orders", any(warehouse_api))
-        .route("/api/warehouse/refresh", any(warehouse_api))
-        .route("/api/warehouse/same-lot", any(warehouse_api))
-        .route("/api/warehouse/export", any(warehouse_api))
-        .route("/api/warehouse/comments", any(warehouse_api))
-        .route("/api/warehouse/comments/read-all", any(warehouse_api))
-        .route("/api/warehouse/comment", any(warehouse_api))
-        .route("/api/warehouse/cancel", any(warehouse_api))
-        .route("/api/warehouse/confirm", any(warehouse_api))
-        .route("/api/warehouse/unconfirm", any(warehouse_api))
-        .route("/api/cut-requests", any(warehouse_api))
-        .route("/api/cut-requests/{what}", any(warehouse_api))
-        .route("/report/cut-sent/{id}", any(warehouse_api))
-        // 外枠だけが Python に頼む口。画面からは通さない
-        .route("/api/_rust/{*rest}", any(|| async { json_error(StatusCode::NOT_FOUND, "not_found", "その道はありません") }))
         .fallback(relay)
         .layer(middleware::from_fn_with_state(shared.clone(), gate))
         .with_state(shared)
@@ -112,10 +85,8 @@ pub async fn answer(router: Router, request: axum::http::Request<Vec<u8>>) -> ax
 // ------------------------------------------------------------------
 // 入口の確かめ
 // ------------------------------------------------------------------
-async fn gate(State(shared): State<Shared>, mut request: Request, next: Next) -> Response {
+async fn gate(State(shared): State<Shared>, request: Request, next: Next) -> Response {
     shared.touched.store(shared.born.elapsed().as_secs(), Ordering::SeqCst);
-    // 「確かめだけ」の印は外枠だけが付ける(`rust_part`)
-    request.headers_mut().remove(RUST_GATE_HEADER);
     if let Via::Browser(port) = shared.via {
         if let Err((code, why)) = allowed(port, request.headers()) {
             return json_error(StatusCode::FORBIDDEN, code, why);
@@ -174,7 +145,7 @@ fn json_error(status: StatusCode, code: &str, message: &str) -> Response {
     json_reply(status, json!({"error": {"code": code, "message": message}}))
 }
 
-/// Python がまだ答えられないときの `/api/health`(身元は合っていて、まだ使えない)
+/// まだ答えられないときの `/api/health`(身元は合っていて、まだ使えない)
 fn health_before_start() -> Response {
     json_reply(
         StatusCode::OK,
@@ -204,7 +175,7 @@ fn percent_decode(text: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-/// 拡張子から中身の種類(Python の `mimetypes` と同じ名前)
+/// 拡張子から中身の種類
 fn content_type(path: &Path) -> &'static str {
     match path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref() {
         Some("css") => "text/css; charset=utf-8",
@@ -225,11 +196,10 @@ fn content_type(path: &Path) -> &'static str {
     }
 }
 
-/// **静的ファイルは Rust がその場で返す**(Python を通さない)。
+/// **静的ファイルは、ここでその場で返す**。
 ///
-/// 置き場所は Python が教えた表(Flask の `*.static` の経路)。控えの決まりは
-/// `app/__init__.py` と同じ: 版の付いた URL(`?v=`)は長く控えてよく、
-/// それ以外は使う前に確かめる。表に無い・ファイルが無いときは `None`(Python に任せる)。
+/// 控えの決まり: 版の付いた URL(`?v=`)は長く控えてよく、
+/// それ以外は使う前に確かめる。表に無い・ファイルが無いときは `None`(業務の処理が「無い」と答える)。
 fn serve_static(bridge: &Bridge, path: &str, query: &str) -> Option<Response> {
     for (head, folder) in bridge.statics() {
         let Some(rest) = path.strip_prefix(head.as_str()) else { continue };
@@ -261,15 +231,15 @@ fn serve_static(bridge: &Bridge, path: &str, query: &str) -> Option<Response> {
 }
 
 // ------------------------------------------------------------------
-// Python への中継(静的ファイルはその場で返す)
+// 業務の処理へ渡す(静的ファイルはその場で返す)
 // ------------------------------------------------------------------
 async fn relay(State(shared): State<Shared>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, BODY_LIMIT).await else {
-        // **大きすぎる本文は送る前に断る**(VER4.8.82。前は Python が受け付けごと止まった)
+        // **大きすぎる本文は送る前に断る**
         return json_error(StatusCode::PAYLOAD_TOO_LARGE, "too_large", crate::bridge::TOO_LARGE_MESSAGE);
     };
-    // Python の答えを待つ・ファイルを読むので、待ち受けのスレッドは使わない
+    // 答えを待つ・ファイルを読むので、待ち受けのスレッドは使わない
     tokio::task::spawn_blocking(move || relay_blocking(&shared, &parts, &body))
         .await
         .unwrap_or_else(|_| json_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", "処理できませんでした"))
@@ -297,15 +267,14 @@ fn relay_blocking(shared: &Shared, parts: &axum::http::request::Parts, body: &[u
     }
     let down = |reason: &str| {
         if wants_page {
-            let page =
-                pages::failure(bridge.failure().as_ref(), (!crate::switch::native()).then(|| bridge.python()).as_deref(), &bridge.stderr_tail(), &config::log_hint());
+            let page = pages::failure(bridge.failure().as_ref(), &config::log_hint());
             html(StatusCode::SERVICE_UNAVAILABLE, page)
         } else {
-            json_error(StatusCode::SERVICE_UNAVAILABLE, "python_down", reason)
+            json_error(StatusCode::SERVICE_UNAVAILABLE, "app_down", reason)
         }
     };
     if bridge.phase() != Phase::Started {
-        return down("Python の処理が動いていません。アプリを開き直してください。");
+        return down("処理が動いていません。アプリを開き直してください。");
     }
 
     let mut headers: Vec<(String, String)> = parts
@@ -348,183 +317,6 @@ fn relay_blocking(shared: &Shared, parts: &axum::http::request::Parts, body: &[u
 }
 
 
-// ------------------------------------------------------------------
-// Rust へ移した区切り(docs/Rust移行台帳.md)
-// ------------------------------------------------------------------
-/// Python に「確かめだけ」を頼む印(`app/__init__.py` の `_register_rust_gate`)
-const RUST_GATE_HEADER: &str = "x-rust-gate";
-
-/// Rust の答えにも、Python(`_register_security` の `_headers`・`_apply_cache_policy`)と同じ頭を付ける
-fn flask_reply(status: u16, body: String) -> Response {
-    Response::builder()
-        .status(status)
-        .header(header::CONTENT_TYPE, "application/json")
-        .header("X-Content-Type-Options", "nosniff")
-        .header("X-Frame-Options", "SAMEORIGIN")
-        .header("Referrer-Policy", "no-referrer")
-        .header(header::CACHE_CONTROL, "no-store")
-        .header(header::PRAGMA, "no-cache")
-        .header(header::EXPIRES, "0")
-        .body(Body::from(body))
-        .unwrap_or_else(|_| json_error(StatusCode::INTERNAL_SERVER_ERROR, "bad_reply", "応答を組み立てられませんでした"))
-}
-
-/// 同じ要求に「確かめだけ」の印を付けたもの
-fn gate_parts(parts: &axum::http::request::Parts) -> axum::http::request::Parts {
-    let mut builder = axum::http::Request::builder().method(parts.method.clone()).uri(parts.uri.clone()).version(parts.version);
-    for (k, v) in &parts.headers {
-        builder = builder.header(k, v);
-    }
-    let mut out = builder.body(()).map(|r| r.into_parts().0).unwrap_or_else(|_| axum::http::Request::new(()).into_parts().0);
-    out.headers.insert(RUST_GATE_HEADER, axum::http::HeaderValue::from_static("1"));
-    out
-}
-
-/// 区切りを Rust で答える。Python に戻す設定なら、Python に渡す。
-/// 先に Python で確かめ(合言葉・譲ったタブ・権限・操作の記録)を通し、断られたらその答えを返す。
-/// `work` が None を返したら(Python と同じにできない入力)、Python に渡す
-fn rust_part(shared: &Shared, part: &str, parts: &axum::http::request::Parts, body: &[u8],
-             work: impl FnOnce(&axum::http::request::Parts, &[u8]) -> Option<Response>) -> Response {
-    rust_part_with(shared, part, parts, body, |parts, body, _context| work(parts, body))
-}
-
-/// `rust_part` と同じ。Python が確かめのときに教えたもの(`X-Rust-Context`)も渡す
-fn rust_part_with(shared: &Shared, part: &str, parts: &axum::http::request::Parts, body: &[u8],
-                  work: impl FnOnce(&axum::http::request::Parts, &[u8], &str) -> Option<Response>) -> Response {
-    // この exe の中だけで動くときは、確かめも答えも業務の処理(`pt_app`)が持つ
-    if shared.bridge.native() || !crate::switch::rust_on(part) {
-        return relay_blocking(shared, parts, body);
-    }
-    let checked = relay_blocking(shared, &gate_parts(parts), body);
-    if checked.status() != StatusCode::NO_CONTENT {
-        return checked;
-    }
-    let context = checked.headers().get("x-rust-context").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
-    match work(parts, body, &context) {
-        Some(reply) => reply,
-        None => relay_blocking(shared, parts, body),
-    }
-}
-
-async fn memo_api(State(shared): State<Shared>, request: Request) -> Response {
-    let (parts, body) = request.into_parts();
-    let Ok(body) = to_bytes(body, BODY_LIMIT).await else {
-        return json_error(StatusCode::PAYLOAD_TOO_LARGE, "too_large", crate::bridge::TOO_LARGE_MESSAGE);
-    };
-    tokio::task::spawn_blocking(move || rust_part(&shared, "業10", &parts, &body, memo_work))
-        .await
-        .unwrap_or_else(|_| json_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", "処理できませんでした"))
-}
-
-fn memo_work(parts: &axum::http::request::Parts, body: &[u8]) -> Option<Response> {
-    use pt_biz::memo_store as m;
-    let path = parts.uri.path().strip_prefix("/api/memo/")?;
-    let pieces: Vec<&str> = path.split('/').collect();
-    let content_type = parts.headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
-    let body = m::body_of(content_type, body)?;
-    let conn = match pt_biz::local_db::get_connection(&crate::switch::local_db_path()) {
-        Ok(c) => c,
-        Err(e) => {
-            crate::logs::info(&format!("メモ: 手元の DB を開けませんでした: {e}"));
-            return Some(json_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", "手元の DB を開けませんでした"));
-        }
-    };
-    let now = chrono::Local::now().naive_local();
-    let backup = |id: i64| crate::memo::read(&id.to_string());
-    match m::answer(&conn, parts.method.as_str(), &pieces, &body, &now, &backup) {
-        m::Reply::Python => None,
-        m::Reply::Json(status, value) => {
-            if status == 500 {
-                crate::logs::info(&format!("メモ: 思わぬエラー {} {}: {value}", parts.method, parts.uri.path()));
-            }
-            Some(flask_reply(status, m::flask_json(&value)))
-        }
-    }
-}
-
-// ------------------------------------------------------------------ 業8 倉庫連携
-/// まだ Python にある仕事(共有からの取り込み・送り始め)を頼む
-struct PythonHooks<'a>(&'a Bridge);
-
-impl pt_biz::warehouse_api::Hooks for PythonHooks<'_> {
-    fn catch_up(&self, wait: &str, force: bool) -> serde_json::Value {
-        self.0.ask("/api/_rust/catch-up", &json!({"wait": wait, "force": force}), CALL_WAIT).unwrap_or_else(|e| json!({"error": e}))
-    }
-    fn after_write(&self, note: bool) -> String {
-        self.0.ask("/api/_rust/after-write", &json!({"note": note}), CALL_WAIT).ok().and_then(|v| v["note"].as_str().map(str::to_string)).unwrap_or_default()
-    }
-}
-
-async fn warehouse_api(State(shared): State<Shared>, request: Request) -> Response {
-    let (parts, body) = request.into_parts();
-    let Ok(body) = to_bytes(body, BODY_LIMIT).await else {
-        return json_error(StatusCode::PAYLOAD_TOO_LARGE, "too_large", crate::bridge::TOO_LARGE_MESSAGE);
-    };
-    tokio::task::spawn_blocking(move || {
-        let bridge = shared.bridge.clone();
-        rust_part_with(&shared, "業8", &parts, &body, |parts, body, context| warehouse_work(&bridge, parts, body, context))
-    })
-    .await
-    .unwrap_or_else(|_| json_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", "処理できませんでした"))
-}
-
-fn local_db(what: &str) -> Result<pt_biz::Connection, Response> {
-    pt_biz::local_db::get_connection(&crate::switch::local_db_path()).map_err(|e| {
-        crate::logs::info(&format!("{what}: 手元の DB を開けませんでした: {e}"));
-        json_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", "手元の DB を開けませんでした")
-    })
-}
-
-fn warehouse_work(bridge: &Bridge, parts: &axum::http::request::Parts, body: &[u8], context: &str) -> Option<Response> {
-    use pt_biz::warehouse_api as w;
-    let ctx = w::Ctx::parse(context)?;
-    let pieces: Vec<String> = parts.uri.path().trim_start_matches('/').split('/').map(pt_biz::spec_sheet::decode_path).collect();
-    let pieces: Vec<&str> = pieces.iter().map(String::as_str).collect();
-    let content_type = parts.headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
-    let body = pt_biz::memo_store::body_of(content_type, body)?;
-    let query = pt_biz::pyurl::parse_query(parts.uri.query().unwrap_or(""));
-    let conn = match local_db("倉庫連携") {
-        Ok(c) => c,
-        Err(reply) => return Some(reply),
-    };
-    let now = chrono::Local::now().naive_local();
-    match w::answer(&conn, parts.method.as_str(), &pieces, &query, &body, &ctx, &PythonHooks(bridge), &now, &mut pt_biz::writeback::new_op_id) {
-        w::Reply::Python => None,
-        w::Reply::Json(status, value) => Some(flask_reply(status, pt_biz::memo_store::flask_json(&value))),
-    }
-}
-
-/// Python の残りの処理からの頼み(共有への送り・発注の登録・切断依頼)。答えには、出た記録を添える
-pub fn do_ask(what: &str, body: &serde_json::Value, tell: &dyn Fn(serde_json::Value)) -> serde_json::Value {
-    static GUARDS: std::sync::LazyLock<pt_biz::writeback::Guards> = std::sync::LazyLock::new(Default::default);
-    // **共有へ送るのは同時に1本だけ**(同じ PC の中で鍵を取り合わない)
-    static SENDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _one = matches!(what, "write_back" | "guards").then(|| SENDING.lock().unwrap_or_else(|e| e.into_inner()));
-    let (got, notes) = pt_biz::log::collect(|| {
-        let conn = pt_biz::local_db::get_connection(&crate::switch::local_db_path()).map_err(|e| format!("手元の DB を開けませんでした: {e}"))?;
-        match pt_biz::imports::ask(&conn, what, body, tell) {
-            Some(got) => got,
-            None => match pt_biz::lot_plans::ask(&conn, what, body, &mut pt_biz::writeback::new_op_id) {
-                Some(got) => got,
-                None => match pt_biz::fit_setting::ask(&conn, what, body, &mut pt_biz::writeback::new_op_id) {
-                    Some(got) => got,
-                    None => match pt_biz::master_admin::ask(&conn, what, body) {
-                        Some(got) => got,
-                        None => pt_biz::warehouse_api::ask(&conn, what, body, &GUARDS, &mut pt_biz::writeback::new_op_id),
-                    },
-                },
-            },
-        }
-    });
-    let mut out = got.unwrap_or_else(|e| {
-        crate::logs::info(&format!("頼まれた仕事({what})ができませんでした: {e}"));
-        json!({"error": e})
-    });
-    out["_log"] = serde_json::Value::Array(notes);
-    crate::logs::info(&format!("頼まれた仕事を済ませました: {what}"));
-    out
-}
-
 /// 包装仕様書を取りに行く係(プロセスに1つ)
 pub fn spec_fetcher() -> &'static pt_biz::spec_sheet::Fetcher {
     static ONE: std::sync::OnceLock<pt_biz::spec_sheet::Fetcher> = std::sync::OnceLock::new();
@@ -539,39 +331,6 @@ pub fn spec_fetcher() -> &'static pt_biz::spec_sheet::Fetcher {
             max_bytes: pt_biz::spec_sheet::MAX_BYTES,
         })
     })
-}
-
-async fn spec_api(State(shared): State<Shared>, request: Request) -> Response {
-    let (parts, body) = request.into_parts();
-    let Ok(body) = to_bytes(body, BODY_LIMIT).await else {
-        return json_error(StatusCode::PAYLOAD_TOO_LARGE, "too_large", crate::bridge::TOO_LARGE_MESSAGE);
-    };
-    tokio::task::spawn_blocking(move || rust_part(&shared, "業9", &parts, &body, spec_work))
-        .await
-        .unwrap_or_else(|_| json_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", "処理できませんでした"))
-}
-
-fn spec_work(parts: &axum::http::request::Parts, _body: &[u8]) -> Option<Response> {
-    use pt_biz::spec_sheet as s;
-    let (no, tail) = s::route_parts(parts.uri.path())?;
-    let no = s::decode_path(&no);
-    match s::answer(spec_fetcher(), parts.method.as_str(), &no, &tail) {
-        s::Reply::Python => None,
-        s::Reply::Json(status, value) => Some(flask_reply(status, pt_biz::memo_store::flask_json(&value))),
-        s::Reply::Image(bytes, content_type, no) => Response::builder()
-            .status(200)
-            .header(header::CONTENT_TYPE, content_type)
-            .header("X-Content-Type-Options", "nosniff")
-            .header("Content-Security-Policy", "default-src 'none'; sandbox")
-            .header("Content-Disposition", format!("inline; filename=\"{no}\""))
-            .header("X-Frame-Options", "SAMEORIGIN")
-            .header("Referrer-Policy", "no-referrer")
-            .header(header::CACHE_CONTROL, "no-store")
-            .header(header::PRAGMA, "no-cache")
-            .header(header::EXPIRES, "0")
-            .body(Body::from(bytes))
-            .ok(),
-    }
 }
 
 // ------------------------------------------------------------------
@@ -637,7 +396,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn 準備中は身元だけ答え_画面には起動していますを出す() {
-        let shell = Shell { kind: "browser", port: 5000, diagnostic: false };
+        let shell = Shell { kind: "browser", port: 5000 };
         let bridge = Bridge::new(std::path::PathBuf::from("/nowhere"), "secret".into(), shell);
         let router = router(Shared::new(bridge, Via::Browser(5000)));
         let ask = |path: &str| axum::http::Request::builder().uri(path).header("host", "127.0.0.1:5000").body(vec![]).unwrap();

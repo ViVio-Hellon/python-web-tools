@@ -61,8 +61,6 @@ pub struct Start {
     pub app_id: String,
     pub version: String,
     pub display_name: String,
-    /// Access の変換に使う Python(無ければ空)
-    pub pythons: Vec<Vec<String>>,
     pub fetcher: Option<&'static Fetcher>,
 }
 /// 始められない理由(理由・次の一手)
@@ -192,7 +190,7 @@ pub fn open(s: &Start) -> Result<Arc<App>, Stuck> {
     let db = s.db();
     let n = |k: &str, d: i64| s.conf["monitoring"][k].as_i64().unwrap_or(d);
     let conf = Conf { root: s.root.clone(), db: db.clone(), shared: sites.master(), local: s.local.clone(), app_id: s.app_id.clone(), version: s.version.clone(), display_name: s.display_name.clone(), token: s.token.clone(), port: s.port,
-                      health_poll_sec: n("health_poll_seconds", 15), job_poll_ms: n("job_poll_ms", 300), pythons: s.pythons.clone(), bridge: s.kind != "browser" };
+                      health_poll_sec: n("health_poll_seconds", 15), job_poll_ms: n("job_poll_ms", 300), bridge: s.kind != "browser" };
     let world = Arc::new(World::new(Arc::new(Syncer::new(sites.clone(), revs.clone())), db.clone(), who.clone(), s.fetcher, false));
     let admin_default = env("PACKAGING_TOOL_ADMIN_PASSWORD").unwrap_or_else(|| OWN["admin"].as_str().unwrap_or("").into());
     let hub = Hub { settings, floor_plan: db.with_file_name(fp::FILE), who, revs, admin_default, world };

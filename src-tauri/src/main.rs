@@ -1,13 +1,13 @@
 //! 梱包資材総合ツールの exe(窓の側)。VER4.10.0 から入口はこの exe 1つ(連携契約 v1)
 //!
 //! ```text
-//! PackagingTool.exe              窓(WebView) ──app://localhost/──▶ pt-core の振り分け ─▶ Python(bridge.py)
+//! PackagingTool.exe              窓(WebView) ──app://localhost/──▶ pt-core の振り分け ─▶ 業務の処理(pt-app)
 //! PackagingTool.exe --browser    ブラウザ版。127.0.0.1(OS が選んだポート)──▶ 同じ振り分け
 //! PackagingTool.exe --status / --stop / --check   状態・停止・診断(窓を出さない)
 //! ```
 //!
 //! ここが持つのは**窓まわりだけ**: 窓・終了の確認(× で訊く窓)・帳票の窓・社内サイトを既定の
-//! ブラウザで開く。引数の読み方・起動と停止・連携契約の通知・Python との通り道・要求の振り分けは
+//! ブラウザで開く。引数の読み方・起動と停止・連携契約の通知・要求の振り分けは
 //! `core/`(窓と関係なく試験できる)。
 //!
 //! 窓はポートを開かない。画面(WebView)は独自の宛先 `app://localhost/`(Windows では
@@ -28,7 +28,7 @@ use pt_core::bridge::Bridge;
 use pt_core::cli::{self, DesktopStart};
 use pt_core::{config, control, logs, router};
 
-/// 画面の宛先の名前。Python 側の `app_config.BRIDGE_HOSTS` と揃える
+/// 画面の宛先の名前
 const SCHEME: &str = "app";
 const TITLE: &str = "梱包資材総合ツール";
 
@@ -174,8 +174,8 @@ fn confirm_close(app: AppHandle, bridge: Arc<Bridge>) {
                     CONFIRMING.store(false, Ordering::SeqCst);
                 }
             }
-            // 200: Python が「終わってよい」を知らせてくる。来なくても少し待って終える
-            // それ以外(Python が居ない等): そのまま終える
+            // 200: 業務の処理が「終わってよい」を知らせてくる。来なくても少し待って終える
+            // それ以外(始まっていない等): そのまま終える
             _ => exit_soon(app),
         }
     });
@@ -255,7 +255,7 @@ fn run_window(start: DesktopStart) -> i32 {
             let handle = app.handle().clone();
             control::set_exit_hook(move |code| handle.exit(code));
 
-            // 窓を先に出す(「起動しています」)。Python は別のスレッドで起こす
+            // 窓を先に出す(「起動しています」)。業務の処理は別のスレッドで起こす
             with_webview2_env(WebviewWindowBuilder::new(app, "main", WebviewUrl::External(app_url("/"))))
                 .title(TITLE)
                 .inner_size(1440.0, 900.0)
@@ -267,13 +267,7 @@ fn run_window(start: DesktopStart) -> i32 {
                 // アプリの外のページは窓の中で開かない(既定のブラウザへ)
                 .on_navigation(is_app_url)
                 .build()?;
-            let handle = app.handle().clone();
-            cli::start_python(&for_setup, move || {
-                // 理由の画面を出す(読み直すと、振り分けが失敗の画面を返す)
-                if let Some(window) = handle.get_webview_window("main") {
-                    let _ = window.eval("location.reload()");
-                }
-            });
+            cli::start_app(&for_setup);
             Ok(())
         })
         .build(tauri::generate_context!());

@@ -5,7 +5,7 @@
 //! --browser           ブラウザ版。127.0.0.1 の、OS が選んだポートで待ち受ける
 //!   --launcher-protocol 1   ランチャー管理下。標準出力に通知(JSON Lines)を書き、ブラウザも
 //!                           エラーの窓も自分で出さない
-//!   --diagnostic            3機能とも細かいログまで残す
+//!   --diagnostic            受けるだけ(細かいログは、ふだんから残している)
 //!   --console               経過を呼び出し元のコンソールに書く(start.bat)
 //! --status [--text]   状態。0 = 使える / 2 = 準備中 / 1 = 動いていない
 //! --stop [--force]    停止。0 = 止めた / 3 = 処理中・未保存なので止めない / 1 = 止められない
@@ -14,7 +14,6 @@
 //! ```
 
 use std::fs::File;
-use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -30,7 +29,7 @@ use crate::{config, instance, legacy, logs, process, web};
 const REUSE_WAIT: Duration = Duration::from_secs(180);
 /// 起動できなかった理由の画面が、だれにも見られなくなってから終わるまで
 const FAILED_QUIET_SECS: u64 = 120;
-/// Python に「止めてよいか」を訊いて待つ上限
+/// 「止めてよいか」を訊いて待つ上限
 const JUDGE_WAIT: Duration = Duration::from_secs(10);
 
 /// 窓の動かし方(Tauri の側が持つ)
@@ -70,10 +69,10 @@ pub fn run(args: &[String], desktop: Option<Desktop>) -> i32 {
         return check();
     }
     if has("--browser") {
-        return run_browser(has("--diagnostic"));
+        return run_browser();
     }
     match desktop {
-        Some(window) => run_desktop(has("--diagnostic"), window),
+        Some(window) => run_desktop(window),
         None => {
             control::emit_error("desktop", "internal", "この実行ファイルは窓を持っていません");
             1
@@ -190,21 +189,21 @@ fn open_browser(url: &str) {
 // ------------------------------------------------------------------
 // 起動
 // ------------------------------------------------------------------
-fn begin(mode: &'static str, port: u16, diagnostic: bool) -> Arc<Bridge> {
+fn begin(mode: &'static str, port: u16) -> Arc<Bridge> {
     logs::info(&format!(
         "起動: {mode} {}{} 本体 {}",
         config::version(),
         if control::launcher() { "(ランチャー管理下)" } else { "" },
         config::app_root().display()
     ));
-    let shell = Shell { kind: mode, port, diagnostic };
+    let shell = Shell { kind: mode, port };
     let bridge = Bridge::new(config::app_root().to_path_buf(), bridge::new_token(), shell);
     let judge = bridge.clone();
     control::begin(mode, move |force| may_stop(&judge, force));
     bridge
 }
 
-/// 止めてよいか。**決めるのは Python**(`app/routes/control.py`)
+/// 止めてよいか。**決めるのは業務の処理**(`pt_app::control`)
 fn may_stop(bridge: &Bridge, force: bool) -> Answer {
     let go = || Answer::new(0, "終了します");
     if bridge.phase() != Phase::Started {
@@ -221,7 +220,7 @@ fn may_stop(bridge: &Bridge, force: bool) -> Answer {
         }
         Err(e) if e == "HTTP 503" => go(), // 本体を組み立てている途中(待機画面が答えている)
         Err(e) => {
-            logs::info(&format!("止めてよいかを Python に訊けませんでした: {e}"));
+            logs::info(&format!("止めてよいかを訊けませんでした: {e}"));
             if !force {
                 Answer::new(1, "処理が答えないので、止めてよいか確かめられません。少し待ってからもう一度止めてください")
             } else if control::admin_stop() {
@@ -233,9 +232,8 @@ fn may_stop(bridge: &Bridge, force: bool) -> Answer {
     }
 }
 
-/// Python の知らせを受ける。`lost` は、動いていた Python が居なくなったときの画面の出し方
-fn listen(mode: &'static str, bridge: &Arc<Bridge>, lost: impl Fn() + Send + Sync + 'static) {
-    let asked = Arc::downgrade(bridge);
+/// 業務の処理からの知らせを受ける
+fn listen(mode: &'static str, bridge: &Bridge) {
     bridge.set_on_event(move |event| match event {
         Event::Stage(text) => control::set_stage(&text),
         Event::Ready => {
@@ -265,25 +263,10 @@ fn listen(mode: &'static str, bridge: &Arc<Bridge>, lost: impl Fn() + Send + Syn
             control::request_exit(0);
         }
         Event::Quit => control::request_exit(0),
-        Event::Ask(number, what, body) => {
-            // 頼みは別のスレッドで(Python の知らせを読む所を止めない)
-            if let Some(bridge) = asked.upgrade() {
-                std::thread::spawn(move || bridge.answer(number, &crate::router::do_ask(&what, &body, &|v| bridge.tell_progress(number, &v))));
-            }
-        }
-        Event::SpecPrefetch(no) => {
-            crate::router::spec_fetcher().prefetch(&no);
-        }
-        Event::Lost if control::exiting() => {}
-        Event::Lost => {
-            logs::info("Python が途中で居なくなりました");
-            control::set_failed("処理が途中で止まりました。開き直してください");
-            lost();
-        }
     });
 }
 
-fn run_browser(diagnostic: bool) -> i32 {
+fn run_browser() -> i32 {
     let _lock = match enter("browser") {
         Entry::Go(lock) => lock,
         Entry::Done(code) => return code,
@@ -304,7 +287,7 @@ fn run_browser(diagnostic: bool) -> i32 {
         }
     };
     let url = format!("http://127.0.0.1:{port}/");
-    let bridge = begin("browser", port, diagnostic);
+    let bridge = begin("browser", port);
     control::set_url(&url);
     logs::info(&format!("待ち受けを始めました: {url}"));
 
@@ -312,8 +295,7 @@ fn run_browser(diagnostic: bool) -> i32 {
     control::set_exit_hook(move |_| {
         let _ = tell_stop.send(true);
     });
-    // 居なくなったら、ブラウザ版は終わる(画面には「通信できません」が出る。残ると次の起動の邪魔になる)
-    listen("browser", &bridge, || control::request_exit(1));
+    listen("browser", &bridge);
     let starter = bridge.clone();
     thread::spawn(move || starter.start());
 
@@ -340,31 +322,30 @@ fn run_browser(diagnostic: bool) -> i32 {
     control::exit_code()
 }
 
-fn run_desktop(diagnostic: bool, window: Desktop) -> i32 {
+fn run_desktop(window: Desktop) -> i32 {
     let (_lock, second) = match enter("desktop") {
         Entry::Go(lock) => (Some(lock), false),
         Entry::Done(code) => return code,
         Entry::Second => (None, true),
     };
     let bridge = if second {
-        Bridge::new(config::app_root().to_path_buf(), String::new(), Shell { kind: "desktop", port: 0, diagnostic })
+        Bridge::new(config::app_root().to_path_buf(), String::new(), Shell { kind: "desktop", port: 0 })
     } else {
-        begin("desktop", 0, diagnostic)
+        begin("desktop", 0)
     };
     let router = router::router(Shared::new(bridge.clone(), Via::Window));
     window(DesktopStart { bridge, router, second })
 }
 
-/// 窓の側から呼ぶ: 知らせの受け方を登録して、Python を起こす
-pub fn start_python(bridge: &Arc<Bridge>, lost: impl Fn() + Send + Sync + 'static) {
-    listen("desktop", bridge, lost);
+/// 窓の側から呼ぶ: 知らせの受け方を登録して、業務の処理を起こす
+pub fn start_app(bridge: &Arc<Bridge>) {
+    listen("desktop", bridge);
     let starter = bridge.clone();
     thread::spawn(move || starter.start());
 }
 
 /// 窓の側から呼ぶ: 終わるときの片付け
 pub fn close(bridge: &Bridge) -> i32 {
-    // 標準入力を閉じて Python に終わってもらう。終わらなければ止める
     bridge.shutdown(Duration::from_secs(8));
     control::finish();
     control::exit_code()
@@ -385,64 +366,7 @@ fn stop(force: bool) -> (String, i32) {
 fn check() -> i32 {
     control::out_line(&format!("外枠: {} {}", config::display_name(), config::version()));
     control::out_line(&format!("本体: {}", config::app_root().display()));
-    if crate::switch::native() {
-        let (lines, ok) = pt_app::boot::check(&crate::native::start_of("", &Shell { kind: "desktop", port: 0, diagnostic: false }));
-        lines.iter().for_each(|l| control::out_line(l));
-        return i32::from(!ok);
-    }
-    match python("start_app.py", &["--check"], Duration::from_secs(120)) {
-        Some((text, code)) => {
-            control::out_line(text.trim_end());
-            code
-        }
-        None => {
-            control::out_line("[エラー] Python が見つかりません(または起動できません)。");
-            control::out_line("https://www.python.org/downloads/ から入れ、最初の画面で「Add python.exe to PATH」に必ずチェックを入れてください。");
-            1
-        }
-    }
-}
-
-/// アプリの Python を1つ動かして、出力と終了コードを受け取る。Python が無ければ `None`
-fn python(script: &str, args: &[&str], limit: Duration) -> Option<(String, i32)> {
-    use std::io::Read;
-    for (program, first) in bridge::python_candidates() {
-        let mut command = Command::new(&program);
-        command
-            .args(first)
-            .arg(config::app_root().join(script))
-            .args(args)
-            .current_dir(std::env::temp_dir())
-            .env("PYTHONIOENCODING", "utf-8")
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        #[cfg(windows)]
-        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // 窓を出さない
-        let Ok(mut child) = command.spawn() else { continue };
-        let mut out = child.stdout.take()?;
-        let reader = thread::spawn(move || {
-            let mut bytes = Vec::new();
-            let _ = out.read_to_end(&mut bytes);
-            String::from_utf8_lossy(&bytes).replace('\r', "")
-        });
-        let end = Instant::now() + limit;
-        let code = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status.code().unwrap_or(1),
-                _ if Instant::now() > end => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Some((format!("{script} が終わりません"), 1));
-                }
-                _ => thread::sleep(Duration::from_millis(50)),
-            }
-        };
-        let text = reader.join().unwrap_or_default();
-        if text.trim().is_empty() && code != 0 {
-            continue; // Microsoft Store へ案内するだけの代役(何も言わずに終わる)
-        }
-        return Some((text, code));
-    }
-    None
+    let (lines, ok) = pt_app::boot::check(&crate::native::start_of("", &Shell { kind: "desktop", port: 0 }));
+    lines.iter().for_each(|l| control::out_line(l));
+    i32::from(!ok)
 }

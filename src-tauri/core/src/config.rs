@@ -1,5 +1,5 @@
 //! アプリの置き場所・固有値(config/app.json)・この端末のローカル領域。
-//! 決め方は Python の `packaging_tool/app_config.py` と同じ。
+//! 決め方は 4.10 までの Python 版と同じ(置き場所を変えない)。
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -10,7 +10,7 @@ fn env_text(name: &str) -> Option<String> {
     std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }
 
-/// アプリ一式のフォルダ(`bridge.py` がある所)。
+/// アプリ一式のフォルダ(`config/app.json` がある所)。
 ///
 /// 配るときは exe をフォルダの直下に置く。開発中は `src-tauri/target/...` から
 /// 動くので、上へたどって探す。`PACKAGING_TOOL_ROOT` で指定もできる。
@@ -25,7 +25,7 @@ pub fn app_root() -> &'static Path {
         let mut dir = start.clone();
         // 新しい cargo は試験の実行ファイルを target/debug/build/<名前>/<印>/out の下に置く
         for _ in 0..12 {
-            if dir.join("bridge.py").is_file() {
+            if dir.join("config").join("app.json").is_file() {
                 return dir;
             }
             match dir.parent() {
@@ -71,7 +71,7 @@ pub fn version_set() -> String {
     format!("app={}", version())
 }
 
-/// この端末のローカル領域(Python の `app_config.local_root()` と同じ決め方)
+/// この端末のローカル領域
 pub fn local_root() -> PathBuf {
     if let Some(dir) = env_text("PACKAGING_TOOL_LOCAL_DIR") {
         return PathBuf::from(dir);
@@ -94,7 +94,7 @@ pub fn runtime_dir() -> PathBuf {
     dir
 }
 
-/// 起動できないときに案内するログの場所(Python が答えられないとき用)
+/// 起動できないときに案内するログの場所
 pub fn log_hint() -> String {
     local_root().join("logs").display().to_string()
 }
@@ -106,7 +106,7 @@ mod tests {
     #[test]
     fn 本物の設定を読む() {
         // 試験はリポジトリの中で動くので、上へたどって本物の設定を読む
-        assert!(app_root().join("bridge.py").is_file(), "{}", app_root().display());
+        assert!(app_root().join("config").join("app.json").is_file(), "{}", app_root().display());
         assert_eq!(app_id(), "nlm.packaging-tool");
         assert!(version().contains('.'));
         assert_eq!(version_set(), format!("app={}", version()));

@@ -13,11 +13,9 @@ fn s(v: &J) -> &str {
     v.as_str().unwrap_or("")
 }
 
-/// 既定の管理パスワード(見本にもコードにも書かない。Python の設定から読む)
+/// 既定の管理パスワードの代わり(本物は書かない。見本では「<既定>」と伏せてある)
 fn default_password() -> String {
-    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packaging_tool/config.py")).unwrap();
-    let line = text.lines().find(|l| l.contains("os.environ.get(\"PACKAGING_TOOL_ADMIN_PASSWORD\"")).unwrap();
-    line.rsplit('"').nth(1).unwrap().to_string()
+    "test-default".into()
 }
 
 fn temp(name: &str) -> PathBuf {

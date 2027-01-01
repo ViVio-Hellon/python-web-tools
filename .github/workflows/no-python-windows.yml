@@ -1,0 +1,283 @@
+# Python なしの版を作り、Python の無い Windows で確かめる
+#
+# 成果物:
+#   PackagingTool-NoPython        … 配る形の一式(展開すると「資材ツール」フォルダ)
+#   PackagingTool-NoPython-trial  … 「試しに起動.bat」入り(設定とデータは写しを使い、共有に書かない)
+#
+# 仕事:
+#   build      … Rust の試験(前の版が作った見本との照合を含む)・exe・配る zip(中身の過不足を確かめる)
+#   old        … 前の版(4.9.10。Python)を本当に動かし、引き継ぎの材料と Access の答えを作る。ここだけ Python を使う
+#   no-python  … Python を消した Windows に一式だけを置いて、起動・画面の操作・連携契約・引き継ぎを確かめる
+name: Python なしの版(Windows)
+
+on:
+  push:
+    branches: [rust-only]
+  workflow_dispatch:
+
+env:
+  PACKAGING_TOOL_QUIET: "1"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: リポジトリの決まり・画面の JS の試験
+        run: |
+          node tests/windows/repo.mjs
+          if ($LASTEXITCODE) { exit 1 }
+          foreach ($f in Get-ChildItem tests/screen_js/*.mjs) {
+            node $f.FullName
+            if ($LASTEXITCODE) { exit 1 }
+          }
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Rust の試験
+        working-directory: src-tauri
+        run: cargo test --release --workspace
+
+      - name: exe を作る
+        working-directory: src-tauri
+        run: |
+          cargo build --release
+          if ($LASTEXITCODE) { exit 1 }
+          cargo build --release -p pt-biz --bin pt_access
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: 配る zip を作り、中身がそろっているか確かめる
+        run: |
+          $v = (Get-Content config/app.json -Raw | ConvertFrom-Json).version
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make_dist.ps1 -Exe src-tauri/target/release/PackagingTool.exe -Out "$env:RUNNER_TEMP\dist\PackagingTool_NoPython_VER$v" -Zip
+          if ($LASTEXITCODE) { exit 1 }
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check_dist.ps1 -Zip "$env:RUNNER_TEMP\dist\PackagingTool_NoPython_VER$v.zip" -Exe src-tauri/target/release/PackagingTool.exe
+          if ($LASTEXITCODE) { exit 1 }
+          Remove-Item "$env:RUNNER_TEMP\dist\PackagingTool_NoPython_VER$v.zip"
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/make_trial.ps1 -Exe src-tauri/target/release/PackagingTool.exe -Out "$env:RUNNER_TEMP\trial"
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\parts" | Out-Null
+          Copy-Item src-tauri/target/release/PackagingTool.exe, src-tauri/target/release/pt_access.exe "$env:RUNNER_TEMP\parts"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PackagingTool-NoPython
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PackagingTool-NoPython-trial
+          path: ${{ runner.temp }}/trial
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: test-parts
+          path: ${{ runner.temp }}/parts
+          if-no-files-found: error
+          retention-days: 5
+
+  old:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: new
+
+      # 前の版(Python だけで動く最後の版 4.9.10)
+      - uses: actions/checkout@v5
+        with:
+          ref: 73d98f31adf62e3b5e09691f8b6b115f1f0f42f9
+          path: old
+
+      # 材料を作る道具(既定のブランチにある)
+      - uses: actions/checkout@v5
+        with:
+          ref: claude/inventory-data-import-x3wedf
+          path: tools-src
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: test-parts
+          path: parts
+
+      - name: 前の版を動かして、引き継ぐデータを作る
+        run: |
+          python -m pip install -r old/requirements.txt pyodbc
+          if ($LASTEXITCODE) { exit 1 }
+          python tools-src/tools/carry_data.py --app old --home C:\pt_carry
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: 前の版が動いたままの PC で、この版を起動・停止する
+        env:
+          PT_ROOT: ${{ github.workspace }}\new
+        run: node new/tests/windows/swap.mjs --exe parts/PackagingTool.exe --app old --python python
+
+      - name: Access の部品(ACE)を入れる(試験用。配らない)
+        run: |
+          Invoke-WebRequest -Uri https://download.microsoft.com/download/3/5/C/35C84C36-661A-44E6-9324-8786B8DBE231/accessdatabaseengine_X64.exe -OutFile $env:RUNNER_TEMP\ace.exe
+          $p = Start-Process -FilePath $env:RUNNER_TEMP\ace.exe -ArgumentList '/quiet' -Wait -PassThru
+          if ($p.ExitCode) { "exit $($p.ExitCode)"; exit 1 }
+
+      - name: 試験用の Access と、前の版が読んだ答えを作る
+        run: python tools-src/tools/access_compare.py --save C:\pt_carry\access
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: carry
+          path: C:\pt_carry
+          if-no-files-found: error
+          retention-days: 5
+
+  no-python:
+    needs: [build, old]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      # 試験のスクリプトだけを使う(exe とアプリは下の一式のもの)
+      - uses: actions/checkout@v5
+        with:
+          path: src
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: 試験用のブラウザを入れる(配らない)
+        run: |
+          New-Item -ItemType Directory C:\pw | Out-Null
+          Push-Location C:\pw
+          npm init -y | Out-Null
+          npm install playwright
+          if ($LASTEXITCODE) { exit 1 }
+          npx playwright install chromium
+          if ($LASTEXITCODE) { exit 1 }
+          Pop-Location
+
+      - name: この Windows から Python を消す
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File src/tests/windows/remove_python.ps1
+          if ($LASTEXITCODE) { exit 1 }
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: PackagingTool-NoPython
+          path: C:\dist
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: PackagingTool-NoPython-trial
+          path: C:\trial
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: test-parts
+          path: C:\parts
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: carry
+          path: C:\pt_carry
+
+      - name: 落とした一式の中身がそろっている
+        run: |
+          $dir = (Get-ChildItem C:\dist -Directory).FullName
+          "PT_DIR=$dir\資材ツール" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "PT_EXE=$dir\資材ツール\梱包資材総合ツール.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "PT_PLAYWRIGHT=C:\pw" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          powershell -NoProfile -ExecutionPolicy Bypass -File src/scripts/check_dist.ps1 -Folder $dir -Exe C:\parts\PackagingTool.exe
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: 窓の起動・停止(ポートを開かない・何も残らない)
+        if: success() || failure()
+        run: node src/tests/windows/desktop.mjs --dir $env:PT_DIR
+
+      - name: ブラウザ版の全部の画面と操作
+        if: success() || failure()
+        run: node src/tests/windows/browser.mjs --exe $env:PT_EXE
+
+      - name: メモの未送信の変更を失わない
+        if: success() || failure()
+        run: node src/tests/windows/memo.mjs --exe $env:PT_EXE
+
+      - name: 前の版(4.9.10)のデータを引き継ぐ
+        if: success() || failure()
+        run: node --no-warnings src/tests/windows/carry.mjs --exe $env:PT_EXE --home C:\pt_carry
+
+      - name: 試しの一式が写しだけで起動・停止できる
+        if: success() || failure()
+        run: node src/tests/windows/trial.mjs --trial C:\trial
+
+      - name: 標準出力がパイプと bat で取れる(契約 2・8)
+        if: success() || failure()
+        env:
+          PACKAGING_TOOL_LOCAL_DIR: ${{ runner.temp }}\probe
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File src/contract/stdout_probe.ps1 -Dir $env:PT_DIR
+          exit $LASTEXITCODE
+
+      - name: 連携契約 v1 の確認(デスクトップ版・ブラウザ版)
+        if: success() || failure()
+        env:
+          PACKAGING_TOOL_LOCAL_DIR: ${{ runner.temp }}\contract
+          LOCALAPPDATA: ${{ runner.temp }}\contract-local
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File src/contract/contract_check.ps1 -Exe $env:PT_EXE -AppId nlm.packaging-tool -Strict
+          exit $LASTEXITCODE
+
+      - name: ready のすぐあとの --status が 0 か
+        if: success() || failure()
+        env:
+          PACKAGING_TOOL_LOCAL_DIR: ${{ runner.temp }}\readycheck
+          LOCALAPPDATA: ${{ runner.temp }}\readycheck-local
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File src/tools/ready_status_check.ps1 -Exe $env:PT_EXE -Rounds 3
+          exit $LASTEXITCODE
+
+      - name: Access の部品が無い PC では、理由を言って断る
+        if: success() || failure()
+        run: |
+          C:\parts\pt_access.exe "C:\pt_carry\access\試し.accdb" "$env:RUNNER_TEMP\no.sqlite3"
+          if ($LASTEXITCODE -ne 1) { exit 1 }
+          exit 0
+
+      - name: Access の部品(ACE)を入れる(試験用。配らない)
+        id: ace
+        if: success() || failure()
+        run: |
+          Invoke-WebRequest -Uri https://download.microsoft.com/download/3/5/C/35C84C36-661A-44E6-9324-8786B8DBE231/accessdatabaseengine_X64.exe -OutFile $env:RUNNER_TEMP\ace.exe
+          $p = Start-Process -FilePath $env:RUNNER_TEMP\ace.exe -ArgumentList '/quiet' -Wait -PassThru
+          if ($p.ExitCode) { "exit $($p.ExitCode)"; exit 1 }
+
+      - name: Access の読み取り(前の版が読んだ答えと照合)
+        if: (success() || failure()) && steps.ace.outcome == 'success'
+        run: node --no-warnings src/tests/windows/access.mjs --bin C:\parts\pt_access.exe --dir C:\pt_carry\access
+
+      - name: 最後まで Python は無かった
+        if: success() || failure()
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File src/tests/windows/remove_python.ps1 -CheckOnly
+          exit $LASTEXITCODE

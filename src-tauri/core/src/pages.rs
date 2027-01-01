@@ -1,5 +1,5 @@
-//! 外枠が自分で出す画面。**Python がまだ居ない / 居なくなった**ときだけ使う。
-//! ふだんの画面(待機画面も含む)は Python が返す。
+//! 外枠が自分で出す画面。**業務の処理がまだ居ない**ときだけ使う。
+//! ふだんの画面(待機画面も含む)は業務の処理が返す。
 
 use crate::bridge::Failure;
 
@@ -25,8 +25,8 @@ const STYLE: &str = r#"
  button{font:inherit;padding:8px 18px;margin-top:16px;cursor:pointer}
 "#;
 
-/// Python が「受け付け始めた」と言う前の、ほんの一瞬に出す画面。
-/// 1秒ごとに読み直し、Python の待機画面(段と進み具合が出る)へ移る。
+/// 受け付けが始まる前の、ほんの一瞬に出す画面。
+/// 1秒ごとに読み直し、待機画面(段と進み具合が出る)へ移る。
 pub fn starting() -> String {
     format!(
         r#"<!doctype html><html lang="ja"><head><meta charset="utf-8">
@@ -53,19 +53,11 @@ pub fn moving_to(target: &str) -> String {
 }
 
 /// 起動できなかった / 途中で止まった。**次に何をすればよいか**まで出す。
-pub fn failure(failure: Option<&Failure>, python: Option<&str>, stderr: &[String], log_hint: &str) -> String {
-    let (message, hint, log_dir) = match failure {
-        Some(f) => (f.message.clone(), f.hint.clone(), f.log_dir.clone()),
-        None => (
-            "Python の処理が止まりました".to_string(),
-            "もう一度起動してください。続けて起きるときは、下の「最後の出力」と\
-             ログを担当に送ってください。"
-                .to_string(),
-            String::new(),
-        ),
+pub fn failure(failure: Option<&Failure>, log_hint: &str) -> String {
+    let (message, hint) = match failure {
+        Some(f) => (f.message.clone(), f.hint.clone()),
+        None => ("処理が止まりました".to_string(), "もう一度起動してください。続けて起きるときは、ログを担当に送ってください。".to_string()),
     };
-    let log_dir = if log_dir.is_empty() { log_hint.to_string() } else { log_dir };
-    let tail = stderr.iter().rev().take(25).rev().cloned().collect::<Vec<_>>().join("\n");
     format!(
         r#"<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>起動できませんでした</title>
 <style>{STYLE}</style></head><body><main class="box">
@@ -73,19 +65,11 @@ pub fn failure(failure: Option<&Failure>, python: Option<&str>, stderr: &[String
 <p>{message}</p>
 {hint}
 <dt>ログの場所</dt><p><code>{log_dir}</code></p>
-{python}
-{tail}
 <button type="button" onclick="location.reload()">もう一度試す</button>
 </main></body></html>"#,
         message = escape(&message),
         hint = if hint.is_empty() { String::new() } else { format!(r#"<div class="hint">{}</div>"#, escape(&hint)) },
-        log_dir = escape(if log_dir.is_empty() { "(分かりません)" } else { &log_dir }),
-        python = python.map_or(String::new(), |p| format!("<dt>使った Python</dt><p><code>{}</code></p>", escape(if p.is_empty() { "(見つかっていません)" } else { p }))),
-        tail = if tail.is_empty() {
-            String::new()
-        } else {
-            format!("<dt>最後の出力</dt><pre>{}</pre>", escape(&tail))
-        },
+        log_dir = escape(log_hint),
     )
 }
 
@@ -94,14 +78,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn 理由と次の一手と出力が出て_タグは無害化される() {
-        let f = Failure { message: "<b>だめ</b>".into(), hint: "pip で入れる".into(), log_dir: "C:\\logs".into(), code: String::new() };
-        let html = failure(Some(&f), Some("python.exe"), &["Traceback <x>".into()], "");
+    fn 理由と次の一手が出て_タグは無害化される() {
+        let f = Failure { message: "<b>だめ</b>".into(), hint: "置き場所を確かめる".into(), code: String::new() };
+        let html = failure(Some(&f), "C:\\logs");
         assert!(html.contains("&lt;b&gt;だめ&lt;/b&gt;"));
-        assert!(html.contains("pip で入れる"));
+        assert!(html.contains("置き場所を確かめる"));
         assert!(html.contains("C:\\logs"));
-        assert!(html.contains("Traceback &lt;x&gt;"));
-        assert!(html.contains("python.exe"));
     }
 
     #[test]
@@ -115,9 +97,8 @@ mod tests {
 
     #[test]
     fn 理由が無ければ止まったと言う() {
-        let html = failure(None, Some(""), &[], "D:\\ログ");
+        let html = failure(None, "D:\\ログ");
         assert!(html.contains("止まりました"));
         assert!(html.contains("D:\\ログ"));
-        assert!(html.contains("見つかっていません"));
     }
 }

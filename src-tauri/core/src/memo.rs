@@ -3,9 +3,8 @@
 //! 現場の決め:「メモの未送信の変更は、打っている途中で --stop --force・Python が落ちたとき・PC の電源が
 //! 切れたとき(最後の約1秒は除く)・ポートが変わったときにも失わない」。
 //!
-//! 画面は打つたびに控えを送る(`app/static/js/views/memo.js`)。外枠はそれを Python へ渡さずに、ここで
-//! 受けてファイルに書く。Python が落ちていても、止められている途中でも書ける。置き場所と形は Python の
-//! `packaging_tool/memo_backup.py` と同じ(Python だけで動かす試験・開発ではそちらが書く)。
+//! 画面は打つたびに控えを送る(`app/static/js/views/memo.js`)。外枠はそれを業務の処理へ渡さずに、ここで
+//! 受けてファイルに書く。止められている途中でも書ける。置き場所と形は前の版(Python)と同じ。
 //!
 //! ```text
 //! %LOCALAPPDATA%\PackagingTool\data\memo_backup\<シートID>.json   {"rev": 12, "ops": [...], "at": 1767000000000}

@@ -18,7 +18,6 @@ use crate::world::{ACTION, PAGE};
 use crate::drawing::{Drawing, PALLETS, SHELVES};
 use crate::hub::Hub;
 use crate::jobs::Jobs;
-use pt_biz::table_bring::Converter;
 use crate::page::{static_url, Pages};
 use crate::routes;
 use crate::screens::{hex, Idle, Screens, HEADER};
@@ -55,8 +54,6 @@ pub struct Conf {
     pub port: u16,
     pub health_poll_sec: i64,
     pub job_poll_ms: i64,
-    /// Access の変換に使う Python(試す順)
-    pub pythons: Vec<Vec<String>>,
     /// 窓(外枠の中だけの宛先)からも受けるか
     pub bridge: bool,
 }
@@ -151,7 +148,7 @@ impl App {
         let folder = crate::selection_log::folder(&conf.local);
         desk.ulog.sink = Some(Box::new(move |l| crate::selection_log::append(&folder, l)));
         let jobs = Jobs::new(conf.local.join("cache").join("jobs.json"), hub.world.inline);
-        let bring = pt_biz::table_bring::Tool::new(Converter { bundled: conf.root.join("vendor").join("accdb_converter"), pythons: conf.pythons.clone() });
+        let bring = pt_biz::table_bring::Tool::default();
         Ok(App { fit: Default::default(), remote: Default::default(), stopper: Default::default(), bring, log_file: Default::default(), jobs, status: Status::default(), dist_problem: Mutex::default(), conf, hub, live: RwLock::new(live), desk: Mutex::new(desk), maps: Mutex::default(), unsaved: Default::default(), screens: Screens::default(), idle: Idle::default(), stall: Default::default(), resolver, startup, started: Instant::now(), refs: RefMaker::default(), pages, writing: Mutex::new(()), writer: Mutex::new(String::new()) })
     }
     pub fn note_unsaved(&self, m: &Maps) {

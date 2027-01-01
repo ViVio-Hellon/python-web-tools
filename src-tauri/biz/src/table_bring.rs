@@ -45,7 +45,6 @@ const STOCK_KEYS: [&str; 3] = ["幅", "丈", "位置"];
 const KEEPS: &str = "このツールの受入・払出で入った在庫の行(位置のある行)は残します(Access には届いていないため)";
 
 const ACCESS_SUFFIXES: [&str; 2] = ["accdb", "mdb"];
-const CONVERTER_FILES: [&str; 2] = ["engine.py", "writers.py"];
 const CONVERT_TIMEOUT: Duration = Duration::from_secs(600);
 const UPLOAD_LIMIT: u64 = 1024 * 1024 * 1024;
 const SQLITE_INSIDE: &str = "中身は sqlite3";
@@ -112,15 +111,6 @@ pub struct Tool {
     progress: Mutex<Progress>,
     cache: Mutex<HashMap<String, Cached>>,
     children: Mutex<Vec<Arc<Mutex<Child>>>>,
-    how: Converter,
-}
-/// Access の読み方
-#[derive(Default, Clone)]
-pub struct Converter {
-    /// 同梱の変換ツールのフォルダ
-    pub bundled: PathBuf,
-    /// 使う Python(試す順)。空なら Python を使わず、cscript → ADODB → ACE で読む
-    pub pythons: Vec<Vec<String>>,
 }
 /// 呼ぶ側が決めるもの
 pub struct Env<'a> {
@@ -130,8 +120,6 @@ pub struct Env<'a> {
     /// 手元の置き場所
     pub local: &'a Path,
     pub diag: &'a Diag,
-    /// 設定で選んだ変換ツールのフォルダ
-    pub converter: String,
 }
 struct Busy<'a>(&'a Tool, #[allow(dead_code)] MutexGuard<'a, ()>);
 impl Drop for Busy<'_> {
@@ -199,12 +187,11 @@ struct Plan {
     list: Vec<Candidate>,
     dest_note: String,
     converted: String,
-    converter: String,
 }
 impl Plan {
     fn to_json(&self) -> J {
         json!({
-            "source": self.source, "dest": self.dest, "dest_note": self.dest_note, "ok": self.ok, "message": self.message, "converted": self.converted, "converter": self.converter,
+            "source": self.source, "dest": self.dest, "dest_note": self.dest_note, "ok": self.ok, "message": self.message, "converted": self.converted, "converter": "",
             "warn": self.list.iter().any(|c| !c.exists && c.suspect > 0), "access": !self.source.is_empty() && is_access(Path::new(&self.source)), "tables": self.list.iter().map(Candidate::to_json).collect::<Vec<_>>(),
         })
     }
@@ -468,10 +455,6 @@ fn backup(dest: &Path, local: &Path, why: &str) -> Result<PathBuf, String> {
 }
 
 impl Tool {
-    pub fn new(how: Converter) -> Tool {
-        Tool { how, ..Tool::default() }
-    }
-
     // -------------------------------------------------------------- 進み具合
     pub fn progress(&self) -> J {
         let p = lock(&self.progress);
@@ -507,19 +490,6 @@ impl Tool {
     }
 
     // -------------------------------------------------------------- Access を読む
-    fn looks_right(folder: &Path) -> bool {
-        CONVERTER_FILES.iter().all(|f| folder.join(f).is_file())
-    }
-    fn converter(&self, env: &Env) -> Option<PathBuf> {
-        let saved = strip(&env.converter).to_string();
-        let saved = (!saved.is_empty()).then(|| PathBuf::from(saved));
-        saved.into_iter().chain([self.how.bundled.clone()]).find(|f| Self::looks_right(f))
-    }
-    /// 変換ツールのフォルダとして覚えてよいか(よくなければ理由)
-    pub fn converter_problem(folder: &str) -> Option<String> {
-        let folder = strip(folder);
-        (!folder.is_empty() && !Self::looks_right(Path::new(folder))).then(|| format!("{} は変換ツールのフォルダではないようです({} が見つかりません)。", Path::new(folder).display(), CONVERTER_FILES.join("・")))
-    }
     /// 変換の最中か(終わってよいかの判断に使う)
     pub fn converting(&self) -> bool {
         lock(&self.children).iter().any(|c| matches!(lock(c).try_wait(), Ok(None)))
@@ -533,9 +503,9 @@ impl Tool {
         n
     }
     /// 子を走らせて、(終了コード, 出力, 言い分)
-    fn run_child(&self, cmd: &[String], cwd: &Path, tail: &[&str]) -> Result<(Option<i32>, String, String), String> {
+    fn run_child(&self, cmd: &[String], cwd: &Path) -> Result<(Option<i32>, String, String), String> {
         let mut c = Command::new(&cmd[0]);
-        c.args(&cmd[1..]).args(tail).current_dir(cwd).env("PYTHONIOENCODING", "utf-8").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        c.args(&cmd[1..]).current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000);
         let mut child = c.spawn().map_err(|e| e.to_string())?;
@@ -576,61 +546,16 @@ impl Tool {
         }
         let name = file_name(src);
         self.stage(&format!("Access({name})を sqlite3 に変換しています。大きいファイルは1分ほどかかります"), Some(10));
-        if self.how.pythons.is_empty() {
-            let out = env.local.join("work").join(format!("表を持ってくる_{}_{}.sqlite3", sdb::stem_of(&name), stamp_now()));
-            let engine = self.read_ace(&env.local.join("work"), src, &out).inspect_err(|_| {
-                let _ = std::fs::remove_file(&out);
-            })?;
-            if let Some((_, old, _)) = &cached {
-                let _ = std::fs::remove_file(old);
-            }
-            lock(&self.cache).insert(key, (stamp, out.clone(), engine.clone()));
-            log::info(NAME, &format!("Access を変換しました: {} → {} ({engine})", src.display(), out.display()));
-            return Ok((out, engine));
+        let out = env.local.join("work").join(format!("表を持ってくる_{}_{}.sqlite3", sdb::stem_of(&name), stamp_now()));
+        let engine = self.read_ace(&env.local.join("work"), src, &out).inspect_err(|_| {
+            let _ = std::fs::remove_file(&out);
+        })?;
+        if let Some((_, old, _)) = &cached {
+            let _ = std::fs::remove_file(old);
         }
-        let folder = self.converter(env).ok_or("Access を読む部品(vendor\\accdb_converter)が見つかりません。ツールのフォルダが欠けていないか確かめてください。")?;
-        let work = env.local.join("work");
-        std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-        let out = work.join(format!("表を持ってくる_{}_{}.sqlite3", sdb::stem_of(&name), stamp_now()));
-        let libs = self.how.bundled.join("_libs");
-        let (mut tried, mut no_engine) = (Vec::new(), false);
-        for python in &self.how.pythons {
-            let shown = python.join(" ");
-            let tail = ["-c", SCRIPT, &folder.to_string_lossy(), &key, &out.to_string_lossy(), &libs.to_string_lossy()];
-            let (code, stdout, stderr) = match self.run_child(python, &folder, &tail) {
-                Ok(x) => x,
-                Err(e) => {
-                    tried.push(format!("{shown}: {e}"));
-                    continue;
-                }
-            };
-            if code == Some(0) && out.is_file() {
-                let engine = stdout.lines().last().and_then(|l| serde_json::from_str::<J>(l).ok()).and_then(|v| v["engine"].as_str().map(String::from)).unwrap_or_default();
-                if let Some((_, old, _)) = &cached {
-                    let _ = std::fs::remove_file(old);
-                }
-                lock(&self.cache).insert(key, (stamp, out.clone(), engine.clone()));
-                log::info(NAME, &format!("Access を変換しました: {} → {} ({engine})", src.display(), out.display()));
-                return Ok((out, engine));
-            }
-            let lines: Vec<&str> = stderr.lines().map(strip).collect();
-            let said: Vec<&str> = lines.iter().copied().filter(|l| l.starts_with("pyodbc:") || l.starts_with("access_parser:")).collect();
-            let last = lines.last().map_or_else(|| format!("終了コード {}", code.unwrap_or(-1)), |l| l.to_string());
-            tried.push(format!("{shown}: {}", if said.is_empty() { last } else { said.join(" / ") }));
-            no_engine = (stderr.contains("ModuleNotFoundError") && said.is_empty()) || lines.iter().any(|l| l.starts_with("access_parser: No module named"));
-            if !no_engine && said.is_empty() {
-                break;
-            }
-            if !no_engine {
-                let _ = std::fs::remove_file(&out);
-                return Err(format!("Access のファイル({name})を読めませんでした。ツールに入っている予備の読み方(access_parser)では読めない作りのファイルです。Access で開けるなら、Access で「データベースの最適化/修復」をしてから選び直すか、Access のドライバ(pyodbc + Microsoft Access Driver)が入ったPCで持ってきてください。詳しく: {}", said.join(" / ")));
-            }
-        }
-        let _ = std::fs::remove_file(&out);
-        if no_engine {
-            return Err(format!("Access を読む部品が見つかりません。ツールに同梱している予備の部品(vendor\\accdb_converter\\_libs)が欠けていないか確かめてください(PC の Python に pyodbc + Access のドライバ、または access_parser が入っていればそちらでも読めます)。詳しく: {}", tried.join(" / ")));
-        }
-        Err(format!("Access を変換できませんでした。{}", tried[tried.len().saturating_sub(2)..].join(" / ")))
+        lock(&self.cache).insert(key, (stamp, out.clone(), engine.clone()));
+        log::info(NAME, &format!("Access を変換しました: {} → {} ({engine})", src.display(), out.display()));
+        Ok((out, engine))
     }
     /// Access を ACE で読む。返すのは読んだ道具の名前
     pub fn read_ace(&self, work: &Path, src: &Path, out: &Path) -> Result<String, String> {
@@ -638,7 +563,7 @@ impl Tool {
         let text = out.with_extension("txt");
         let (mut why, mut missing) = (Vec::new(), true);
         for cmd in access_ace::commands(work, src, &text)? {
-            let (code, _, stderr) = match self.run_child(&cmd, work, &[]) {
+            let (code, _, stderr) = match self.run_child(&cmd, work) {
                 Ok(x) => x,
                 Err(e) => (None, String::new(), e),
             };
@@ -711,7 +636,7 @@ impl Tool {
         self.look(env, source).map(|p| p.to_json())
     }
     fn look(&self, env: &Env, source: &str) -> Result<Plan, String> {
-        let mut out = Plan { source: strip(source).into(), converter: self.converter(env).map_or(String::new(), |f| f.display().to_string()), ..Plan::default() };
+        let mut out = Plan { source: strip(source).into(), ..Plan::default() };
         let said = |mut out: Plan, why: String| {
             out.message = why;
             Ok(out)
@@ -1301,5 +1226,3 @@ fn make_guards(dest: &Path, guards: &wb::Guards) -> Vec<String> {
     }
     notes
 }
-/// 変換ツールを動かす小さなスクリプト(自分の中では動かさない。落ちても巻き込まれないように)
-const SCRIPT: &str = "import sys, json\nfolder, src, out, libs = sys.argv[1:5]\nsys.path.insert(0, folder)\nsys.path.append(libs)\nimport engine, writers\ntables, desc = engine.read_source(src)\nwriters.write_sqlite(tables, out)\nprint(json.dumps({'engine': desc, 'tables': len(tables)}, ensure_ascii=False))\n";

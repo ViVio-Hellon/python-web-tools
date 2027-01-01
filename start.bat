@@ -5,7 +5,7 @@ rem  with the *console* code page, so the page has to be set before the
 rem  first non-ASCII byte - including the bytes in these comments.
 rem  In CP932 a trail byte can be 0x5C or 0x40, so U+8868 / U+30BD / U+30A1
 rem  turn into a literal backslash or at-sign under a different code page.
-rem  tests/test_launch_files.py enforces the encoding and this ordering.
+rem  tests/windows/repo.mjs enforces the encoding and this ordering.
 chcp 932 >nul 2>&1
 rem ===================================================================
 rem  梱包資材総合ツール (ブラウザ版) 診断起動

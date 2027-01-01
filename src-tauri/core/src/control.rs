@@ -6,10 +6,9 @@
 //!               ── runtime\stop_reply.json(返事)
 //! ```
 //!
-//! **止めてよいかの判定は Python がする**(処理中・保存していない入力・管理者以外停止モード。
-//! `app/routes/control.py`)。ここは頼みと返事の受け渡しと、外へ見せる形だけを持つ。
-//! 状態ファイルは外枠どうしだけで読み書きする(Microsoft Store の Python はローカル領域を
-//! 別の場所に置き換えるので、Python とはファイルで受け渡さない)。
+//! **止めてよいかの判定は業務の処理(`pt_app`)がする**(処理中・保存していない入力・管理者以外停止モード。
+//! `pt_app::routes`)。ここは頼みと返事の受け渡しと、外へ見せる形だけを持つ。
+//! 状態ファイルは外枠どうしだけで読み書きする。
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -163,7 +162,7 @@ impl Answer {
     }
 }
 
-/// 止めてよいかを決めるもの(引数は `--force` か)。Python に訊く
+/// 止めてよいかを決めるもの(引数は `--force` か)。業務の処理に訊く
 type Judge = Box<dyn Fn(bool) -> Answer + Send + Sync>;
 /// 終わり方(窓を閉じる・待ち受けを止める)。引数は終了コード
 type ExitHook = Box<dyn Fn(i32) + Send + Sync>;
@@ -180,9 +179,9 @@ struct Live {
     /// 起動できなかった・途中で止まった理由(理由の画面を出したまま残っている)
     failed: String,
     stopping: bool,
-    /// Python が知らせた、処理中のもの・保存していない入力
+    /// 業務の処理が知らせた、処理中のもの・保存していない入力
     left: Vec<String>,
-    /// 管理者以外停止モード中(Python が答えないときの判断に使う)
+    /// 管理者以外停止モード中(業務の処理が答えないときの判断に使う)
     admin_stop: bool,
     test_busy: bool,
     last_written: String,
@@ -308,7 +307,7 @@ pub fn is_ready() -> bool {
     live().as_ref().map(|l| l.ready).unwrap_or(false)
 }
 
-/// Python の知らせ: 処理中のもの・保存していない入力・管理者以外停止モード
+/// 業務の処理の知らせ: 処理中のもの・保存していない入力・管理者以外停止モード
 pub fn set_left(left: Vec<String>, admin_stop: bool) {
     update(|l| {
         l.left = left;
@@ -316,7 +315,7 @@ pub fn set_left(left: Vec<String>, admin_stop: bool) {
     });
 }
 
-/// 管理者以外停止モード中か(Python が最後に知らせたもの)
+/// 管理者以外停止モード中か(最後に知らせがあったもの)
 pub fn admin_stop() -> bool {
     live().as_ref().map(|l| l.admin_stop).unwrap_or(false)
 }

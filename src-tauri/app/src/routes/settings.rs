@@ -246,23 +246,14 @@ fn stop_state(c: &Ctx) -> J {
     v["administrator"] = json!(admin);
     v
 }
-/// 変換ツールのフォルダの覚え(設定の鍵)
-const CONVERTER: &str = "converter_dir";
 fn with_bring<T>(c: &Ctx, work: impl FnOnce(&tb::Env) -> T) -> T {
     let sites = &c.app.hub.world.sync.sites;
     let dest = sites.find_material();
-    let saved = c.app.hub.settings.get(CONVERTER).filter(truthy).map_or(String::new(), |v| py_str_plain(&v));
     let diag = Diag { path: Some(sites.diag()), ..Diag::default() };
-    work(&tb::Env { dest_why: if dest.is_none() { sites.material_missing_why() } else { String::new() }, dest_note: where_written(dest.as_deref(), sites.names()), dest, local: &c.app.conf.local, diag: &diag, converter: saved })
+    work(&tb::Env { dest_why: if dest.is_none() { sites.material_missing_why() } else { String::new() }, dest_note: where_written(dest.as_deref(), sites.names()), dest, local: &c.app.conf.local, diag: &diag })
 }
 fn bring_plan(c: &Ctx) -> Answer {
     let path = c.req.arg_or("path", "");
-    if let Some(folder) = c.req.arg("converter") {
-        if let Some(why) = tb::Tool::converter_problem(&folder) {
-            return yes(tb::plan_refused(&path, &why));
-        }
-        c.app.hub.settings.save(CONVERTER, json!(strip(&folder)));
-    }
     yes(with_bring(c, |e| c.app.bring.plan(e, &path))?)
 }
 /// 表を足す・入れ替える。共有のマスタに書くので、マスタ管理と同じ関門を通す

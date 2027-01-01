@@ -1,7 +1,5 @@
 //! プロセスまわり(OS を直に呼ぶ所はここに集める)。
 
-use std::process::Child;
-
 /// 起動時刻(OS の値そのまま)。動いていなければ `None`。
 /// 番号は使い回されるので、必ずこの値と組で本人かを確かめる
 #[cfg(windows)]
@@ -94,8 +92,8 @@ pub fn kill(pid: u32) -> bool {
 
 /// 自分の標準入出力を、これから起こす子へ引き継がせない。
 ///
-/// ランチャーは exe の標準出力をパイプで読む。Windows では引き継げる取っ手が子(Python)にも
-/// 渡るので、そのままだと契約の標準出力を Python が握り続けてしまう
+/// ランチャーは exe の標準出力をパイプで読む。Windows では引き継げる取っ手が子(Access を読む
+/// cscript など)にも渡るので、そのままだと契約の標準出力を子が握り続けてしまう
 pub fn keep_std_handles_private() {
     #[cfg(windows)]
     unsafe {
@@ -151,36 +149,6 @@ pub fn can_ask() -> bool {
     std::io::stdin().is_terminal()
 }
 
-/// 自分が起こした Python を、自分と一緒に終わらせる(自分が落ちても Python を残さない)。
-/// 入れるのは自分が起こしたものだけ。ランチャー・自分自身は入れない
-pub fn tie_to_me(child: &Child) {
-    #[cfg(windows)]
-    unsafe {
-        use std::os::windows::io::AsRawHandle;
-        use std::sync::OnceLock;
-        static JOB: OnceLock<usize> = OnceLock::new();
-        let job = *JOB.get_or_init(|| {
-            let job = win::CreateJobObjectW(std::ptr::null_mut(), std::ptr::null());
-            if !job.is_null() {
-                let mut limits: win::ExtendedLimits = std::mem::zeroed();
-                limits.basic.flags = 0x2000; // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-                win::SetInformationJobObject(
-                    job,
-                    9, // JobObjectExtendedLimitInformation
-                    &limits as *const _ as *const _,
-                    std::mem::size_of::<win::ExtendedLimits>() as u32,
-                );
-            }
-            job as usize
-        });
-        if job != 0 && win::AssignProcessToJobObject(job as _, child.as_raw_handle() as _) == 0 {
-            crate::logs::info("Python を外枠と一緒に終わる組に入れられませんでした(そのまま続けます)");
-        }
-    }
-    #[cfg(not(windows))]
-    let _ = child;
-}
-
 /// 窓がまだ無いときの知らせ。ランチャー管理下と、押す人のいない自動の確認では出さない
 pub fn notice(text: &str) {
     crate::logs::info(&format!("知らせ: {text}"));
@@ -202,25 +170,6 @@ mod win {
     use std::ffi::c_void;
     pub type Handle = *mut c_void;
 
-    #[repr(C)]
-    pub struct BasicLimits {
-        pub process_time: i64,
-        pub job_time: i64,
-        pub flags: u32,
-        pub min_set: usize,
-        pub max_set: usize,
-        pub active: u32,
-        pub affinity: usize,
-        pub priority: u32,
-        pub scheduling: u32,
-    }
-    #[repr(C)]
-    pub struct ExtendedLimits {
-        pub basic: BasicLimits,
-        pub io: [u64; 6],
-        pub memory: [usize; 4],
-    }
-
     #[link(name = "kernel32")]
     extern "system" {
         pub fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle;
@@ -233,9 +182,6 @@ mod win {
         pub fn AttachConsole(pid: u32) -> i32;
         pub fn GetConsoleWindow() -> Handle;
         pub fn GetConsoleMode(h: Handle, mode: *mut u32) -> i32;
-        pub fn CreateJobObjectW(attrs: *mut c_void, name: *const u16) -> Handle;
-        pub fn SetInformationJobObject(job: Handle, class: i32, info: *const c_void, len: u32) -> i32;
-        pub fn AssignProcessToJobObject(job: Handle, process: Handle) -> i32;
     }
     #[link(name = "user32")]
     extern "system" {
