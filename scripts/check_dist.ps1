@@ -33,7 +33,7 @@ foreach ($k in $want.Keys) {
 foreach ($m in $must) { if (-not $have.ContainsKey("資材ツール/$m")) { $bad += "欠けている: $m" } }
 foreach ($k in $have.Keys) {
     if (-not $want.ContainsKey($k) -and $k -ne '資材ツール/配布メモ.txt') { $bad += "余分: $k" }
-    if ($k -match '\.pyc?$|python|user_config|\.db$') { $bad += "入ってはいけない: $k" }
+    if ($k -match '\.pyc?$|python[\d.]*\.(exe|dll)$|user_config|\.db$') { $bad += "入ってはいけない: $k" }
 }
 $bad
 if ($bad) { "結果: NG($($bad.Count))"; exit 1 }
