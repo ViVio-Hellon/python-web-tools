@@ -30,7 +30,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--exe", required=True)
     args = ap.parse_args(argv)
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
 
     exe = Path(args.exe).resolve()
     local = Path(tempfile.mkdtemp(prefix="pt_click_"))
@@ -58,10 +58,16 @@ def main(argv=None) -> int:
                                           "els => [...new Set(els.map(e => e.getAttribute('href')))]")
         check(len(links) >= 3, f"レールのボタン {len(links)} 個")
         for href in links:
+            began = time.time()
             page.locator(f"a[href='{href}']").first.click()
-            page.wait_for_load_state("domcontentloaded")
+            # 決め打ちの秒数ではなく、その画面に移るまで待つ(遅い PC では 1.2 秒で移り終わらない)
+            try:
+                page.wait_for_url(lambda u, h=href: h in u, wait_until="domcontentloaded", timeout=30_000)
+            except PlaywrightTimeout:
+                pass
+            took = time.time() - began
             page.wait_for_timeout(1200)
-            check(page.url.endswith(href) or href in page.url, f"押して開く: {href}")
+            check(href in page.url, f"押して開く: {href}({took:.1f}秒)" + ("" if href in page.url else f" いまは {page.url}"))
         check(not errors, f"画面のエラーなし {errors[:3]}")
         other = browser.new_page()
         other.goto("about:blank")

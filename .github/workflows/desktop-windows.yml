@@ -59,6 +59,7 @@ jobs:
         if: success() || failure()
         run: |
           cargo build --release --manifest-path src-tauri/Cargo.toml -p pt-biz --bin pt-writeback
+          if ($LASTEXITCODE) { exit 1 }
           python tools/writeback_check.py --bin src-tauri/target/release/pt-writeback.exe
 
       - name: exe を作る
@@ -116,6 +117,8 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           python tools/part_compare.py --exe src-tauri/target/release/PackagingTool.exe --part 業8
           if ($LASTEXITCODE) { exit 1 }
+          python tools/part_compare.py --exe src-tauri/target/release/PackagingTool.exe --part 業2
+          if ($LASTEXITCODE) { exit 1 }
 
       - name: ready のすぐあとの --status が 0 か(状態ファイルを読まれている最中に起動)
         if: (success() || failure()) && steps.build.outcome == 'success'
@@ -133,6 +136,7 @@ jobs:
         if: (success() || failure()) && steps.build.outcome == 'success'
         run: |
           python -m pip install playwright
+          if ($LASTEXITCODE) { exit 1 }
           python -m playwright install chromium
 
       - name: ブラウザ版の画面を押して確かめる

@@ -25,6 +25,15 @@ class WorkflowTests(unittest.TestCase):
                     self.assertGreaterEqual(int(major), NODE24_FROM[name])
         self.assertTrue(set(NODE24_FROM) <= seen, seen)
 
+    def test_途中の命令の失敗も手順の失敗にする(self) -> None:
+        """PowerShell の複数行は最後の命令の結果しか見ない。業10 の食い違いが3回、緑のまま隠れていた(VER4.10.5)。"""
+        native = re.compile(r"^(python|cargo|powershell|npm|node|git)\b")
+        for block in re.findall(r"^( +)run: \|\n((?:\1 +.*\n|\s*\n)+)", WORKFLOW.read_text("utf-8"), re.M):
+            lines = [x.strip() for x in block[1].splitlines() if x.strip()]
+            for line, after in zip(lines, lines[1:]):
+                if native.match(line):
+                    self.assertRegex(after, r"LASTEXITCODE", f"{line} の失敗が見えない")
+
     def test_試験と起動の確かめを続ける(self) -> None:
         text = WORKFLOW.read_text("utf-8")
         for step in ("python tools/run_tests.py", "cargo test --release", "scripts/desktop_smoke.py"):
