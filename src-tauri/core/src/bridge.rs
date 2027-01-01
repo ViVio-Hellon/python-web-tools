@@ -17,9 +17,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
+
+use pt_app::frame::App;
 
 use serde_json::{json, Value};
 
@@ -123,6 +125,8 @@ pub struct Bridge {
     /// 終わり始めた(候補を変えて起こし直さない)
     closing: AtomicBool,
     statics: Mutex<StaticMap>,
+    /// この exe の中で動いている業務の処理(Python を起こさないとき。`native.rs`)
+    app: OnceLock<Arc<App>>,
 }
 
 impl Bridge {
@@ -145,7 +149,20 @@ impl Bridge {
             shell,
             closing: AtomicBool::new(false),
             statics: Mutex::new(Vec::new()),
+            app: OnceLock::new(),
         })
+    }
+
+    /// 業務の処理を受け持つものが決まった。ここから要求に答える
+    pub(crate) fn serve(&self, app: Arc<App>) {
+        *self.statics.lock().unwrap() = self.root.join("app").join("static").canonicalize().map(|p| vec![("/static/".to_string(), p)]).unwrap_or_default();
+        let _ = self.app.set(app);
+        self.set_phase(Phase::Started, None);
+    }
+
+    /// Python を起こさずに動いているか
+    pub fn native(&self) -> bool {
+        self.app.get().is_some()
     }
 
     pub fn root(&self) -> &Path {
@@ -157,7 +174,7 @@ impl Bridge {
         *self.on_event.lock().unwrap() = Some(Arc::new(f));
     }
 
-    fn tell(&self, event: Event) {
+    pub(crate) fn tell(&self, event: Event) {
         // 錠を離してから呼ぶ(呼んだ先が長くかかっても、ほかを待たせない)
         let f = self.on_event.lock().unwrap().clone();
         if let Some(f) = f {
@@ -165,7 +182,7 @@ impl Bridge {
         }
     }
 
-    fn fail(&self, failure: Failure) {
+    pub(crate) fn fail(&self, failure: Failure) {
         self.set_phase(Phase::Ended, Some(failure.clone()));
         self.tell(Event::Failed(failure));
     }
@@ -205,7 +222,7 @@ impl Bridge {
         state.phase == Phase::Started
     }
 
-    fn set_phase(&self, phase: Phase, failure: Option<Failure>) {
+    pub(crate) fn set_phase(&self, phase: Phase, failure: Option<Failure>) {
         let mut state = self.state.lock().unwrap();
         // 一度失敗の理由が入ったら、あとの「終わった」で消さない
         if failure.is_some() || state.failure.is_none() {
@@ -223,6 +240,9 @@ impl Bridge {
     /// (Microsoft Store へ案内するだけの代役)。それは何も話さずにすぐ終わるので、
     /// 1行も返さずに終わった候補は「使えない」として次へ進む。
     pub fn start(self: &Arc<Self>) {
+        if crate::switch::native() {
+            return crate::native::start(self, &self.shell);
+        }
         let script = self.root.join("bridge.py");
         if !script.is_file() {
             self.fail(Failure {
@@ -465,7 +485,11 @@ impl Bridge {
     pub fn ask(&self, path: &str, body: &Value, limit: Duration) -> Result<Value, String> {
         let host = if self.shell.port == 0 { "app.localhost".to_string() } else { format!("127.0.0.1:{}", self.shell.port) };
         let headers = vec![("Content-Type".to_string(), "application/json".to_string()), ("Host".to_string(), host)];
-        let reply = self.call_within("POST", path, "", self.with_token(headers), body.to_string().as_bytes(), limit)?;
+        let (headers, body) = (self.with_token(headers), body.to_string().into_bytes());
+        let reply = match self.app.get() {
+            Some(app) => crate::native::call_within(app, "POST", path, headers, &body, limit).ok_or("応答がありません")?,
+            None => self.call_within("POST", path, "", headers, &body, limit)?,
+        };
         match serde_json::from_slice::<Value>(&reply.body) {
             Ok(v) if reply.status == 200 => Ok(v),
             _ => Err(format!("HTTP {}", reply.status)),
@@ -482,6 +506,9 @@ impl Bridge {
 
     /// 要求を1件渡して、応答を待つ。
     pub fn call(&self, method: &str, path: &str, query: &str, headers: Vec<(String, String)>, body: &[u8]) -> Result<Reply, String> {
+        if let Some(app) = self.app.get().filter(|_| self.phase() == Phase::Started) {
+            return Ok(crate::native::call(app, method, path, query, headers, body));
+        }
         self.call_within(method, path, query, headers, body, REPLY_TIMEOUT)
     }
 
@@ -549,7 +576,12 @@ impl Bridge {
 
     /// 終える。標準入力を閉じて Python に終わってもらい、終わらなければ止める。
     pub fn shutdown(&self, grace: Duration) {
-        self.closing.store(true, Ordering::SeqCst);
+        if self.closing.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        if let Some(app) = self.app.get() {
+            return pt_app::boot::close(app, grace);
+        }
         self.stdin.lock().unwrap().take(); // 閉じる = 「もう要求は来ない」
         let mut child = self.child.lock().unwrap();
         if let Some(child) = child.as_mut() {

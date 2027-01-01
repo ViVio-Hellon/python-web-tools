@@ -14,6 +14,7 @@ Python/SQLite版で意味を持つものを移植する。
 """
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from typing import Optional
@@ -27,6 +28,9 @@ APP_NAME = "PackagingTool"
 # ------------------------------------------------------------------
 # プロジェクトルート (このファイルの2つ上の階層)
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# 社内の置き場所の既定(`config/places.json`。外枠の Rust も同じ物を読む)
+_PLACES = json.loads((app_config.APP_ROOT / "config" / "places.json").read_text(encoding="utf-8"))
 
 # SQLite DBファイルパス。環境変数で差し替え可能。
 #
@@ -88,7 +92,7 @@ DEFAULT_MASTER_DB_DIR = Path(os.environ.get(
     "PACKAGING_TOOL_MASTER_DB_DIR",
     os.environ.get(
         "PACKAGING_TOOL_ACCDB_DIR",     # 旧名。既存の設定を切らさない
-        r"\\nlmfangyshrd\各課共有\0130_日軽稲沢\梱包課\AIM\【■】_参照用ファイル")))
+        _PLACES["master"])))
 
 # 梱包資材マスタのファイル名(VBA `DB_NAME`)。
 # 見つからない場合はフォルダ内の sqlite3 を探して自動判別する。
@@ -142,10 +146,9 @@ DEFAULT_EXPORT_DIR = Path(os.environ.get(
     "PACKAGING_TOOL_EXPORT_DIR", str(app_config.local_dir("export"))))
 
 # 仕掛台帳(ロット検索用)の置き場所。
-#   \\nlmsrvngy03\Read\【New】仕掛\台帳\
 # 共有に届かない端末では、設定画面か環境変数でローカルのコピー先を指定する。
 LOT_DB_DIR = Path(os.environ.get(
-    "PACKAGING_TOOL_LOT_DB_DIR", r"\\nlmsrvngy03\Read\【New】仕掛\台帳"))
+    "PACKAGING_TOOL_LOT_DB_DIR", _PLACES["lot"]))
 
 # 仕掛台帳の3ファイル(手元のテーブル名 → 取り込み元のファイル名)。
 # 拡張子違い(.db)も `source_db.find` が拾う

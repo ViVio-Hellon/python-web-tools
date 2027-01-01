@@ -18,11 +18,13 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import logging
 import os
 import random
+import re
 import sys
 import tempfile
 from pathlib import Path, PurePosixPath
@@ -1763,7 +1765,28 @@ def boot_screen_data() -> dict:
     return {"page": page.replace(css, "@@CSS@@"), "fallback": boot_screen._FALLBACK}
 
 
-DATA_FILES = {"catalog.json": catalog_data, "boot_screen.json": boot_screen_data, "print_parts.json": print_parts_data, "local_schema.json": local_schema_data, "import_specs.json": import_specs_data, "warehouse_view.json": warehouse_view_data,
+def routes_data() -> dict:
+    """道と、受ける方法(使えない方法で呼ばれたときに 405 を返すため)。`<…>` は1区切り、`<path:…>` は残り全部"""
+    from app import create_app
+    out: dict = {}
+    for r in create_app("field", token="t", port=1).url_map.iter_rules():
+        out.setdefault(re.sub(r"<(?!int:|path:)[^>]+>", "<>", str(r)), set()).update(r.methods)
+    return {k: sorted(v) for k, v in sorted(out.items())}
+
+
+def places_data() -> dict:
+    """取り込み元の名前と、初めの管理者パスワード(値は書かず、確かめられる形だけ)。置き場所の既定は config/places.json"""
+    import base64
+    from packaging_tool import admin_password, config, version_notice
+    assert not [k for k in os.environ if k.startswith("PACKAGING_TOOL_") and k.endswith(("_DIR", "_DB", "PASSWORD")) and k not in ("PACKAGING_TOOL_LOCAL_DIR", "PACKAGING_TOOL_LOG_DIR")], "環境変数を外してください"
+    salt = b"packaging-tool-1"
+    digest = hashlib.pbkdf2_hmac("sha256", config.ADMIN_PASSWORD.encode("utf-8"), salt, admin_password.ITERATIONS)
+    hashed = "$".join(["pbkdf2", str(admin_password.ITERATIONS), base64.b64encode(salt).decode(), base64.b64encode(digest).decode()])
+    return {"material_db": config.MATERIAL_DB_NAME, "kanban_db": config.KANBAN_DB_NAME, "threshold_db": config.THRESHOLD_DB_NAME,
+            "admin": hashed, "notice_mark": version_notice.MARK, "notice": version_notice.TEXT}
+
+
+DATA_FILES = {"places.json": places_data, "routes.json": routes_data, "catalog.json": catalog_data, "boot_screen.json": boot_screen_data, "print_parts.json": print_parts_data, "local_schema.json": local_schema_data, "import_specs.json": import_specs_data, "warehouse_view.json": warehouse_view_data,
               "master_admin.json": master_admin_data, "floor_plan_default.json": floor_plan_data, "pallet_map_default.json": pallet_map_data}
 
 # 業2 取り込み(表の総入れ替え・仕掛台帳・実績)

@@ -27,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))
-from memo_loss_check import start  # noqa: E402
+from memo_loss_check import python_pids, start  # noqa: E402
 
 STAMP = re.compile(r"\d{4}[-/]\d{2}[-/]\d{2}[ T]\d{2}:\d{2}:\d{2}")
 
@@ -573,6 +573,7 @@ def run(exe: Path, part: str, python: bool) -> dict:
     for name in ("PACKAGING_TOOL_DB_PATH", "PACKAGING_TOOL_CONFIG_PATH", "PACKAGING_TOOL_LOG_DIR"):
         env.pop(name, None)                        # 見本作り(rust_golden)の置き場所を exe に渡さない
     proc, ready = start(exe, env)
+    children = python_pids(proc.pid)               # 起こしている Python(Rust だけで動いていれば無い)
     answers, plan_id = [], "nai"                   # 業6 の見本の番号(いちばん新しいもの)
     URLS[local] = ready["url"]
     try:
@@ -607,6 +608,7 @@ def run(exe: Path, part: str, python: bool) -> dict:
                     if '"running":true' not in text.replace(" ", "") or time.time() > end:
                         break
                     time.sleep(0.1)
+                text = kanban_order(text)
                 text = re.sub(r'"(elapsed_sec|started_at|finished_at|id|epoch)":[^,}]+', r'"\1":<動く>', text)
             elif method == "WAIT":                      # 取り終わるまで聞き直す
                 end = time.time() + 30
@@ -673,7 +675,22 @@ def run(exe: Path, part: str, python: bool) -> dict:
         db["csv"] = [mask(p.read_bytes().decode("utf-8"), local) for p in sorted((local / "out").rglob("*.csv"))]
     return {"answers": answers, "db": db, "errors": [x for x in logs.splitlines() if "| ERROR |" in x or "Traceback" in x],
             "trail": [mask(x, local)[:220] for x in (logs + "\n" + shell_log(local)).splitlines() if re.search("取り込み直し|反映|送れ|頼まれた|WARNING", x)][-40:],
-            "gate_lines": logs.count("Rust が答えます"), "asked": shell_log(local).count("頼まれた仕事を済ませました: " + {"業3": "plan_", "業6": "fit_", "業1": "master_"}.get(part, "import")), "top": top}
+            "python": children, "top": top}
+
+
+def kanban_order(text: str) -> str:
+    """看板マスタの表の進みをそろえる(Python は順の無い集まりで回すので、番号も、一覧の上限に残る表も起動のたびに変わる)。"""
+    from packaging_tool import import_specs
+    data = json.loads(text)
+    for job in [data.get("running"), *data.get("recent", [])]:
+        steps = job.get("steps") if isinstance(job, dict) else None
+        at = [i for i, s in enumerate(steps or []) if s.get("label") in import_specs.KANBAN_TABLES]
+        for i in at:
+            steps[i] = {**steps[i], "no": "<順>", "label": "<看板>"}
+        for k, v in (job.items() if isinstance(job, dict) else ()):
+            if isinstance(v, str) and "\n" in v:
+                job[k] = "\n".join(sorted(v.split("\n")))       # 結果の文も、表ごとの行の集まりとして比べる
+    return json.dumps(data, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
 
 
 def once(lines: list[str], table: str) -> list[str]:
@@ -717,7 +734,7 @@ def main(argv=None) -> int:
         if a != b:
             bad += 1
             i = next((i for i, (x, y) in enumerate(zip(a[3], b[3])) if x != y), min(len(a[3]), len(b[3])))
-            print(f"[NG] {a[0]} {a[1]}: Rust {a[2]} …{a[3][max(0, i - 150):i + 200]} / Python {b[2]} …{b[3][max(0, i - 150):i + 200]}")
+            print(f"[NG] {a[0]} {a[1]}: {a[2]} / {b[2]}\n  Rust   …{a[3][max(0, i - 80):i + 250]}\n  Python …{b[3][max(0, i - 80):i + 250]}")
     if len(rs["answers"]) != len(py["answers"]):
         bad += 1
         print("[NG] 答えの数が違う")
@@ -735,14 +752,12 @@ def main(argv=None) -> int:
         for line in side.get("errors", [])[:5]:
             bad += 1
             print(f"[NG] {name} の側でエラーの記録: {line[:300]}")
-    if args.part in ("業2", "業3", "業6", "業1"):                 # 道は Python が受け、表を書き換える仕事を外枠に頼む
-        rs["gate_lines"], py["gate_lines"] = rs["asked"], py["asked"]
+    if args.part in ("業2", "業3", "業6", "業1"):
         said = [[re.sub(r"^.*?\| ERROR \| (\[\w+\] )?(<[^>]+> )?", "", x).split("エラー")[0] for x in s["errors"] if "| ERROR |" in x] for s in (rs, py)]
         bad += said[0] != said[1]
         print(f"[{'OK' if said[0] == said[1] else 'NG'}] エラーの記録の数と中身が同じ({len(said[0])} / {len(said[1])} 件)")
-    print(f"[{'OK' if rs['gate_lines'] else 'NG'}] Rust で答えた側は、Python で確かめを通している(記録 {rs['gate_lines']} 行)")
-    print(f"[{'OK' if not py['gate_lines'] else 'NG'}] Python に戻した側は、Python がそのまま答えている(記録 {py['gate_lines']} 行)")
-    bad += (not rs["gate_lines"]) + bool(py["gate_lines"])
+    print(f"[{'NG' if rs['python'] else 'OK'}] Rust の側は Python を1つも起こしていない / [{'OK' if py['python'] else 'NG'}] 戻した側は Python が答えている")
+    bad += bool(rs["python"]) + (not py["python"])
     if bad:
         for name, side in (("Rust", rs), ("Python", py)):
             print(f"--- {name} の側の記録\n" + "\n".join(side["trail"]))

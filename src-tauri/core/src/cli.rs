@@ -24,7 +24,7 @@ use serde_json::json;
 use crate::bridge::{self, Bridge, Event, Phase, Shell};
 use crate::control::{self, Answer};
 use crate::router::{self, Shared, Via};
-use crate::{config, instance, logs, process, web};
+use crate::{config, instance, legacy, logs, process, web};
 
 /// 同じものを2つ起こしたとき、動いている方の準備を待つ上限(取り込みを待つ 150 秒より長く)
 const REUSE_WAIT: Duration = Duration::from_secs(180);
@@ -375,15 +375,9 @@ pub fn close(bridge: &Bridge) -> i32 {
 // ------------------------------------------------------------------
 fn stop(force: bool) -> (String, i32) {
     let before = control::seen();
-    let runtime = config::runtime_dir();
-    if before.state == "stopped" && ["field.lock", "material.lock"].iter().any(|n| runtime.join(n).is_file()) {
-        // 入れ替える前の版(4.9.10 まで。Python がポートで待ち受ける)が残っているかもしれない。
-        // 止め方はその版の決まり(process_manager.py)に任せる
-        let args: &[&str] = if force { &["--all", "--force"] } else { &["--all"] };
-        if let Some((text, code)) = python("process_manager.py", args, Duration::from_secs(40)) {
-            let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("止めました").to_string();
-            return (line, code);
-        }
+    // 入れ替える前の版(4.9.10 まで。Python がポートで待ち受ける)が残っているかもしれない
+    if before.state == "stopped" && legacy::left() {
+        return legacy::stop(force);
     }
     control::stop(force)
 }
@@ -391,6 +385,11 @@ fn stop(force: bool) -> (String, i32) {
 fn check() -> i32 {
     control::out_line(&format!("外枠: {} {}", config::display_name(), config::version()));
     control::out_line(&format!("本体: {}", config::app_root().display()));
+    if crate::switch::native() {
+        let (lines, ok) = pt_app::boot::check(&crate::native::start_of("", &Shell { kind: "desktop", port: 0, diagnostic: false }));
+        lines.iter().for_each(|l| control::out_line(l));
+        return i32::from(!ok);
+    }
     match python("start_app.py", &["--check"], Duration::from_secs(120)) {
         Some((text, code)) => {
             control::out_line(text.trim_end());

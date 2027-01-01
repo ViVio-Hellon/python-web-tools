@@ -298,7 +298,7 @@ fn relay_blocking(shared: &Shared, parts: &axum::http::request::Parts, body: &[u
     let down = |reason: &str| {
         if wants_page {
             let page =
-                pages::failure(bridge.failure().as_ref(), &bridge.python(), &bridge.stderr_tail(), &config::log_hint());
+                pages::failure(bridge.failure().as_ref(), (!crate::switch::native()).then(|| bridge.python()).as_deref(), &bridge.stderr_tail(), &config::log_hint());
             html(StatusCode::SERVICE_UNAVAILABLE, page)
         } else {
             json_error(StatusCode::SERVICE_UNAVAILABLE, "python_down", reason)
@@ -391,7 +391,8 @@ fn rust_part(shared: &Shared, part: &str, parts: &axum::http::request::Parts, bo
 /// `rust_part` と同じ。Python が確かめのときに教えたもの(`X-Rust-Context`)も渡す
 fn rust_part_with(shared: &Shared, part: &str, parts: &axum::http::request::Parts, body: &[u8],
                   work: impl FnOnce(&axum::http::request::Parts, &[u8], &str) -> Option<Response>) -> Response {
-    if !crate::switch::rust_on(part) {
+    // この exe の中だけで動くときは、確かめも答えも業務の処理(`pt_app`)が持つ
+    if shared.bridge.native() || !crate::switch::rust_on(part) {
         return relay_blocking(shared, parts, body);
     }
     let checked = relay_blocking(shared, &gate_parts(parts), body);

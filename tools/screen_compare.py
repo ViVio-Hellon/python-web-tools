@@ -971,6 +971,8 @@ def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
         tree = {"user_config.json": home / d / "user_config.json"}
         for f in (f for where in places for f in sorted((home / d / where).rglob("*")) if f.is_file()):
             name = hide(str(f.relative_to(home / d)))
+            if "停止控え/戻した" in name and name in tree:
+                continue                                   # 名前は秒まで。同じ秒に2回移すと1つになるので、数は比べない
             tree[name + "'" * sum(k.rstrip("'") == name for k in tree)] = f
         trees.append(tree)
     if not bad and list(trees[0]) != list(trees[1]):

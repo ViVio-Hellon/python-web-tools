@@ -29,6 +29,47 @@ pub fn started(pid: u32) -> Option<u64> {
     fields.get(19)?.parse().ok()
 }
 
+/// 起動時刻(1970年からの秒)
+pub fn started_epoch(pid: u32) -> Option<f64> {
+    let raw = started(pid)? as f64;
+    #[cfg(windows)]
+    return Some(raw / 1e7 - 11_644_473_600.0); // 1601年からの 100ns
+    #[cfg(not(windows))]
+    {
+        let stat = std::fs::read_to_string("/proc/stat").ok()?;
+        let boot: f64 = stat.lines().find_map(|l| l.strip_prefix("btime "))?.trim().parse().ok()?;
+        Some(boot + raw / 100.0)
+    }
+}
+
+/// 起こしたときのコマンドライン(取れなければ空)
+pub fn command_line(pid: u32) -> String {
+    #[cfg(windows)]
+    {
+        let ask = format!("(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').CommandLine");
+        let mut c = std::process::Command::new("powershell.exe");
+        c.args(["-NoProfile", "-NonInteractive", "-Command", &format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8;{ask}")]).stdin(std::process::Stdio::null());
+        std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000);
+        c.output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
+    }
+    #[cfg(not(windows))]
+    std::fs::read(format!("/proc/{pid}/cmdline")).map(|b| String::from_utf8_lossy(&b).replace('\0', " ").trim().to_string()).unwrap_or_default()
+}
+
+/// 子(Access の変換)ごと落とす。本人かは呼ぶ側が確かめる
+pub fn kill_tree(pid: u32) -> bool {
+    #[cfg(windows)]
+    {
+        let mut c = std::process::Command::new("taskkill");
+        c.args(["/PID", &pid.to_string(), "/T", "/F"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+        std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000);
+        if c.status().is_ok_and(|s| s.success()) {
+            return true;
+        }
+    }
+    kill(pid)
+}
+
 /// 落とす(--stop --force で答えなかったときだけ。本人かは呼ぶ側が確かめる)
 #[cfg(windows)]
 pub fn kill(pid: u32) -> bool {

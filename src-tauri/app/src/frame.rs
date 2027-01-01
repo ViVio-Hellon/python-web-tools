@@ -84,6 +84,7 @@ pub struct App {
     unsaved: [AtomicBool; 2],
     pub screens: Screens,
     pub idle: Idle,
+    pub stall: crate::stall::Stall,
     pub resolver: Resolver,
     pub startup: Grant,
     /// 裏で1つずつ走る仕事(取り込みなど)
@@ -128,7 +129,7 @@ pub struct Ctx<'a> {
 }
 
 impl App {
-    /// `mode` は開きたいモード。権限が無ければ現場で開き、その旨を残す
+    /// `mode` は開きたいモード(`auto` なら、この端末の権限で決める)。権限が無ければ現場で開き、その旨を残す
     pub fn new(conf: Conf, hub: Hub, mode: &str) -> Result<App, String> {
         let pages = Pages::load(&conf.root.join("app").join("templates"), &conf.version)?;
         let mut resolver = Resolver::default();
@@ -137,6 +138,7 @@ impl App {
             Ok(conn) => resolver.resolve(&conn, &hub.who),
             Err(e) => Grant { identity: hub.who.clone(), codes: [access::mode_permission(FIELD)].into(), matched: vec![], has_master: false, reason: format!("権限を引けませんでした: {e}") },
         };
+        let mode = if ["", "auto"].contains(&mode) { startup.startup_mode() } else { mode };
         let mut live = Live { mode: access::normalize_mode(mode), stage: "アプリを準備中".into(), stage_key: "prepare".into(), ..Default::default() };
         if !startup.allows_mode(&live.mode) {
             live.mode_note = format!("{}モードの権限が無いため、{}モードで開いています", mode_label(&live.mode), mode_label(FIELD));
@@ -150,7 +152,7 @@ impl App {
         desk.ulog.sink = Some(Box::new(move |l| crate::selection_log::append(&folder, l)));
         let jobs = Jobs::new(conf.local.join("cache").join("jobs.json"), hub.world.inline);
         let bring = pt_biz::table_bring::Tool::new(Converter { bundled: conf.root.join("vendor").join("accdb_converter"), pythons: conf.pythons.clone() });
-        Ok(App { fit: Default::default(), remote: Default::default(), stopper: Default::default(), bring, log_file: Default::default(), jobs, status: Status::default(), dist_problem: Mutex::default(), conf, hub, live: RwLock::new(live), desk: Mutex::new(desk), maps: Mutex::default(), unsaved: Default::default(), screens: Screens::default(), idle: Idle::default(), resolver, startup, started: Instant::now(), refs: RefMaker::default(), pages, writing: Mutex::new(()), writer: Mutex::new(String::new()) })
+        Ok(App { fit: Default::default(), remote: Default::default(), stopper: Default::default(), bring, log_file: Default::default(), jobs, status: Status::default(), dist_problem: Mutex::default(), conf, hub, live: RwLock::new(live), desk: Mutex::new(desk), maps: Mutex::default(), unsaved: Default::default(), screens: Screens::default(), idle: Idle::default(), stall: Default::default(), resolver, startup, started: Instant::now(), refs: RefMaker::default(), pages, writing: Mutex::new(()), writer: Mutex::new(String::new()) })
     }
     pub fn note_unsaved(&self, m: &Maps) {
         for (flag, on) in self.unsaved.iter().zip([m.shelf.as_ref().is_some_and(|s| s.map.dirty), m.pallets.as_ref().is_some_and(|p| p.dirty)]) {
@@ -202,6 +204,7 @@ impl App {
         let input = if req.method == "POST" { describe_input(&J::Object(req.json().0)) } else { String::new() };
         let page: String = unquote(req.header("x-tool-page"), false).chars().take(300).collect();
         let op = json!({"id": hex(3), "method": req.method, "path": req.path, "page": page, "query": req.query.chars().take(300).collect::<String>(), "input": input});
+        let _going = self.stall.begin(format!("{} {}", req.method, req.path), op.clone());
         log::operation(op, || {
             let mut r = match catch_unwind(AssertUnwindSafe(work)) {
                 Ok(Ok(r)) => r,
@@ -249,6 +252,20 @@ impl App {
 
 fn starts(path: &str, heads: &[&str]) -> bool {
     heads.iter().any(|h| path.starts_with(h))
+}
+/// 道の型(`<>` は1区切り・`<int:…>` は数字・`<path:…>` は残り全部)に合うか
+fn fits(rule: &str, path: &str) -> bool {
+    if let Some((head, _)) = rule.split_once("<path:") {
+        return path.strip_prefix(head).is_some_and(|r| !r.is_empty());
+    }
+    let (mut r, mut p) = (rule.split('/'), path.split('/'));
+    loop {
+        match (r.next(), p.next()) {
+            (None, None) => return true,
+            (Some(r), Some(p)) if r == "<>" && !p.is_empty() || r.starts_with("<int:") && !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) || r == p => {}
+            _ => return false,
+        }
+    }
 }
 /// 道の区切りで前が合うか(`/log` に `/login` は入れない)
 fn under(path: &str, heads: &[&str]) -> bool {
@@ -307,7 +324,7 @@ impl<'a> Ctx<'a> {
             log::info(NAME, &format!("現場モードの権限が無いため断りました: {path}"));
             return Ok(self.not_found());
         }
-        Ok(routes::answer(self)?.unwrap_or_else(|| self.not_found()))
+        Ok(routes::answer(self)?.or_else(|| self.wrong_method()).unwrap_or_else(|| self.not_found()))
     }
 
     /// 合言葉・送り元・譲ったタブ
@@ -462,6 +479,15 @@ impl<'a> Ctx<'a> {
     pub fn unseen_plans(&self) -> usize {
         let lines = access::lines(&self.app.hub.rules(&self.conn), &self.app.hub.who);
         lot_plans::for_lines(&self.conn, &lines, chrono::Local::now().naive_local(), lot_plans::LIST_DAYS, lot_plans::LIST_LIMIT).map_or(0, |p| p.iter().filter(|p| p.seen_at.is_empty()).count())
+    }
+
+    /// 道はあるが、その方法では受けない
+    fn wrong_method(&self) -> Option<Reply> {
+        static ROUTES: std::sync::LazyLock<Map<String, J>> = std::sync::LazyLock::new(|| serde_json::from_str(include_str!("../../biz/data/routes.json")).expect("routes.json"));
+        let allow: Vec<&str> = ROUTES.iter().filter(|(rule, _)| fits(rule, &self.req.path)).flat_map(|(_, m)| m.as_array().into_iter().flatten().filter_map(J::as_str)).collect();
+        (!allow.is_empty() && !allow.contains(&self.req.method.as_str())).then(|| {
+            Reply::html(405, "<!doctype html>\n<html lang=en>\n<title>405 Method Not Allowed</title>\n<h1>Method Not Allowed</h1>\n<p>The method is not allowed for the requested URL.</p>\n").with("Allow", &allow.join(", "))
+        })
     }
 
     pub fn not_found(&self) -> Reply {

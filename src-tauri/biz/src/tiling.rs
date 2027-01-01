@@ -3,7 +3,7 @@
 //! 行(幅方向に並べた1列)を作り、それを丈方向に積む。いまの配置とは縦横が逆なので、置くのもここの専用の所。
 
 use std::collections::{BTreeSet, HashSet};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use serde_json::{json, Value as J};
 
@@ -48,10 +48,10 @@ pub struct Row {
 pub struct Cand {
     pub h1: i64,
     pub n1: i64,
-    pub c1: Rc<Row>,
+    pub c1: Arc<Row>,
     pub h2: i64,
     pub n2: i64,
-    pub c2: Option<Rc<Row>>,
+    pub c2: Option<Arc<Row>>,
     pub thin_rows: Vec<i64>,
     pub cuts: i64,
     pub board_count: i64,
@@ -179,7 +179,7 @@ impl Rows<'_> {
     }
 }
 
-fn row_comps(stock: &[Sku], height: i64, b: &Bounds) -> Vec<Rc<Row>> {
+fn row_comps(stock: &[Sku], height: i64, b: &Bounds) -> Vec<Arc<Row>> {
     let (mut cores, mut max): (Vec<i64>, i64) = (vec![], 0);
     for s in stock.iter().filter(|s| !s.thin) {
         let d = if s.width == height { s.length } else if s.length == height { s.width } else { 0 };
@@ -206,7 +206,7 @@ fn row_comps(stock: &[Sku], height: i64, b: &Bounds) -> Vec<Rc<Row>> {
     }
     let mut rows = Rows { qty: vec![0; cores.len()], cores, th, b, limit: b.w.1 + max, out: vec![] };
     rows.go(0, 0, 0);
-    rows.out.into_iter().map(Rc::new).collect()
+    rows.out.into_iter().map(Arc::new).collect()
 }
 
 // ------------------------------------------------------------------ 行高の組み合わせ
@@ -232,7 +232,7 @@ fn count_skus(rows: [(Option<&Row>, i64); 2], thin: &[i64]) -> i64 {
     keys.len() as i64
 }
 
-type Level<'a> = (i64, i64, &'a Rc<Row>);
+type Level<'a> = (i64, i64, &'a Arc<Row>);
 
 #[allow(clippy::too_many_arguments)]
 fn cand(a: Level, second: Option<Level>, thin: Vec<i64>, cuts: i64, boards: i64, tot_w: i64, tot_l: i64, b: &Bounds) -> Cand {
@@ -280,7 +280,7 @@ fn thin_rows(out: &mut Vec<Cand>, a: Level, second: Option<Level>, base: i64, re
 /// 候補をすべて作る
 pub fn solve(stock: &[Sku], b: &Bounds) -> Vec<Cand> {
     let dims: BTreeSet<i64> = stock.iter().flat_map(|s| [s.width, s.length]).collect();
-    let table: Vec<(i64, Vec<Rc<Row>>)> = dims.into_iter().filter(|d| *d <= b.l.1).map(|d| (d, row_comps(stock, d, b))).filter(|t| !t.1.is_empty()).collect();
+    let table: Vec<(i64, Vec<Arc<Row>>)> = dims.into_iter().filter(|d| *d <= b.l.1).map(|d| (d, row_comps(stock, d, b))).filter(|t| !t.1.is_empty()).collect();
     let thicks: Vec<i64> = stock.iter().filter(|s| s.thin && s.length >= b.over.0).map(|s| s.width).collect::<BTreeSet<_>>().into_iter().collect();
     let mut out = vec![];
     for (i, (h1, comps)) in table.iter().enumerate() {

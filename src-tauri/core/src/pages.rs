@@ -53,7 +53,7 @@ pub fn moving_to(target: &str) -> String {
 }
 
 /// 起動できなかった / 途中で止まった。**次に何をすればよいか**まで出す。
-pub fn failure(failure: Option<&Failure>, python: &str, stderr: &[String], log_hint: &str) -> String {
+pub fn failure(failure: Option<&Failure>, python: Option<&str>, stderr: &[String], log_hint: &str) -> String {
     let (message, hint, log_dir) = match failure {
         Some(f) => (f.message.clone(), f.hint.clone(), f.log_dir.clone()),
         None => (
@@ -73,14 +73,14 @@ pub fn failure(failure: Option<&Failure>, python: &str, stderr: &[String], log_h
 <p>{message}</p>
 {hint}
 <dt>ログの場所</dt><p><code>{log_dir}</code></p>
-<dt>使った Python</dt><p><code>{python}</code></p>
+{python}
 {tail}
 <button type="button" onclick="location.reload()">もう一度試す</button>
 </main></body></html>"#,
         message = escape(&message),
         hint = if hint.is_empty() { String::new() } else { format!(r#"<div class="hint">{}</div>"#, escape(&hint)) },
         log_dir = escape(if log_dir.is_empty() { "(分かりません)" } else { &log_dir }),
-        python = escape(if python.is_empty() { "(見つかっていません)" } else { python }),
+        python = python.map_or(String::new(), |p| format!("<dt>使った Python</dt><p><code>{}</code></p>", escape(if p.is_empty() { "(見つかっていません)" } else { p }))),
         tail = if tail.is_empty() {
             String::new()
         } else {
@@ -96,7 +96,7 @@ mod tests {
     #[test]
     fn 理由と次の一手と出力が出て_タグは無害化される() {
         let f = Failure { message: "<b>だめ</b>".into(), hint: "pip で入れる".into(), log_dir: "C:\\logs".into(), code: String::new() };
-        let html = failure(Some(&f), "python.exe", &["Traceback <x>".into()], "");
+        let html = failure(Some(&f), Some("python.exe"), &["Traceback <x>".into()], "");
         assert!(html.contains("&lt;b&gt;だめ&lt;/b&gt;"));
         assert!(html.contains("pip で入れる"));
         assert!(html.contains("C:\\logs"));
@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn 理由が無ければ止まったと言う() {
-        let html = failure(None, "", &[], "D:\\ログ");
+        let html = failure(None, Some(""), &[], "D:\\ログ");
         assert!(html.contains("止まりました"));
         assert!(html.contains("D:\\ログ"));
         assert!(html.contains("見つかっていません"));

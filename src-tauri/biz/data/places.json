@@ -1,0 +1,8 @@
+{
+ "material_db": "梱包資材マスタ.sqlite3",
+ "kanban_db": "看板マスタ.sqlite3",
+ "threshold_db": "PalletThresholdMaster.sqlite3",
+ "admin": "pbkdf2$200000$cGFja2FnaW5nLXRvb2wtMQ==$JyibcJOs5BfHE8Ca9SqUFZRDoJt3TvBIuBKMEkWSyzg=",
+ "notice_mark": "notice_4.10.0.txt",
+ "notice": "この版からブラウザ版のアドレスが起動のたびに変わります。前の版で送れなかったメモの変更が残っている場合は、メモを開くと「戻して保存しますか」と出ます。出ないときは、前の版でメモを一度開いた PC の分だけが移っています(管理者にお知らせください)。"
+}

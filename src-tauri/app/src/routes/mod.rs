@@ -10,6 +10,7 @@ mod pallet_fit;
 mod papers;
 mod selection;
 mod settings;
+mod spec;
 mod trace;
 mod warehouse;
 
@@ -22,7 +23,7 @@ pub fn answer(c: &Ctx) -> Answer {
     let path = c.req.path.clone();
     let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
     let m = c.req.method.as_str();
-    for part in [health::answer, settings::answer, lot::answer, selection::answer, inventory::answer, layout::answer, warehouse::answer, log::answer, trace::answer, master::answer, pallet_fit::answer, memo::answer, papers::answer] {
+    for part in [health::answer, settings::answer, lot::answer, selection::answer, inventory::answer, layout::answer, warehouse::answer, log::answer, trace::answer, master::answer, pallet_fit::answer, memo::answer, papers::answer, spec::answer] {
         if let Some(r) = part(c, m, &parts)? {
             return Ok(Some(r));
         }

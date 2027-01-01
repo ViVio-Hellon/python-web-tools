@@ -17,6 +17,7 @@ path = "src/bin/pt_headless.rs"
 [dependencies]
 # Rust へ移した業務の処理(docs/Rust移行台帳.md)
 pt-biz = { path = "../biz" }
+pt-app = { path = "../app" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 open = { version = "5", features = ["shellexecute-on-windows"] }

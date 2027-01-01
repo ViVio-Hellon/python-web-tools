@@ -1,14 +1,14 @@
 # 梱包資材総合ツールの外枠(Rust/Tauri)。窓もブラウザ版(--browser)もこの1つの exe(VER4.10.0)。
 # ここが持つのは窓まわりだけ: 窓・終了の確認・帳票の窓・社内サイトを既定のブラウザで開く。
 # 起動・停止・状態・要求の振り分け・Python との通り道は core/(pt-core)。
-# 業務の処理はまだ Python(`bridge.py`)が持つ(docs/Rust移行台帳.md の順に移す)。
+# 業務の処理は app/(pt-app)と biz/(pt-biz)。設定で Python(`bridge.py`)に戻せる(docs/Rust移行台帳.md)。
 # 詳しくは docs/デスクトップ版.md
 [workspace]
 members = ["core", "biz", "app"]
 
 [package]
 name = "packaging-tool-desktop"
-version = "4.10.9"
+version = "4.10.10"
 edition = "2021"
 publish = false
 

@@ -1,0 +1,863 @@
+{
+ "/": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/__catalog": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/_rust/after-write": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/_rust/catch-up": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/alive": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/busy": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/client-error": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/client-store": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/control/stop": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/cut-requests": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/cut-requests/cancel": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/cut-requests/cut": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/fs/list": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/health": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/inventory/choices": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/inventory/issue": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/inventory/map/add": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/inventory/map/arrange": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/inventory/map/background": [
+  "GET",
+  "HEAD",
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/inventory/map/background/place": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/inventory/map/edit": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/inventory/map/move": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/inventory/map/remove": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/inventory/map/reset": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/inventory/map/resize": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/inventory/map/save": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/inventory/position/<>": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/inventory/receive": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/inventory/search": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/jobs": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/layout/add": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/layout/arrange": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/layout/background": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/layout/background/place": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/layout/base-point": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/layout/base/add": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/layout/edit": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/layout/from-selection": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/layout/map/background": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/layout/move": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/layout/remove": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/layout/reset": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/layout/resize": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/layout/save": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/layout/search": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/layout/select": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/layout/state": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/log": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/log/clear": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/log/day/<>": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/log/days": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/lot/<>": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/lot/<>/hiki/<>": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/lot/<>/peek": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/lot/expand": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/lot/list": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/lot/list/filter/add": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/lot/list/filter/clear": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/lot/list/filter/quick": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/lot/list/filter/remove": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/lot/list/page-size": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/lot/list/saved/delete": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/lot/list/saved/load": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/lot/list/saved/save": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/lot/list/search": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/lot/list/sort": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/lot/list/suggest": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/lot/plans": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/lot/plans/<>/done": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/lot/plans/<>/seen": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/lot/plans/start": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/master/access": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/master/browse": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/master/column/add": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/master/row/add": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/master/row/delete": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/master/row/save": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/master/table/create": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/master/table/drop": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/master/table/rebuild": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/memo/backup/import": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/memo/sheets": [
+  "GET",
+  "HEAD",
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/memo/sheets/<int:sheet_id>": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/memo/sheets/<int:sheet_id>/<>": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/memo/sheets/<int:sheet_id>/backup": [
+  "GET",
+  "HEAD",
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/mode": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/pallet-fit/apply": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/pallet-fit/check": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/pallet-fit/find": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/pallet-fit/history": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/pallet-fit/plan": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/pallet-fit/state": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/pallet-fit/undo": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/1p0113/force": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/1p0113/qty": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/1p0113/size": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/angles/add": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/angles/auto": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/angles/draw": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/angles/remove": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/auth": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/board-type": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/boards/add": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/boards/auto-select": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/boards/candidate": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/boards/clear": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/boards/place": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/boards/remove": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/boards/use": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/clear": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/lid/clear": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/lid/pick": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/map": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/pallet/apply": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/pallet/list": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/pallet/pick": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/pallet/search": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/pattern/delete": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/pattern/load": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/pattern/save": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/product/apply": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/protec/force": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/report/<>/edits": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/report/cut-request/send": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/send": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/state": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/selection/stock": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/selection/toggle/<>": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/admin-auth": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/admin-password": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/board-usage/export": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/dedupe": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/distribution/export": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/distribution/reapply": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/distribution/remove": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/import": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/import-diag/save": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/lot-filter/delete": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/nippou-done": [
+  "GET",
+  "HEAD",
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/recompute": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/remote-stop": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/settings/remote-stop/clear": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/remote-stop/start": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/save": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/state": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/settings/table-bring": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/table-bring/plan": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/settings/table-bring/progress": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/settings/table-bring/upload": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/table-refresh": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/test-lots": [
+  "GET",
+  "HEAD",
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/test-lots/<>/delete": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/test-lots/<>/open": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/test-lots/check": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/work-lines": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/settings/work-lines/test": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/settings/write-back": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/shutdown": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/spec-sheet/<>": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/spec-sheet/<>/image": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/spec-sheet/<>/refresh": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/theme": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/trace/errors": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/trace/errors/<>": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/trace/log-dir": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/trace/slow": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/trace/state": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/warehouse/cancel": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/warehouse/comment": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/warehouse/comments": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/warehouse/comments/read-all": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/warehouse/confirm": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/warehouse/drafts/discard": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/warehouse/export": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/warehouse/lot-plan": [
+  "GET",
+  "HEAD",
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/warehouse/lot-plan/cancel": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/warehouse/orders": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/warehouse/refresh": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/warehouse/same-lot": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/api/warehouse/send": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/warehouse/stock/plan": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/api/warehouse/unconfirm": [
+  "OPTIONS",
+  "POST"
+ ],
+ "/favicon.ico": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/inventory": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/layout": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/log": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/lot": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/manual": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/memo": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/memo/print": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/pallet-fit": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/report/<>": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/report/cut-sent/<>": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/report/import-diag": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/selection": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/settings": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/static/<path:filename>": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ],
+ "/warehouse": [
+  "GET",
+  "HEAD",
+  "OPTIONS"
+ ]
+}

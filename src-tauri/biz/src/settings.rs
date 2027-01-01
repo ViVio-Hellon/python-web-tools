@@ -274,6 +274,10 @@ impl AdminPassword<'_> {
             log::warn("packaging_tool.admin_password", &format!("管理者パスワードを確かめられません(設定ファイルを読めない): {why}"));
             return false;
         }
+        // 配る一式の既定は、値ではなく確かめられる形(`encode`)で持つ
+        if self.default.starts_with("pbkdf2$") {
+            return matches(password, &self.default);
+        }
         constant_eq(password.as_bytes(), self.default.as_bytes())
     }
 

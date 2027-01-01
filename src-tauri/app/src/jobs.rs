@@ -161,6 +161,9 @@ impl Jobs {
     pub fn labels(&self) -> Vec<String> {
         self.running().map(|j| j.label).into_iter().collect()
     }
+    pub fn is_running(&self, id: &str) -> bool {
+        self.running().is_some_and(|j| j.id == id)
+    }
     /// いまと最近の仕事(`/api/jobs`)
     pub fn to_json(&self) -> J {
         let h = self.lock();

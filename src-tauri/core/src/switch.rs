@@ -36,6 +36,21 @@ pub fn rust_on(part: &str) -> bool {
     true
 }
 
+/// Python を起こさずに、この exe の中だけで動くか(起動のときに1度だけ決める)。
+///
+/// **どれか1つでも Python に戻してあれば、Python を起こす**(画面の状態は分けて持てないので、画面ごと Python に戻る)
+pub fn native() -> bool {
+    static ONE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ONE.get_or_init(|| {
+        let file = std::fs::read_to_string(off_file()).unwrap_or_default();
+        let conf = config::conf()["rust_off"].as_array().is_some_and(|a| !a.is_empty());
+        !conf && !any(file.trim_start_matches('\u{feff}'))
+    })
+}
+fn any(text: &str) -> bool {
+    text.lines().any(|l| !l.split('#').next().unwrap_or("").trim().is_empty())
+}
+
 /// 手元の作業用 DB(Python の `config.DB_PATH` と同じ決め方)
 pub fn local_db_path() -> PathBuf {
     match std::env::var_os("PACKAGING_TOOL_DB_PATH").filter(|v| !v.is_empty()) {
@@ -55,5 +70,6 @@ mod tests {
         assert!(!listed("# 業10\n", "業10"));
         assert!(listed("全部", "業3"));
         assert!(!listed("業1", "業10"));
+        assert!(any("# 覚え書き\n画面\n") && !any("# 業10\n \n"));
     }
 }
