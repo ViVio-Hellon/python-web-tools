@@ -535,6 +535,8 @@ def send(url: str, method: str, path: str, body: str | None, ctype: str | None) 
 IDS = re.compile(r"(?<![0-9a-f])(?:[0-9a-f]{64}|[0-9a-f]{12}|[0-9a-f]{32}|[0-9a-f]{16})(?![0-9a-f])")
 # 手元の管理番号は、裏の取り込み(総入れ替え)が何回走ったかで振り直される(Python 同士でも動く)
 MGR = re.compile(r'("mgr_no"|"\\u7ba1\\u7406\\u756a\\u53f7"|"管理番号"): ?\d+')
+# 「倉庫が確認を外しました(元の確認日時: 2027-01-01 08:40)」。秒が無いので STAMP に掛からず、2つの側が分をまたぐと違って見える
+UNCHECKED = re.compile(r"((?:元の確認日時|\\u5143\\u306e\\u78ba\\u8a8d\\u65e5\\u6642): )\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?!:?\d)")
 CLOCK = re.compile(r"(?<!\d)\d{2}/\d{2} \d{2}:\d{2}(?!\d)|(?<!\d)\d{8}_\d{6}(?!\d)")
 
 
@@ -548,6 +550,7 @@ def mask(text: str, local: Path, url: str = "") -> str:
     text = MGR.sub(r"\1<番号>", text)
     text = re.sub(r"(_旧_|_\\u65e7_)\d{14}(?!\d)", r"\1<日時>", text)          # 作り直した表の控えの名前
     text = re.sub(r"dataEpoch: \d+", "dataEpoch: <回数>", text)
+    text = UNCHECKED.sub(r"\1<日時>", text)
     return CLOCK.sub("<日時>", IDS.sub("<ID>", STAMP.sub("<日時>", text)))
 
 
