@@ -31,6 +31,9 @@ pub fn set_sink(sink: Option<Sink>) {
 }
 
 pub fn write(name: &str, level: Level, message: &str) {
+    if gather(serde_json::json!({"note": "log", "name": name, "level": level.name(), "message": message})) {
+        return;
+    }
     if let Some(sink) = SINK.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
         sink(name, level, message);
     }
@@ -47,4 +50,45 @@ pub fn warn(name: &str, message: &str) {
 }
 pub fn error(name: &str, message: &str) {
     write(name, Level::Error, message);
+}
+
+// ------------------------------------------------------------------ 集める(Python に頼まれた仕事の記録を、答えに添えて返す)
+thread_local! {
+    static COLLECT: std::cell::RefCell<Option<Vec<serde_json::Value>>> = const { std::cell::RefCell::new(None) };
+}
+
+fn gather(v: serde_json::Value) -> bool {
+    COLLECT.with(|c| match c.borrow_mut().as_mut() {
+        Some(list) => {
+            list.push(v);
+            true
+        }
+        None => false,
+    })
+}
+
+/// この仕事のあいだの記録を集めて返す(集めた分は書く先へは出さない)
+pub fn collect<T>(work: impl FnOnce() -> T) -> (T, Vec<serde_json::Value>) {
+    COLLECT.with(|c| *c.borrow_mut() = Some(Vec::new()));
+    let out = work();
+    (out, COLLECT.with(|c| c.borrow_mut().take()).unwrap_or_default())
+}
+
+/// `trouble.once`(自分の判断で共有を変えた・守りが効かない、など。同じ `key` は `every` 秒に1件だけ画面に出す)
+pub fn once(name: &str, key: &str, kind: &str, message: &str, every: f64) {
+    if !gather(serde_json::json!({"note": "once", "name": name, "key": key, "kind": kind, "message": message, "every": every})) {
+        warn(name, message);
+    }
+}
+
+/// `trouble.failed`(しくじった。続いているときだけ画面に出す)
+pub fn failed(name: &str, key: &str, kind: &str, what: &str, reason: &str) {
+    if !gather(serde_json::json!({"note": "failed", "name": name, "key": key, "kind": kind, "what": what, "reason": reason})) {
+        warn(name, &format!("{what} ができません: {reason}"));
+    }
+}
+
+/// `trouble.ok`(うまくいった。続いていた失敗なら「直った」を出す)
+pub fn ok(name: &str, key: &str) {
+    gather(serde_json::json!({"note": "ok", "name": name, "key": key}));
 }

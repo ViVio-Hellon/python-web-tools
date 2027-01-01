@@ -14,6 +14,10 @@ fn main() {
     let after = |f: &str| args.iter().position(|a| a == f).and_then(|i| args.get(i + 1)).cloned();
     let local = PathBuf::from(after("--local").expect("--local"));
     let shared = PathBuf::from(after("--shared").expect("--shared"));
+    if args.iter().any(|a| a == "--guards") {
+        println!("{}", pt_biz::pyjson::dumps(&json!(wb::ensure_guards(&shared, &wb::Guards::default()))));
+        return;
+    }
     let crash_after: Option<usize> = after("--crash-after").and_then(|v| v.parse().ok());
     let loops: usize = after("--loops").and_then(|v| v.parse().ok()).unwrap_or(1);
     let now = after("--now").unwrap_or_else(|| "2026-12-30 10:00:00".into());

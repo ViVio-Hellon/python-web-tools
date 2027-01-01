@@ -43,7 +43,8 @@ sys.path.insert(0, str(ROOT))
 def py_send(local: Path, shared: Path, ids: list[str], crash_after: int | None, loops: int) -> dict:
     import logging
     logging.disable(logging.CRITICAL)
-    from packaging_tool import db, outbox_sync, shared_link, source_db, sync_writeback
+    from packaging_tool import db, outbox_sync, sync_writeback
+    db.now_db_string = lambda: "2026-12-30 10:00:00"      # pt-writeback の --now と同じ
 
     queue = list(ids)
 
@@ -66,20 +67,9 @@ def py_send(local: Path, shared: Path, ids: list[str], crash_after: int | None, 
             return real_mark(conn_, spec, row_ids)
         outbox_sync.mark_synced = mark
         try:
-            link = shared_link.bind(conn, shared)
-            if link.blocked:
-                total["skipped"] = link.why()
-                continue
-            try:
-                source = source_db.connect(shared)
-            except source_db.SourceError as exc:
-                total["skipped"] = f"取り込み元を開けませんでした: {exc}"
-                continue
-            try:
-                sync_writeback.ensure_shared_tables(conn, source)
-                r = outbox_sync.write_back(conn, source, sync_writeback.WRITEBACK_SPECS)
-            finally:
-                source.close()
+            r = sync_writeback._write_back(conn, shared)
+            if r.skipped_reason:
+                total["skipped"] = r.skipped_reason
             total["sent"] += r.total
             total["marked"] += r.total_marked
             total["errors"] += r.errors
@@ -137,6 +127,15 @@ def make_local(path: Path, tag: str, n: int = 3, *, same_keys: bool = False) -> 
     conn.execute('INSERT INTO "資材パレット注文管理" (登録日時, LotNo, 品名, 発注コード, 単位, 厚, 幅, 丈, 作成元) VALUES (\'x\', \'取込\', \'x\', \'x\', \'x\', 1, 1, 1, \'取込\')')
     conn.execute('INSERT INTO "資材パレット注文管理" (登録日時, LotNo, 品名, 発注コード, 単位, 厚, 幅, 丈, 取込元管理番号, 確認済み, 確認日時, 印未反映, 作成元)'
                  " VALUES ('2026-12-01 08:00:00', 'L0001', '松板', 'C1', '枚', 1.5, 900, 1800, 1, '確認', '2026-12-30 09:50:00', '1', '取込')")
+    # 実績(控え): 新しい2件(同じ中身の写しを含む3件目は、中身が同じなので共有では1件になる)・消した1件
+    for i, lot in enumerate((f"L{key}0", f"L{key}1", f"L{key}1")):
+        cur = conn.execute('INSERT INTO "パレット実績ヘッダ" (保存形式, パレット幅, パレット丈, 製品幅, LotNo, 登録日時, 使用回数, 使用回数未反映)'
+                           " VALUES (2, 1100, 1100, 900, ?, ?, 1, 0)", (lot, f"2026/12/30 0{min(i, 1)}:00:00"))
+        for n in range(3):
+            conn.execute('INSERT INTO "パレット実績選定" (実績ID, 区分, 行順, 幅, 丈, 枚数) VALUES (?, \'上\', ?, 900, 300, ?)', (cur.lastrowid, n, n + 1))
+            conn.execute('INSERT INTO "パレット実績カット" (実績ID, 種別, キー, 値) VALUES (?, \'幅\', ?, 5)', (cur.lastrowid, f"k{n}"))
+        conn.execute('INSERT INTO "パレット実績配置" (実績ID, 区分, 順番, 座標X) VALUES (?, \'上\', 1, 0)', (cur.lastrowid,))
+    conn.execute('INSERT INTO "実績削除待ち" VALUES (77, \'\', \'x\')')
     conn.commit()
     conn.close()
 
@@ -156,10 +155,13 @@ def dump_shared(path: Path) -> dict:
 
 def dump_local(path: Path) -> dict:
     conn = sqlite3.connect(str(path))
-    log = [list(r) for r in conn.execute('SELECT テーブル名, 行ID, 送信ID, 状態 FROM "Access同期記録" ORDER BY テーブル名, 行ID')]
+    have = conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'Access同期記録'").fetchone()
+    log = [list(r) for r in conn.execute('SELECT テーブル名, 行ID, 送信ID, 状態 FROM "Access同期記録" ORDER BY テーブル名, 行ID')] if have else []
     marks = [list(r) for r in conn.execute('SELECT 管理番号, 印未反映 FROM "資材パレット注文管理" ORDER BY 管理番号')]
+    pats = [list(r) for r in conn.execute('SELECT 実績ID, 取込元実績ID, 送信ID, 使用回数, 使用回数未反映 FROM "パレット実績ヘッダ" ORDER BY 実績ID')]
+    gone = [list(r) for r in conn.execute('SELECT * FROM "実績削除待ち"')]
     conn.close()
-    return {"sync_log": log, "marks": marks}
+    return {"sync_log": log, "marks": marks, "patterns": pats, "deleted": gone}
 
 
 def ids_file(prefix: str, n: int = 200) -> Path:
@@ -232,14 +234,45 @@ def scenario_normal(bin_: str) -> None:
         conn.execute('UPDATE "資材パレット注文管理" SET 確認済み = \'確認\', 確認日時 = \'2026-12-30 11:02:00\', 印未反映 = \'1\' WHERE LotNo = \'LA1\'')
         conn.commit()
         conn.close()
+        # 実績: 読んだ回数を足す・1件を消す
+        conn = sqlite3.connect(str(local))
+        conn.execute('UPDATE "パレット実績ヘッダ" SET 使用回数未反映 = 3 WHERE 実績ID = 1')
+        conn.execute('INSERT INTO "実績削除待ち" SELECT 取込元実績ID, 送信ID, 登録日時 FROM "パレット実績ヘッダ" WHERE 実績ID = 2')
+        conn.execute('DELETE FROM "パレット実績ヘッダ" WHERE 実績ID = 2')
+        conn.commit()
+        conn.close()
         c = run(engine, bin_, local, shared, ids_file("c"))
         return [a, b, c]
     py, _ = side_by_side("1 ふつうに送る", bin_, steps)
     rows = py["shared"]["資材パレット注文管理"]["rows"]
     check("1: 発注は手元の3行が1回ずつ届く(取り込んだ行は送らない)", len(rows) == 4, str(len(rows)))
+    pats = py["shared"]["パレット実績ヘッダ"]["rows"]
+    check("1: 実績は写しを足さず、読んだ回数を足し、消した1件は消える(残り1件・回数4)", len(pats) == 1 and pats[0][18] == 4, str(pats))
     stock = {(r[1], r[2], r[9]): r[10] for r in py["shared"]["PalletMaster"]["rows"]}
     check("1: 在庫は増減で動く(受入 2×3 → 5+6=11、新しい置き場 4、払出で0になったリスト管理「要」の行は残る)",
           stock.get(("1100", "1100", "A-1")) in (11, "11") and stock.get((1300, 1300, "C-3")) == 4 and stock.get(("1200", "1000", "B-2")) in (0, "0"), str(stock))
+
+
+def scenario_guards(bin_: str) -> None:
+    """二重登録の防止を用意したときの1行ずつ(表・索引のあるもの・無いもの・重複が残っているもの)"""
+    def steps(engine, d, shared, local):
+        conn = sqlite3.connect(str(shared))
+        conn.execute('CREATE TABLE "発注コメント" ("管理番号", "発注キー", "コメントID", "本文", "送信ID")')
+        conn.executemany('INSERT INTO "発注コメント" VALUES (?, \'K\', ?, \'x\', ?)', [(1, "C1", ""), (2, "C1", ""), (3, "", "z")])
+        conn.execute('CREATE TABLE "パレット実績ヘッダ" ("実績ID", "LotNo")')
+        conn.commit()
+        conn.close()
+        if engine == "rust":
+            done = subprocess.run([bin_, "--guards", "--local", str(local), "--shared", str(shared)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+            return json.loads(done.stdout.splitlines()[-1])
+        import logging
+        logging.disable(logging.CRITICAL)
+        from packaging_tool import sync_writeback
+        lines = sync_writeback.ensure_guards(shared)
+        logging.disable(logging.NOTSET)
+        return lines
+    py, _ = side_by_side("5 守りを用意する", bin_, steps)
+    check("5: 重複が残る表は、付けられない理由を言う", any("2組" in x or "1組" in x for x in py["answers"]), str(py["answers"]))
 
 
 def scenario_cut(bin_: str) -> None:
@@ -272,6 +305,7 @@ def scenario_twice(bin_: str) -> None:
         b = run(engine, bin_, local, shared, ids_file("b"))
         conn = sqlite3.connect(str(local))
         conn.execute('DELETE FROM "Access同期記録"')      # 記録が欠けた
+        conn.execute('UPDATE "パレット実績ヘッダ" SET 取込元実績ID = NULL, 送信ID = CASE 実績ID WHEN 1 THEN NULL ELSE 送信ID END')
         conn.commit()
         conn.close()
         c = run(engine, bin_, local, shared, ids_file("c"))
@@ -313,6 +347,9 @@ def scenario_together(bin_: str, a_engine: str, b_engine: str, n: int = 30) -> N
     check(f"{label}: 発注が全部1回ずつ届く({2 * n}+1行)", len(orders) == 2 * n + 1 and len(set(keys)) == 2 * n, f"{len(orders)} {answers}")
     check(f"{label}: 番号(管理番号)が重ならない", len(set(numbers)) == len(numbers), str(sorted(numbers)))
     stock = {(str(r[1]), str(r[2]), r[9]): int(r[10]) for r in s["PalletMaster"]["rows"]}
+    heads = s["パレット実績ヘッダ"]["rows"]
+    check(f"{label}: 実績は中身の違う分だけ1回ずつ(4件)・明細も欠けない", len(heads) == 4 and len(s["パレット実績選定"]["rows"]) == 12
+          and len({r[0] for r in heads}) == 4, str(heads))
     check(f"{label}: 在庫は両方の分だけ増える(5 + 2×{n}×2)", stock.get(("1100", "1100", "A-1")) == 5 + 2 * n * 2, str(stock))
     check(f"{label}: 送れなかった行が無い", not any(a["errors"] for a in answers), str(answers)[:800])
 
@@ -333,6 +370,7 @@ def main(argv=None) -> int:
         return 0
     bin_ = str(Path(args.bin).resolve())
     scenario_normal(bin_)
+    scenario_guards(bin_)
     scenario_cut(bin_)
     scenario_twice(bin_)
     for a, b in (("python", "python"), ("rust", "rust"), ("python", "rust")):

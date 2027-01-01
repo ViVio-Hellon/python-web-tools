@@ -7,6 +7,8 @@
 - VER4.9.0 メモページの Windows CI を確かめる。現場での実機確認待ち(Excel 往復コピー・WebView2・プリンター)
 
 ## 完了した作業(直近のみ)
+- 【方針 2027-01-01】実機待ちで止まらない・全機能を Rust へ切り替え→別ブランチ rust-only(Python なし。Actions で起動・画面・契約・前の版のデータの引き継ぎ)・両方の zip・公開なので実名/納入先/パスワード値を書かない・最後の報告は できたこと/残りの確認項目/Actions の URL だけ
+- 業8: 部品 order_comments・warehouse・stock_reserve・cut_requests・order_export は見本と一致。次: 書き戻しを外枠の1か所に(実績 pattern_sync.push・trouble・guards も)→ Python から頼んで待つ道(ask)→ 道をつなぐ。取り込み(業2)はその次の版(BEGIN IMMEDIATE の中で未送信を確かめるので別プロセスでも安全)
 - 方針: 全部の業務機能を台帳の順番どおりに Rust へ(before-switch ブランチ)。4.10.1 ready 直し・4.10.2 業10 メモ(rust_off.txt で Python に戻せる・X-Rust-Gate で確かめは Python)・4.10.3 業9 包装仕様書(pyurl・spec_prefetch)。次は業11
 - 土1〜土6 を Rust に(src-tauri/biz。画面につないでいない)。見本 tests/golden・tools/rust_golden.py。土6 は tools/writeback_check.py で試験用の共有DB に Python 版と並べて送る(2台同時・通信切れ・2回送る)。before-rust-stage1 ブランチ=VER4.9.10。画面への切り替えは修正の依頼か指示が来たとき
 - VER4.10.0 指示3の(3)(4): src-tauri/core(Coil-tools とそろえた外枠)・control_state.py・shell.py・起動ファイル5本・tools/(memo_loss_check・browser_click_check・make_trial・check_trial)・contract/。Windows Actions の結果待ち。次は (5) docs/Rust移行台帳.md

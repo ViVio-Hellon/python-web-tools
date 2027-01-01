@@ -39,6 +39,8 @@ pub mod spec_sheet;
 pub mod nippou;
 // 業8 の部品(倉庫連携。画面につなぐのは業2 と同じ版)
 pub mod order_comments;
+// 実績の送信(共有へ。元: packaging_tool/pattern_sync.py の push・pattern_copies.py)
+pub mod patterns;
 pub mod cut_requests;
 pub mod order_export;
 pub mod stock_reserve;

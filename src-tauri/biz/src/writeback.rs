@@ -16,7 +16,7 @@
 //! 送信IDの作り方(uuid4)と、いまの日時は呼ぶ側が渡せる(試験で決めるため)。
 
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 
 use rusqlite::Connection;
@@ -337,9 +337,9 @@ fn identity_filled(spec: &Spec) -> String {
     spec.identity_columns.iter().map(|c| format!("{0} IS NOT NULL AND {0} <> ''", q(c))).collect::<Vec<_>>().join(" AND ")
 }
 
-type FileStamp = Option<(u64, i128)>;
+pub(crate) type FileStamp = Option<(u64, i128)>;
 
-fn file_stamp(path: &Path) -> FileStamp {
+pub(crate) fn file_stamp(path: &Path) -> FileStamp {
     let m = std::fs::metadata(path).ok()?;
     let ns = m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos() as i128;
     Some((m.len(), ns))
@@ -1098,7 +1098,12 @@ pub fn write_back_to(conn: &Connection, path: Option<&Path>, guards: &Guards, ne
         return Ok(result);
     };
     let specs = specs();
-    let link = bind(conn, path, &specs, extra)?;
+    let mut extra = extra.to_vec();
+    let waiting = crate::patterns::pending(conn).iter().map(|x| x.1).sum::<usize>();
+    if waiting > 0 {
+        extra.push((crate::patterns::HEADER.into(), waiting));
+    }
+    let link = bind(conn, path, &specs, &extra)?;
     if link.blocked() {
         result.skipped_reason = link.why();
         return Ok(result);
@@ -1111,7 +1116,67 @@ pub fn write_back_to(conn: &Connection, path: Option<&Path>, guards: &Guards, ne
         }
     };
     ensure_shared_tables(conn, &source, &specs);
-    write_back(conn, &source, &specs, guards, new_id, now, after_send)
+    let mut result = write_back(conn, &source, &specs, guards, new_id, now, after_send)?;
+    // 実績も同じ取り込み元へ。発注の書き戻しとは別に失敗させる
+    let head = crate::patterns::HEADER;
+    match crate::patterns::push(conn, &source, new_id, now) {
+        Ok(p) => {
+            if p.sent > 0 {
+                result.sent.push((head.into(), p.sent));
+            }
+            if p.usage + p.deleted > 0 {
+                result.sent.push((format!("{head}(使用回数・削除)"), p.usage + p.deleted));
+            }
+            result.errors.extend(p.errors.iter().map(|x| format!("{head}: {x}")));
+        }
+        Err(m) => {
+            log::error("packaging_tool.data_sync.writeback", &format!("実績の書き戻しで例外: {m}"));
+            result.errors.push(format!("{head}: {m}"));
+        }
+    }
+    Ok(result)
+}
+
+/// まだ共有へ渡せていない数(実績も)
+pub fn unsent_all(conn: &Connection) -> Vec<(String, usize)> {
+    let n = crate::patterns::pending(conn).iter().map(|x| x.1).sum::<usize>();
+    let extra = if n > 0 { vec![(crate::patterns::HEADER.to_string(), n)] } else { vec![] };
+    unsent_writeback_tables(conn, &specs(), &extra)
+}
+
+/// 共有に二重登録の防止を用意する(取り込みのときに見る)。表ごとの結果の1行
+pub fn ensure_guards(path: &Path, guards: &Guards) -> Vec<String> {
+    let source = match SourceConnection::open(path) {
+        Ok(s) => s,
+        Err(m) => return vec![format!("二重登録の防止: 取り込み元を開けないので確かめられません({m})")],
+    };
+    let names: HashSet<String> = source.table_names().unwrap_or_default().into_iter().collect();
+    let mut lines = Vec::new();
+    for spec in specs() {
+        if !names.contains(spec.access_table) || guard_state(&source, &spec).ok() {
+            continue;
+        }
+        guards.ensure_op_id_column(&source, &spec);
+        guards.ensure_identity_index(&source, &spec);
+        let after = guard_state(&source, &spec);
+        lines.push(if after.ok() {
+            format!("二重登録の防止: {} に一意インデックスを作りました", spec.access_table)
+        } else {
+            format!("二重登録の防止: {} は用意できませんでした ── {}", spec.access_table, after.why())
+        });
+    }
+    let head = crate::patterns::HEADER;
+    if names.contains(head) && crate::patterns::guard_state(&source).is_some_and(|w| !w.is_empty()) {
+        lines.push(if crate::patterns::ensure_guard(&source) {
+            format!("二重登録の防止: {head} に「同じ実績は1件だけ」を付けました")
+        } else {
+            format!("二重登録の防止: {head} は用意できませんでした ── {}", crate::patterns::guard_state(&source).unwrap_or_else(|| "None".into()))
+        });
+    }
+    for l in &lines {
+        log::info("packaging_tool.data_sync.writeback", l);
+    }
+    lines
 }
 
 /// uuid4 の16進(32文字)
@@ -1131,8 +1196,4 @@ fn getrandom(buf: &mut [u8]) {
         let v = h.finish().to_le_bytes();
         chunk.copy_from_slice(&v[..chunk.len()]);
     }
-}
-
-pub fn path_display(p: &Path) -> PathBuf {
-    p.to_path_buf()
 }
