@@ -27,7 +27,14 @@ Set c = CreateObject("ADOX.Catalog")
 For Each p In Array("16.0", "12.0")
     On Error Resume Next
     c.Create "Provider=Microsoft.ACE.OLEDB." & p & ";Data Source=" & WScript.Arguments(0) & ";Jet OLEDB:Engine Type=" & WScript.Arguments(1)
-    If Err.Number = 0 Then WScript.Quit 0
+    If Err.Number = 0 Then
+        On Error GoTo 0
+        c.ActiveConnection.Execute "CREATE TABLE [型ぜんぶ] ([番号] COUNTER PRIMARY KEY, [小] BYTE, [短] SHORT, [長] LONG, [単] SINGLE, [倍] DOUBLE, [金] CURRENCY, [数] DECIMAL(18,4), [日] DATETIME, [可] YESNO, [字] TEXT(255), [長文] MEMO, [塊] IMAGE, [印] GUID)"
+        c.ActiveConnection.Execute "CREATE TABLE [空の表] ([列 1] TEXT(50), [a-b] LONG)"
+        c.ActiveConnection.Execute "CREATE TABLE [記号 #1 (控え)] ([サイズ/幅] DOUBLE, [名前'x] TEXT(20))"
+        c.ActiveConnection.Close
+        WScript.Quit 0
+    End If
     WScript.StdErr.WriteLine Hex(Err.Number)
     Err.Clear
 Next
@@ -38,24 +45,23 @@ WScript.Quit 1
 def make(path: Path, engine: int, work: Path) -> None:
     import pyodbc
     vbs = work / "create.vbs"
-    vbs.write_text(CREATE, encoding="ascii")
+    vbs.write_text(CREATE, encoding="utf-16")                                              # DECIMAL は ADODB からだけ作れる
     subprocess.run(["cscript", "//nologo", str(vbs), str(path), str(engine)], check=True, timeout=120)
     conn = pyodbc.connect(r"DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=%s;" % path, autocommit=True)
     cur = conn.cursor()
-    cur.execute("CREATE TABLE [型ぜんぶ] (番号 COUNTER PRIMARY KEY, 小 BYTE, 短 SHORT, 長 LONG, 単 SINGLE, 倍 DOUBLE, 金 CURRENCY, 数 DECIMAL(18,4), 日 DATETIME, 可 YESNO, 字 TEXT(255), 長文 MEMO, 塊 IMAGE, 印 GUID)")
-    cur.execute("CREATE TABLE [空の表] ([列 1] TEXT(50), [a-b] LONG)")
-    cur.execute("CREATE TABLE [記号 #1 (控え)] ([サイズ/幅] DOUBLE, [名前'x] TEXT(20))")
     rnd = random.Random(7)
     texts = [None, "", " ", "あいう①㈱髙", "a\tb\r\nc\\n", "x" * 255, "'\"[]", "😀", "0012", "1E5"]
     nums = [None, 0.0, 0.1, 1 / 3, -2.5, 1e-300, 1.7976931348623157e308, 123456789.123456789, 5e-324, 2.0 ** 53 + 1, 1524.0000000000002]
     for i in range(1200):
-        cur.execute("INSERT INTO [型ぜんぶ] (小, 短, 長, 単, 倍, 金, 数, 日, 可, 字, 長文, 塊, 印) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        row = zip("小 短 長 単 倍 金 数 日 可 字 長文 塊 印".split(), (
                     rnd.choice([None, 0, 255]), rnd.choice([None, -32768, 32767, 5]), rnd.choice([None, -2147483648, 2147483647, 7]),
                     rnd.choice([None, 0.1, 1e10, -3.25, 1.17549435e-38]), nums[i] if i < len(nums) else rnd.uniform(-1e6, 1e6) * 10 ** rnd.randint(-12, 12),
                     rnd.choice([None, decimal.Decimal("12345.6789"), decimal.Decimal("-0.01")]), rnd.choice([None, decimal.Decimal("99999999999999.1234"), decimal.Decimal("-1.5")]),
                     rnd.choice([None, dt.datetime(2026, 12, 31, 23, 59, 59), dt.datetime(1899, 12, 30, 7, 8, 9), dt.datetime(1999, 1, 2), dt.datetime(2027, 1, 1, rnd.randrange(24), rnd.randrange(60), rnd.randrange(60))]),
                     rnd.random() < .5, texts[i % len(texts)], rnd.choice([None, "長い" * 3000, "行1\n行2"]), rnd.choice([None, bytes(range(256)) * 3, b"\x00"]),
-                    rnd.choice([None, "{0F8FAD5B-D9CB-469F-A165-70867728950E}"]))
+                    rnd.choice([None, "{0F8FAD5B-D9CB-469F-A165-70867728950E}"])))
+        row = {k: v for k, v in row if v is not None}                                            # 空の列は書かない(ODBC は空の型を決められない)
+        cur.execute(f"INSERT INTO [型ぜんぶ] ({', '.join(f'[{k}]' for k in row)}) VALUES ({', '.join('?' * len(row))})", *row.values())
         if i < 30:
             cur.execute("INSERT INTO [記号 #1 (控え)] VALUES (?, ?)", i / 7, f"名{i}")
     conn.close()

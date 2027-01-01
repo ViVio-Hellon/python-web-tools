@@ -219,17 +219,6 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - name: 画面の答え(HTML・手元DB・共有・書き出したファイル)を Python の画面と1件ずつ並べる
-        if: success() || failure()
-        timeout-minutes: 40
-        run: |
-          Push-Location src-tauri
-          cargo build --release -p pt-app --bin pt_answers
-          if ($LASTEXITCODE) { exit 1 }
-          Pop-Location
-          python tools/screen_compare.py --exe src-tauri/target/release/pt_answers.exe --seeds 300-329 --steps 60 --jobs 4
-          if ($LASTEXITCODE) { exit 1 }
-
       - name: Access の部品(ACE)を入れる(試験用。配らない)
         id: ace
         if: success() || failure()
@@ -248,3 +237,14 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           Pop-Location
           python tools/access_compare.py --bin src-tauri/target/release/pt_access.exe
+
+      - name: 画面の答え(HTML・手元DB・共有・書き出したファイル)を Python の画面と1件ずつ並べる
+        if: success() || failure()
+        timeout-minutes: 40
+        run: |
+          Push-Location src-tauri
+          cargo build --release -p pt-app --bin pt_answers
+          if ($LASTEXITCODE) { exit 1 }
+          Pop-Location
+          python tools/screen_compare.py --exe src-tauri/target/release/pt_answers.exe --seeds 300-329 --steps 60 --jobs 4
+          if ($LASTEXITCODE) { exit 1 }
