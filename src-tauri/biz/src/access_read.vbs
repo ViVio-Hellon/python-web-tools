@@ -1,33 +1,44 @@
 ' Read every table of an Access file with ADODB + ACE and write it as text (UTF-16). Read only.
 ' cscript //nologo //b access_read.vbs <access file> <output file>
-' T<name> / C<tab separated columns> / R<tab separated values>. Value: n | s<text> | i<number> | f<number> | g<number>+<rest> | d<iso> | x<hex>
+' T<name> / C<tab separated columns> / R<tab separated values>. Value: n | s<text> | i<number> | f<number> | g<number>+<rest> | k<as g>: times 1024 | j<as g>: divided by 2^60 | d<iso> | x<hex>
 Option Explicit
-Dim conn, rs, out, fso, engine, names(), count, i
+Dim conn, rs, out, fso, engine, names(), count, i, where
 SetLocale 1033
-Set fso = CreateObject("Scripting.FileSystemObject")
-Set conn = Connect(WScript.Arguments(0))
-Set out = fso.CreateTextFile(WScript.Arguments(1), True, True)
-out.WriteLine "E" & engine
-count = 0
-Set rs = conn.OpenSchema(20)
-Do Until rs.EOF
-    If rs.Fields("TABLE_TYPE").Value = "TABLE" Then
-        If Left(rs.Fields("TABLE_NAME").Value, 4) <> "MSys" Then
-            ReDim Preserve names(count)
-            names(count) = rs.Fields("TABLE_NAME").Value
-            count = count + 1
-        End If
-    End If
-    rs.MoveNext
-Loop
-rs.Close
-For i = 0 To count - 1
-    Dump names(i)
-Next
-out.WriteLine "Z"
-out.Close
-conn.Close
+where = ""
+' cscript ends with 0 even after a runtime error, so catch it here and tell the reason
+On Error Resume Next
+Main
+If Err.Number <> 0 Then
+    WScript.StdErr.WriteLine Ascii(where & Err.Description & " (" & Hex(Err.Number) & ")")
+    WScript.Quit 2
+End If
 WScript.Quit 0
+
+Sub Main()
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set conn = Connect(WScript.Arguments(0))
+    Set out = fso.CreateTextFile(WScript.Arguments(1), True, True)
+    out.WriteLine "E" & engine
+    count = 0
+    Set rs = conn.OpenSchema(20)
+    Do Until rs.EOF
+        If rs.Fields("TABLE_TYPE").Value = "TABLE" Then
+            If Left(rs.Fields("TABLE_NAME").Value, 4) <> "MSys" Then
+                ReDim Preserve names(count)
+                names(count) = rs.Fields("TABLE_NAME").Value
+                count = count + 1
+            End If
+        End If
+        rs.MoveNext
+    Loop
+    rs.Close
+    For i = 0 To count - 1
+        Dump names(i)
+    Next
+    out.WriteLine "Z"
+    out.Close
+    conn.Close
+End Sub
 
 Function Connect(path)
     Dim p, c, why
@@ -59,6 +70,7 @@ End Function
 
 Sub Dump(name)
     Dim r, f, line, types(), n, rows, x, y
+    where = name & ": "
     Set r = CreateObject("ADODB.Recordset")
     r.Open "SELECT * FROM [" & name & "]", conn, 0, 1
     out.WriteLine "T" & Escape1(name)
@@ -86,7 +98,6 @@ Sub Dump(name)
 End Sub
 
 Function Show(v, kind)
-    Dim a
     If IsNull(v) Or IsEmpty(v) Then
         Show = "n"
         Exit Function
@@ -103,8 +114,14 @@ Function Show(v, kind)
         Case 4, 5
             ' CStr keeps 15 digits. The rest is sent apart, so that no digit is lost
             v = CDbl(v)
-            a = CDbl(CStr(v))
-            If a = v Then Show = "f" & CStr(v) Else Show = "g" & CStr(v) & "+" & CStr(v - a)
+            ' At the ends of the range the 15 digits overflow or vanish, so scale by a power of two first
+            If Abs(v) > 1E+300 Then
+                Show = "k" & Digits(v / 1024)
+            ElseIf v <> 0 And Abs(v) < 1E-290 Then
+                Show = "j" & Digits(v * (2 ^ 60))
+            Else
+                Show = Digits(v)
+            End If
         Case 6, 14
             Show = "f" & CStr(v)
         Case 7
@@ -116,6 +133,12 @@ Function Show(v, kind)
         Case Else
             Show = "s" & Escape1(CStr(v))
     End Select
+End Function
+
+Function Digits(v)
+    Dim a
+    a = CDbl(CStr(v))
+    If a = v Then Digits = "f" & CStr(v) Else Digits = "g" & CStr(v) & "+" & CStr(v - a)
 End Function
 
 Function Two(n, width)

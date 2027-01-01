@@ -62,6 +62,11 @@ fn value(s: &str) -> Result<V, String> {
             let at = rest.rmatch_indices('+').map(|(i, _)| i).find(|i| *i > 0 && !rest[..*i].ends_with(['E', 'e'])).ok_or_else(bad)?;
             V::Real(num(&rest[..at])? + num(&rest[at + 1..])?)
         }
+        // 範囲の端の数は、2のべきで寄せて来る
+        'k' | 'j' => match value(rest)? {
+            V::Real(x) => V::Real(if kind == 'k' { x * 1024.0 } else { x / (1u64 << 60) as f64 }),
+            _ => return Err(bad()),
+        },
         'x' => V::Blob((0..rest.len()).step_by(2).map(|i| rest.get(i..i + 2).and_then(|h| u8::from_str_radix(h, 16).ok()).ok_or_else(bad)).collect::<Result<_, _>>()?),
         _ => return Err(bad()),
     })
@@ -127,6 +132,9 @@ mod tests {
         assert_eq!(rows, [[V::Integer(1), t("あ\tい\r\n"), V::Null], [V::Real(1.5), V::Real(1.0 / 3.0), V::Blob(vec![255, 0])], [t("2026-01-02T03:04:05"), V::Real(1e20 + 16384.0), V::Integer(-1)]]);
         assert!(store(&bytes[..bytes.len() - 6], &out).is_err(), "途中で終わった物は使わない");
         let _ = std::fs::remove_file(&out);
+        for (text, want) in [("kg1.75554943389117E+305+3.06542E+290", 1.75554943389117e305 * 1024.0), ("jf5.6962", 5.6962 / 1152921504606846976.0)] {
+            assert!(matches!(value(text), Ok(V::Real(x)) if (x / want - 1.0).abs() < 1e-14), "{text}");
+        }
         assert_eq!(said("ACE: \\u3042 x"), "ACE: あ x");
     }
 }
