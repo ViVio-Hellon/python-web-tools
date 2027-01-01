@@ -52,6 +52,11 @@ pub mod pallet_fit;
 pub mod fit_setting;
 // 業1 マスタ管理(見る・直す・表と列)と、発火条件の表を共有に用意する所
 pub mod master_admin;
+// 業4・業5(選定と配置の計算)
+pub mod boards;
+pub mod board_select;
+pub mod placement;
+pub mod tiling;
 pub mod cut_requests;
 pub mod order_export;
 pub mod stock_reserve;

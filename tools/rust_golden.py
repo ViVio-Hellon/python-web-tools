@@ -2596,6 +2596,123 @@ def golden_master(many: int) -> dict:
     return json.loads(text)
 
 
+# 業4・業5 ボードの選定・自動配置・敷き詰め(計算だけ。画面につなぐ前の部品)
+BOARD_POOL = [(1000, 2000), (1250, 2500), (1030, 1520), (450, 1520), (100, 2000), (100, 2500), (30, 2500), (50, 1600), (1250, 1250), (1100, 1100), (915, 1830), (1220, 2440), (1520, 2500),
+              (1000, 1000), (600, 2500), (300, 1520), (250, 1250), (820, 1520), (1500, 1800), (700, 1000), (1350, 2200), (500, 1030), (200, 1000), (400, 1250), (1030, 1030), (2000, 1000)]
+
+
+def golden_boards(many: int = 0) -> dict:
+    """在庫の組 × パレット・製品・決まり。選定の結果の全部と、それを置いた図・敷き詰めの3案と置いた図。
+
+    途中の判断の記録は画面の選定ログにも出るので、並びごと比べる(量が多いので行数と crc32。文まで見るときは PT_GOLDEN_LOGS=1)。
+    """
+    import logging
+    import random
+    import zlib
+    from dataclasses import astuple
+    from packaging_tool import board_scoring as bs, board_selection_algorithm as al, board_selection_service as sv, location_service as loc, placement_algorithm as pa, tiling_algorithm as ti
+    from packaging_tool.models import BoardModel
+    rnd = random.Random(20270104)
+    row = lambda b: [b.width, b.length, b.count, b.tag]                                          # noqa: E731
+    cuts = lambda d: [[k, v] for k, v in d.items()]                                              # noqa: E731
+    placed = lambda p: [p.id, p.width, p.length, p.instance_id, p.x, p.y, p.board_category, p.original_width, p.original_length, p.is_fill_board]   # noqa: E731
+
+    def plan(ctx):
+        return {"placed": [placed(p) for p in ctx.placed], "lower_order": [row(b) for b in ctx.lower_order], "upper_order": [row(b) for b in ctx.upper_order],
+                "cut_info": cuts(ctx.cut_info), "unplaced": [u.label() for u in ctx.unplaced], "trimmed": [t.label() for t in ctx.trimmed]}
+    stocks = []
+    for n in range(40):
+        rows = [list(x) for x in rnd.sample(BOARD_POOL, rnd.choice([0, 1, 2, 4, 7, 10, 14, 18, 22] if n > 8 else [22, 26]))]
+        for r in rows:
+            if rnd.random() < .12:
+                r.reverse()
+        rows += [[rnd.randrange(20, 2600), rnd.randrange(20, 2600)] for _ in range(rnd.choice([0, 0, 1, 3]))]
+        rows += [list(r) for r in rows[:rnd.choice([0, 0, 1])]]
+        rows.sort(key=lambda r: r[0])
+        dist = {}
+        for w, l in rows:
+            key = f"{min(w, l)}x{max(w, l)}"
+            dist.setdefault(key, rnd.choice([None, 0, rnd.randrange(1, 900), rnd.randrange(1, 900) / 7, 1500.5]))
+        stocks.append({"rows": [r + [rnd.random() < .25] for r in rows], "dist": dist})
+    cases = []
+    lines: list = []
+    real = loc.find_nearest_shelf_for_board
+
+    class Keep(logging.Handler):
+        def emit(self, record):
+            lines.append(record.name.removeprefix("packaging_tool.") + "|" + record.getMessage())
+    keep, root = Keep(logging.DEBUG), logging.getLogger("packaging_tool")
+    from packaging_tool import logging_utils
+    logging_utils.configure_logging()
+    others = root.handlers[:]
+    root.handlers[:] = [keep]
+    was = root.manager.disable
+    logging.disable(logging.NOTSET)
+    try:
+        for n in range(many or 450):
+            lines.clear()
+            at = rnd.randrange(len(stocks)) if rnd.random() < .5 else rnd.randrange(9)
+            stock = stocks[at]
+            pw, pl = rnd.choice([(1100, 1100), (1250, 2500), (1540, 2550), (1050, 2050), (rnd.randrange(300, 2000), rnd.randrange(300, 3200)), (rnd.randrange(700, 1700), rnd.randrange(900, 2700))])
+            kind = rnd.randrange(8)
+            w, l = [(rnd.randrange(996, 1007), rnd.randrange(1996, 2007)), (rnd.randrange(1247, 1257), rnd.randrange(2498, 2507)), (rnd.randrange(1497, 1537), rnd.randrange(2498, 2507))][kind] if kind < 3 and rnd.random() < .5 \
+                else (max(50, pw - rnd.randrange(0, 200)), max(50, pl - rnd.randrange(0, 300)))
+            flags = {"stock_aware": rnd.random() < .4, "is_protec_mode": rnd.random() < .18, "is_protec_1p1216": rnd.random() < .3, "last_hosozai": rnd.choice(["", "", "", "アングル", "一致なし", "松板"])}
+            with_map = rnd.random() < .6
+            boards = [BoardModel(width=r[0], length=r[1], stock_low=r[2]) for r in stock["rows"]]
+            palette, product = sv.apply_pallet_size(str(pw), str(pl))[1], sv.ProductSize(width=w, length=l)
+            loc.find_nearest_shelf_for_board = lambda _c, a, b, *_x, **_k: (lambda d: loc.NearestShelfResult(None if d is None else "棚", d or 0.0, 1))(stock["dist"][f"{min(a, b)}x{max(a, b)}"])
+            maps = bs.build_selection_fatigue_maps(None, boards, "", pallet_width=pw, pallet_length=pl, product_width=w, product_length=l) if with_map else (None, None)
+            got = al.select_boards(boards, palette, product, fatigue_map_lower=maps[0], fatigue_map_upper=maps[1], **flags)
+            r, lo, up = got.result, got.result.lower_result, got.result.upper_result
+            tally = lambda t: [t.distance, t.carry, t.cut, t.sheets, t.cuts, t.low, t.text()]    # noqa: E731
+            out = {"lower": [row(b) for b in r.lower], "upper": [row(b) for b in r.upper], "cut_info": cuts(r.cut_info), "length_cut_info": cuts(r.length_cut_info), "length_cut_count": cuts(r.length_cut_count),
+                   "lower_result": [*astuple(lo.state)[:5], cuts(lo.state.cut_info), lo.post_fill_max_w, lo.needs_wide_cut, lo.needs_narrow, lo.wide_fallback, cuts(lo.length_cut_info), list(astuple(lo.protec_result))],
+                   "upper_result": [up.mode, up.narrow_pallet, up.needs_wide_cut, up.wide_fallback, cuts(up.cut_info), cuts(up.length_cut_info), list(astuple(up.protec_result))],
+                   "choice": None if got.choice is None else [tally(got.choice.normal), tally(got.choice.fatigue), got.choice.used_fatigue, got.choice.compared, got.choice.why],
+                   "low": [sorted(list(x) for x in got.low_sizes), got.avoided_low, list(got.low_used)]}
+            case = {"stock": at, "palette": [pw, pl], "product": [w, l], "flags": list(flags.values()), "map": with_map, "out": out}
+            # そのまま置く・手で足した行(タグなし)を混ぜて置く
+            lower, upper = list(r.lower), list(r.upper)
+            if rnd.random() < .35 and boards:
+                for side in (lower, upper):
+                    for _ in range(rnd.choice([0, 1, 2])):
+                        b = rnd.choice(boards)
+                        side.insert(rnd.randrange(len(side) + 1), sv.SelectedBoard(width=b.width, length=b.length, count=rnd.randrange(1, 4), tag=rnd.choice(["", "", "主", "丈補填", "幅補填", "カット前提"])))
+            case["placing"] = [[row(b) for b in lower], [row(b) for b in upper]]
+            narrow = [lo.needs_narrow, up.narrow_pallet]
+            case["plan"] = plan(pa.auto_place_boards(lower, upper, palette, product, narrow_lower=narrow[0], narrow_upper=narrow[1], protec_result=lo.protec_result, is_protec_mode=flags["is_protec_mode"],
+                                                     is_1p1216=flags["is_protec_1p1216"]))
+            hand = [sv.SelectedBoard(width=b.width, length=b.length, count=1, tag=rnd.choice(["", "主", "", "カット前提"])) for b in rnd.sample(boards, min(len(boards), 2))]
+            case["hand"] = [row(b) for b in hand]
+            case["hand_out"] = [list(astuple(al.apply_protec_rules_to_lower_list(hand, product, palette, is_1p1216=flags["is_protec_1p1216"]))), [row(b) for b in hand]]
+            info, count = al.recalc_length_cut_info(lower, upper, palette, product)
+            case["recalc"] = [cuts(info), cuts(count)]
+            if n % 5 == 0:
+                case["tiling"] = []
+                for is_upper, share in ((True, False), (True, True), (False, False)):
+                    sku = ti.build_stock(boards)
+                    cands = ti.solve_tiling(sku, ti.get_bounds(is_upper, share, product, palette))
+                    axes = []
+                    for c in ti.pick_axes(cands):
+                        if c is None:
+                            axes.append(None)
+                            continue
+                        ctx = pa.PlacementContext(palette=palette, product=product)
+                        ti.place_tiling_boards(ctx, c, "上用" if is_upper else "下用")
+                        axes.append([json.loads(json.dumps(ti.cand_signature(c))), c.cuts, c.board_count, c.type_count, c.tier, c.tot_w, c.tot_l, c.over_w, c.over_l, [row(b) for b in ti.cand_to_selected(c)], [placed(p) for p in ctx.placed]])
+                    case["tiling"].append([len(cands), axes])
+            case["log"] = [len(lines), zlib.crc32("\n".join(lines).encode())]
+            if os.environ.get("PT_GOLDEN_LOGS"):
+                case["log_text"] = lines[:]
+            cases.append(case)
+    finally:
+        loc.find_nearest_shelf_for_board = real
+        root.handlers[:] = others
+        logging.disable(was)
+    return {"stocks": stocks, "cases": cases}
+
+
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
     "土2_取り込み元.json": golden_sources,
@@ -2615,6 +2732,7 @@ GOLDENS = {
     "業6_適合設定.json": golden_fit_setting,
     "業3_予定ロット.json": golden_lot_plans,
     "業1_マスタ管理.json": golden_master,
+    "業4_選定と配置.json": golden_boards,
 }
 
 
