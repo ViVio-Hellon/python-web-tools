@@ -1,0 +1,12 @@
+[package]
+name = "pt-app"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "梱包資材総合ツールの画面の受け口(Flask の app/ の移し先)"
+
+[dependencies]
+pt-biz = { path = "../biz" }
+minijinja = { version = "2", default-features = false, features = ["builtins", "macros", "multi_template", "adjacent_loop_items", "serde", "json", "urlencode", "preserve_order", "debug"] }
+minijinja-contrib = { version = "2", default-features = false, features = ["pycompat"] }
+serde_json = { version = "1", features = ["preserve_order"] }

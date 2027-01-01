@@ -47,6 +47,9 @@ pub mod patterns;
 pub mod imports;
 // 業3 予定ロット・業11 日報との突き合わせ
 pub mod lot_plans;
+// 業3 ロット検索(外注条件の読み替えも)
+pub mod lots;
+pub mod outsource;
 // 業6 パレット選定の別枠(適合範囲の計算)
 pub mod pallet_fit;
 pub mod fit_setting;
@@ -58,6 +61,8 @@ pub mod board_select;
 pub mod placement;
 pub mod tiling;
 pub mod angles;
+pub mod render;
+pub mod reports;
 pub mod floor_plan;
 pub mod locations;
 pub mod materials;

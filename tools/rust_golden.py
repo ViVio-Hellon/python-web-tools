@@ -1734,7 +1734,17 @@ def floor_plan_data() -> dict:
     return json.loads((ROOT / "packaging_tool" / "floor_plan_default.json").read_text(encoding="utf-8"))
 
 
-DATA_FILES = {"local_schema.json": local_schema_data, "import_specs.json": import_specs_data, "warehouse_view.json": warehouse_view_data,
+def print_parts_data() -> dict:
+    """帳票の決まった文(体裁・画面の動き)。Rust の側はこれに中身を差し込む。"""
+    from packaging_tool import printing as p, reports as r
+    setup = {o: p.PageSetup(orientation=o) for o in (p.LANDSCAPE, p.PORTRAIT)}
+    return {"label_script": r.LABEL_FIT_SCRIPT, "label_css": r.LABEL_CSS, "cut_css": r.CUT_CSS + p.PageSetup(orientation=p.PORTRAIT, margin_mm=10.0).bottom_align_css(), "base_css": p.BASE_CSS,
+            "note": p._PRINT_NOTE, "bar": p.print_bar("@@NOTE@@"), "bar_send": p.print_bar("@@NOTE@@", send_url="@@URL@@"), "edit_css": p._EDIT_CSS, "edit_hint": p._EDIT_HINT,
+            "edit_script": p._EDIT_SCRIPT % {"url": "@@URL@@"}, "pages": {o: [s.to_css(), s.screen_css()] for o, s in setup.items()},
+            "cut_pages": (lambda s: [s.to_css(), s.screen_css()])(p.PageSetup(orientation=p.PORTRAIT, margin_mm=10.0))}
+
+
+DATA_FILES = {"print_parts.json": print_parts_data, "local_schema.json": local_schema_data, "import_specs.json": import_specs_data, "warehouse_view.json": warehouse_view_data,
               "master_admin.json": master_admin_data, "floor_plan_default.json": floor_plan_data}
 
 # 業2 取り込み(表の総入れ替え・仕掛台帳・実績)
