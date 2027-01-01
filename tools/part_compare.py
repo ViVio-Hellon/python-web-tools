@@ -46,15 +46,134 @@ def steps_for(part: str) -> list[tuple[str, str, str | None, str | None]]:
         out += [("SET", "refused", None, None), ("WAIT", "/api/spec-sheet/R001", None, None),
                 ("SET", "dns", None, None), ("WAIT", "/api/spec-sheet/D001", None, None)]
         return out
+    if part == "業8":
+        return steps_warehouse()
     raise SystemExit(f"知らない区切り: {part}")
 
 
+# ------------------------------------------------------------------ 業8 倉庫連携(試験用の共有DB つき)
+def make_share(folder: Path) -> Path:
+    """試験用の共有マスタ(一時フォルダ)。発注1件・切断依頼2件・在庫・権限。"""
+    import writeback_check as wb
+    folder.mkdir()
+    path = folder / "梱包資材マスタ.sqlite3"
+    wb.make_shared(path)
+    conn = sqlite3.connect(str(path))
+    from packaging_tool import sync_writeback
+    for table in ("切断依頼", "切断依頼状態", "発注コメント"):
+        conn.execute(sync_writeback.SHARED_TABLE_DDL[table])
+    paper = json.dumps({"title": "切断依頼書", "sheets": ["<p>紙面</p>"], "setup": {"paper": "A4", "margin_mm": 6.0}}, ensure_ascii=False)
+    conn.executemany("INSERT INTO 切断依頼 (依頼ID, LotNo, 要約, 送った端末, 送った日時, 題名, 紙面) VALUES (?, ?, '要約', 'PC9', ?, '切断依頼書', ?)",
+                     [("cut1", "L1", "2026-12-01 08:00:00", paper), ("cut2", "L2", "2026-12-02 08:00:00", paper), ("cut3", "L3", "2026-12-03 08:00:00", paper)])
+    conn.execute('CREATE TABLE アクセス権限 ("ログインID", "PC名", "権限", "有効", "備考")')
+    from packaging_tool import access_control
+    for code in ("mode:field", "mode:material", "Administrator"):
+        conn.execute("INSERT INTO アクセス権限 VALUES ('', ?, ?, 1, '')", (access_control.current_identity().pc_name, code))
+    conn.commit()
+    conn.close()
+    return path
+
+
+def share_of(local: Path) -> Path:
+    return local / "share" / "梱包資材マスタ.sqlite3"
+
+
+def other_pc(*sqls: str):
+    """ほかの端末が共有に書いた。"""
+    def work(local: Path) -> None:
+        conn = sqlite3.connect(str(share_of(local)), timeout=30)
+        for s in sqls:
+            conn.execute(s)
+        conn.commit()
+        conn.close()
+        time.sleep(0.05)
+    return work
+
+
+def settle(local: Path) -> None:
+    """裏の送りが終わるまで待つ(手元の未送信が無くなる・動かなくなる)。"""
+    from packaging_tool import outbox_sync, sync_writeback
+    end, quiet = time.time() + 20, 0
+    while time.time() < end and quiet < 3:
+        conn = sqlite3.connect(str(local / "data" / "packaging_tool.db"), timeout=30)
+        conn.row_factory = sqlite3.Row
+        try:
+            left = sum(outbox_sync.unsent_tables(conn, sync_writeback.WRITEBACK_SPECS, ensure=False).values()) \
+                + sum(outbox_sync.unpushed_mark_tables(conn, sync_writeback.WRITEBACK_SPECS).values())
+        finally:
+            conn.close()
+        quiet = quiet + 1 if not left else 0
+        time.sleep(0.1)
+
+
+def hide(local: Path) -> None:
+    (local / "share").rename(local / "share_見えない")
+
+
+def show(local: Path) -> None:
+    (local / "share_見えない").rename(local / "share")
+
+
+def numbers(text: str | None, local: Path) -> str | None:
+    """`@ロット@`・`@ロット/品名@` を、いまの手元の管理番号に(取り込みのたびに振り直されるため)。"""
+    if not text or "@" not in text:
+        return text
+    conn = sqlite3.connect(str(local / "data" / "packaging_tool.db"), timeout=30)
+    try:
+        def one(m):
+            lot, _, name = m.group(1).partition("/")
+            row = conn.execute("SELECT MIN(管理番号) FROM 資材パレット注文管理 WHERE LotNo = ? AND (? = '' OR 品名 = ?)", (lot, name, name)).fetchone()
+            return str(row[0] or 99)
+        return re.sub(r'"?@([^@"]+)@"?', one, text)
+    finally:
+        conn.close()
+
+
+def steps_warehouse() -> list:
+    js = "application/json"
+    order = {"lot_no": "L1", "hinmei": "木製パレット 1100x1100", "hatchu_code": "C1", "tani": "台", "atu": "1.5", "haba": "1100", "take": "1100", "hatchu_suu": "2"}
+
+    def post(path, **body):
+        return ("POST", path, json.dumps(body, ensure_ascii=False), js)
+
+    def get(path):
+        return ("GET", path, None, None)
+    wh = "/api/warehouse"
+    out = [
+        get(f"{wh}/orders"), ("POST", f"{wh}/refresh", None, None), post("/api/mode", mode="field"), get(f"{wh}/orders?q=%E6%9D%BE&period=month&cancelled=1"), get(f"{wh}/same-lot?lot_no=L0001"), get(f"{wh}/same-lot?lot_no="),
+        post(f"{wh}/send", **{**order, "hinmei": ""}), post(f"{wh}/send", **order, comment="よろしく"), ("CALL", settle, None, None),
+        post(f"{wh}/send", **order), post(f"{wh}/send", rows=[{**order, "lot_no": "L5"}, {**order, "lot_no": "L5", "hinmei": "松板"}], confirm_duplicate=True),
+        ("CALL", settle, None, None), get(f"{wh}/orders"), get(f"{wh}/comments?mgr_no=@L1@"), get(f"{wh}/comments?mgr_no=x"), get(f"{wh}/comments?mgr_no=99"),
+        post(f"{wh}/comment", mgr_no="@L1@", text=" 追加の\nコメント "), post(f"{wh}/comment", mgr_no="@L1@", text=""), post(f"{wh}/comment", mgr_no=99, text="x"), post(f"{wh}/comment", text="x"),
+        ("CALL", settle, None, None), post(f"{wh}/cancel", mgr_no="@L5/木製パレット 1100x1100@"), post(f"{wh}/cancel", mgr_no="@L5/木製パレット 1100x1100@"), post(f"{wh}/cancel", mgr_no="x"), post(f"{wh}/confirm", mgr_no="@L1@"),
+        get("/api/cut-requests"), post("/api/cut-requests/cancel", id="cut1"), post("/api/cut-requests/cut", id="cut1"), get("/report/cut-sent/cut1"), get("/report/cut-sent/%E7%84%A1%E3%81%84"),
+        ("CALL", settle, None, None),
+        # ほかの端末が先に確認した・コメントを書いた
+        ("CALL", other_pc("UPDATE 資材パレット注文管理 SET 確認済み = '1', 確認日時 = '2026-12-31 10:00:00' WHERE LotNo = 'L1'",
+                          "INSERT INTO 発注コメント (発注キー, コメントID, 書いた端末, 書いた側, 本文, 書いた日時) SELECT 発注キー, 'c-other', 'PC9', '倉庫', '倉庫から', '2026-12-31 10:01:00' FROM 資材パレット注文管理 WHERE LotNo = 'L5' AND 品名 = '松板'"), None, None),
+        post(f"{wh}/cancel", mgr_no="@L1@"), get(f"{wh}/orders"), post(f"{wh}/comment", mgr_no="@L1@", text="もう書けない"), get(f"{wh}/comments?mgr_no=@L5/松板@"), get(f"{wh}/comments?mgr_no=@L5/松板@"), ("CALL", settle, None, None),
+        post("/api/mode", mode="material"),
+        get(f"{wh}/orders"), post(f"{wh}/send", **order), post(f"{wh}/cancel", mgr_no="@L5/松板@"), post(f"{wh}/confirm", mgr_no="@L5/松板@"), post(f"{wh}/confirm", mgr_no="@L5/松板@"), post(f"{wh}/unconfirm", mgr_no="@L5/松板@"), post(f"{wh}/unconfirm", mgr_no="@L5/松板@"),
+        ("CALL", settle, None, None), post(f"{wh}/comments/read-all"), post(f"{wh}/comments/read-all"), get("/api/cut-requests"), get("/report/cut-sent/cut1"), post("/api/cut-requests/cut", id="cut1"), ("CALL", settle, None, None), post("/api/cut-requests/cut", id="cut2"), ("CALL", settle, None, None), post("/api/cut-requests/cut", id="cut1"),
+        post("/api/cut-requests/cut", id="x"), get("/report/cut-sent/cut2"), ("CALL", settle, None, None),
+        # 共有が見えない間に押す → 見えたら届く
+        ("CALL", hide, None, None), post(f"{wh}/confirm", mgr_no="@L5/松板@"), post("/api/cut-requests/cut", id="cut3"), ("CALL", lambda _l: time.sleep(0.5), None, None), get(f"{wh}/orders"), ("CALL", show, None, None),
+        ("POST", f"{wh}/refresh?only_if_changed=1", None, None), post(f"{wh}/comment", mgr_no="@L5/木製パレット 1100x1100@", text="x"), ("POST", f"{wh}/refresh", None, None), ("CALL", settle, None, None),
+        post(f"{wh}/export", kind="summary", start="2020-01-01", end="2099-12-31"), post(f"{wh}/export", kind="rows", start="2020-1-1", end="2099-12-31"), post(f"{wh}/export", kind="rows", start="x", end=""), post(f"{wh}/export", kind="", start="2020-01-01", end="2020-01-02"),
+        get(f"{wh}/orders?cancelled=1"), ("PUT", f"{wh}/orders", None, None), get("/api/_rust/catch-up"), get("/warehouse"),
+    ]
+    return out
+
+
 def tables_for(part: str) -> list[str]:
-    return {"業10": ["メモシート", "メモセル"], "業9": []}[part]
+    return {"業10": ["メモシート", "メモセル"], "業9": [], "業8": ["資材パレット注文管理", "発注コメント", "発注コメント既読", "発注コメント閲覧", "切断依頼", "切断依頼状態"]}[part]
 
 
 def prepare(part: str, local: Path) -> dict:
     """区切りの準備(業9 は試験用の閲覧システムを立てて、取得先を設定に書く)。"""
+    if part == "業8":
+        make_share(local / "share")
+        return {"auto_import_on_start": False, "master_db_dir": str(local / "share"), "export_dir": str(local / "out")}
     if part != "業9":
         return {"auto_import_on_start": False}
     global _SPEC
@@ -90,15 +209,33 @@ def send(url: str, method: str, path: str, body: str | None, ctype: str | None) 
         with urllib.request.urlopen(req, timeout=60) as r:
             data = r.read()
             kind = r.headers.get("Content-Type", "")
-            return r.status, data.decode("utf-8") if "json" in kind else f"{kind} {r.headers.get('Content-Disposition', '')} {data.hex()}"
+            return r.status, data.decode("utf-8") if "json" in kind or "html" in kind else f"{kind} {r.headers.get('Content-Disposition', '')} {data.hex()}"
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode("utf-8")
+
+
+IDS = re.compile(r"(?<![0-9a-f])(?:[0-9a-f]{64}|[0-9a-f]{32}|[0-9a-f]{16})(?![0-9a-f])")
+# 手元の管理番号は、裏の取り込み(総入れ替え)が何回走ったかで振り直される(Python 同士でも動く)
+MGR = re.compile(r'("mgr_no"|"\\u7ba1\\u7406\\u756a\\u53f7"|"管理番号"): ?\d+')
+CLOCK = re.compile(r"(?<!\d)\d{2}/\d{2} \d{2}:\d{2}(?!\d)|(?<!\d)\d{8}_\d{6}(?!\d)")
+
+
+def mask(text: str, local: Path, url: str = "") -> str:
+    """動くもの(日時・番号・置き場所・ポート)をそろえる。"""
+    esc = json.dumps(str(local))[1:-1]
+    for a in {esc, str(local), str(local).replace("\\", "/")}:
+        text = text.replace(a, "<D>")
+    if url:
+        text = text.replace(url.rstrip("/"), "<URL>")
+    text = MGR.sub(r"\1<番号>", text)
+    text = re.sub(r"dataEpoch: \d+", "dataEpoch: <回数>", text)
+    return CLOCK.sub("<日時>", IDS.sub("<ID>", STAMP.sub("<日時>", text)))
 
 
 def dump(db: Path, tables: list[str]) -> dict:
     conn = sqlite3.connect(str(db))
     try:
-        return {t: [[STAMP.sub("<日時>", v) if isinstance(v, str) else v for v in row]
+        return {t: [[mask(v, Path("/無い")) if isinstance(v, str) else v for v in row]
                     for row in conn.execute(f'SELECT * FROM "{t}" ORDER BY rowid')] for t in tables}
     finally:
         conn.close()
@@ -117,6 +254,10 @@ def run(exe: Path, part: str, python: bool) -> dict:
     answers = []
     try:
         for method, path, body, ctype in steps_for(part):
+            if method == "CALL":
+                path(local)
+                continue
+            path, body = numbers(path, local), numbers(body, local)
             if method == "SET":                       # 取得先を変える(業9)
                 conf = json.loads((local / "data" / "user_config.json").read_text(encoding="utf-8"))
                 conf["spec_sheet_url"] = {"refused": f"http://127.0.0.1:{CLOSED}/spec/{{no}}",
@@ -132,38 +273,59 @@ def run(exe: Path, part: str, python: bool) -> dict:
                     time.sleep(0.2)
             else:
                 status, text = send(ready["url"], method, path, body, ctype)
-            text = FETCHED.sub('"fetched_at":"<時刻>"', STAMP.sub("<日時>", text))
+            text = mask(FETCHED.sub('"fetched_at":"<時刻>"', text), local, ready["url"])
             answers.append([method, path, status, text if status != 500 else "(500)"])
     finally:
         subprocess.run([str(exe), "--stop", "--force"], env=env, capture_output=True, timeout=60)
         proc.wait(timeout=60)
     logs = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in (local / "logs").rglob("*.log")) if (local / "logs").exists() else ""
     cache = sorted(str(p.relative_to(local)) + ":" + str(p.stat().st_size) for p in (local / "cache").rglob("*.bin")) if (local / "cache").exists() else []
-    return {"answers": answers, "db": dump(local / "data" / "packaging_tool.db", tables_for(part)) if tables_for(part) else cache,
-            "gate_lines": logs.count("Rust が答えます")}
+    db = dump(local / "data" / "packaging_tool.db", tables_for(part)) if tables_for(part) else {"cache": cache}
+    top = {k: v[0][0] for k, v in db.items() if part == "業8" and v}
+    if part == "業8":                               # 手元の番号(先頭の列)は動くので外して比べる
+        db = {k: [r[1:] if k != "発注コメント既読" else r for r in v] for k, v in db.items()}
+    if part == "業8":                               # 共有の表ぜんぶと、書き出した CSV
+        conn = sqlite3.connect(str(share_of(local)))
+        names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+        conn.close()
+        db.update({f"共有.{k}": v for k, v in dump(share_of(local), names).items()})
+        db["csv"] = [mask(p.read_bytes().decode("utf-8"), local) for p in sorted((local / "out").rglob("*.csv"))]
+    return {"answers": answers, "db": db, "errors": [x for x in logs.splitlines() if "| ERROR |" in x or "Traceback" in x],
+            "gate_lines": logs.count("Rust が答えます"), "top": top}
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", required=True)
     ap.add_argument("--part", required=True)
+    ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args(argv)
     exe = Path(args.exe).resolve()
-    rs, py = run(exe, args.part, False), run(exe, args.part, True)
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(2) as pool:            # 別の置き場所なので同時に動かせる
+        rs, py = pool.map(lambda python: run(exe, args.part, python), (False, True))
     bad = 0
     for a, b in zip(rs["answers"], py["answers"]):
         if a != b:
             bad += 1
-            print(f"[NG] {a[0]} {a[1]}: Rust {a[2]} {a[3][:300]} / Python {b[2]} {b[3][:300]}")
+            i = next((i for i, (x, y) in enumerate(zip(a[3], b[3])) if x != y), min(len(a[3]), len(b[3])))
+            print(f"[NG] {a[0]} {a[1]}: Rust {a[2]} …{a[3][max(0, i - 150):i + 200]} / Python {b[2]} …{b[3][max(0, i - 150):i + 200]}")
     if len(rs["answers"]) != len(py["answers"]):
         bad += 1
         print("[NG] 答えの数が違う")
-    if rs["db"] != py["db"]:
-        bad += 1
-        print("[NG] 終わったあとの手元DB が違う")
+    for k in sorted(set(rs["db"]) | set(py["db"])):
+        if rs["db"].get(k) != py["db"].get(k):
+            bad += 1
+            print(f"[NG] 終わったあとの中身が違う: {k}\n  Rust   {str(rs['db'].get(k))[:900]}\n  Python {str(py['db'].get(k))[:900]}")
+    for name, side in (("Rust", rs), ("Python", py)):
+        for line in side.get("errors", [])[:5]:
+            bad += 1
+            print(f"[NG] {name} の側でエラーの記録: {line[:300]}")
     print(f"[{'OK' if rs['gate_lines'] else 'NG'}] Rust で答えた側は、Python で確かめを通している(記録 {rs['gate_lines']} 行)")
     print(f"[{'OK' if not py['gate_lines'] else 'NG'}] Python に戻した側は、Python がそのまま答えている(記録 {py['gate_lines']} 行)")
     bad += (not rs["gate_lines"]) + bool(py["gate_lines"])
+    if args.verbose:
+        print("手元の先頭の番号: Rust", rs["top"], "/ Python", py["top"])
     print(f"{args.part}: 要求 {len(rs['answers'])} 件", "結果: OK" if not bad else f"結果: NG ({bad})")
     return 1 if bad else 0
 

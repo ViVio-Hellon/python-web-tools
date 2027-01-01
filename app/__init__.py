@@ -493,6 +493,24 @@ def _register_trace(app: Flask) -> None:
 RUST_GATE_HEADER = "X-Rust-Gate"
 
 
+def _rust_context() -> str:
+    """Rust が答えるのに要る、Python が持っているもの(いまのモード・端末・下書き)。JSON の1行。"""
+    path = request.path
+    if not (path.startswith("/api/warehouse/") or path.startswith("/api/cut-requests")
+            or path.startswith("/report/cut-sent/")):
+        return ""
+    import json
+
+    from packaging_tool import warehouse_service
+    got = {"material": current_mode() == modes.MATERIAL, "terminal": warehouse_service.this_terminal()}
+    if path == "/api/warehouse/orders":
+        from .routes import rust_side
+        got.update(rust_side._field_state())
+    if path == "/api/warehouse/export":
+        got["export_dir"] = str(config.order_csv_dir())
+    return json.dumps(got)
+
+
 def _register_rust_gate(app: Flask) -> None:
     """Rust へ移した道の「確かめだけ」(docs/Rust移行台帳.md)。
 
@@ -506,8 +524,13 @@ def _register_rust_gate(app: Flask) -> None:
     def _rust_gate():                           # noqa: ANN202 - Flaskのフック
         if request.headers.get(RUST_GATE_HEADER) != "1":
             return None
+        # その画面だけの確かめ(モード・権限。ブループリントの `before_request`)も通す
+        for check in (app.before_request_funcs.get(request.blueprint, ()) if request.blueprint else ()):
+            refused = check()
+            if refused is not None:
+                return refused
         g.rust_gate = True
-        return "", 204
+        return "", 204, {"X-Rust-Context": _rust_context()}
 
 
 def _register_security(app: Flask) -> None:
@@ -835,6 +858,8 @@ def _register_routes(app: Flask) -> None:
     # メモ(VER4.9.0。Excel 風。この PC だけに保存)
     from .routes import memo as memo_routes
     app.register_blueprint(memo_routes.bp)
+    from .routes import rust_side
+    app.register_blueprint(rust_side.bp)
     app.register_blueprint(selection.bp)
     app.register_blueprint(layout.bp)
     if not grant.allows_mode(modes.FIELD):

@@ -206,10 +206,16 @@ pub fn report_of(conn: &Connection, id: &str) -> Option<Report> {
 #[allow(clippy::too_many_arguments)]
 pub fn send(conn: &Connection, report: &Report, lot_no: &str, summary: &str, terminal: &str, replace: bool, again: bool, now: &str,
             new_id: &mut dyn FnMut() -> String) -> Result<Done, String> {
+    send_paper(conn, &report.title, &freeze(report), lot_no, summary, terminal, replace, again, now, new_id)
+}
+
+/// 固めた紙面(`freeze`)を送る
+#[allow(clippy::too_many_arguments)]
+pub fn send_paper(conn: &Connection, title: &str, paper: &str, lot_no: &str, summary: &str, terminal: &str, replace: bool, again: bool, now: &str,
+                  new_id: &mut dyn FnMut() -> String) -> Result<Done, String> {
     if is_test_lot(lot_no) {
         return Ok(no(refuse_test_lot(lot_no, "切断依頼"), "state", ""));
     }
-    let paper = freeze(report);
     if paper.chars().count() > MAX_REPORT_CHARS {
         return Ok(no("紙面が大きすぎて送れません。", "too_big", ""));
     }
@@ -242,7 +248,7 @@ pub fn send(conn: &Connection, report: &Report, lot_no: &str, summary: &str, ter
         tx.execute(&format!("INSERT INTO {EVENT_TABLE} (依頼ID, 状態, 端末, 側, 日時) VALUES (?, ?, ?, ?, ?)"), params![replaces, CANCELLED, terminal, SIDE_FIELD, now]).map_err(e)?;
     }
     tx.execute(&format!("INSERT INTO {TABLE} (依頼ID, LotNo, 要約, 送った端末, 送った日時, 題名, 紙面, 差し替え元) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"),
-               params![rid, lot_no, summary, terminal, now, report.title, paper, replaces]).map_err(e)?;
+               params![rid, lot_no, summary, terminal, now, title, paper, replaces]).map_err(e)?;
     tx.commit().map_err(e)?;
     log::info(NAME, &format!("切断依頼を送りました: Lot={lot_no} 依頼ID={rid} 端末={terminal}"));
     let mut message = format!("切断依頼(Lot {lot_no})を倉庫へ送りました。");

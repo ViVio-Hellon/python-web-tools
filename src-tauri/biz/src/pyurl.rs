@@ -515,6 +515,12 @@ fn join(base: &str, loc: &str) -> String {
     format!("{scheme}://{authority}{dir}{loc}")
 }
 
+/// 問い合わせの部分(`a=1&b=%E3..`)。`+` は空白(Flask の `request.args` と同じ)
+pub fn parse_query(q: &str) -> Vec<(String, String)> {
+    let de = |s: &str| crate::spec_sheet::decode_path(&s.replace('+', " "));
+    q.split('&').filter(|x| !x.is_empty()).map(|x| { let (k, v) = x.split_once('=').unwrap_or((x, "")); (de(k), de(v)) }).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

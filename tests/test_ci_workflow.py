@@ -27,7 +27,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_試験と起動の確かめを続ける(self) -> None:
         text = WORKFLOW.read_text("utf-8")
-        for step in ("python -m pytest", "cargo test --release", "scripts/desktop_smoke.py"):
+        for step in ("python tools/run_tests.py", "cargo test --release", "scripts/desktop_smoke.py"):
             self.assertIn(step, text)
 
 

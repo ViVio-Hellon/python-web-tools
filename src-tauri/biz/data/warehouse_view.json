@@ -1,0 +1,238 @@
+{
+ "static": {
+  "columns": [
+   {
+    "label": "管理番号 / 登録日時",
+    "primary": "管理番号",
+    "sub": [
+     "登録日時"
+    ],
+    "sep": " ",
+    "numeric": true,
+    "width": "8%",
+    "kind": "text"
+   },
+   {
+    "label": "LotNo / 品名",
+    "primary": "LotNo",
+    "sub": [
+     "品名"
+    ],
+    "sep": " ",
+    "numeric": false,
+    "width": "12%",
+    "kind": "text"
+   },
+   {
+    "label": "発注コード",
+    "primary": "発注コード",
+    "sub": [],
+    "sep": " ",
+    "numeric": false,
+    "width": "8%",
+    "kind": "text"
+   },
+   {
+    "label": "用途",
+    "primary": "用途コード",
+    "sub": [],
+    "sep": " ",
+    "numeric": false,
+    "width": "5%",
+    "kind": "text"
+   },
+   {
+    "label": "発注数 / 単位",
+    "primary": "発注数",
+    "sub": [
+     "単位"
+    ],
+    "sep": " ",
+    "numeric": true,
+    "width": "7%",
+    "kind": "text"
+   },
+   {
+    "label": "材質 / 調質",
+    "primary": "材質",
+    "sub": [
+     "調質"
+    ],
+    "sep": " ",
+    "numeric": false,
+    "width": "7%",
+    "kind": "text"
+   },
+   {
+    "label": "厚 / 幅×丈",
+    "primary": "厚",
+    "sub": [
+     "幅",
+     "丈"
+    ],
+    "sep": " × ",
+    "numeric": true,
+    "width": "8%",
+    "kind": "text"
+   },
+   {
+    "label": "納入先 / オーダー",
+    "primary": "納入先",
+    "sub": [
+     "オーダー"
+    ],
+    "sep": " ",
+    "numeric": false,
+    "width": "11%",
+    "kind": "text"
+   },
+   {
+    "label": "状態",
+    "primary": "状態",
+    "sub": [],
+    "sep": " ",
+    "numeric": false,
+    "width": "7%",
+    "kind": "status"
+   },
+   {
+    "label": "送った端末",
+    "primary": "送信端末",
+    "sub": [],
+    "sep": " ",
+    "numeric": false,
+    "width": "7%",
+    "kind": "text"
+   }
+  ],
+  "detail_fields": [
+   {
+    "label": "登録日時",
+    "key": "登録日時",
+    "big": false
+   },
+   {
+    "label": "LotNo",
+    "key": "LotNo",
+    "big": false
+   },
+   {
+    "label": "品名",
+    "key": "品名",
+    "big": true
+   },
+   {
+    "label": "発注コード",
+    "key": "発注コード",
+    "big": true
+   },
+   {
+    "label": "発注数",
+    "key": "発注数",
+    "big": true
+   },
+   {
+    "label": "単位",
+    "key": "単位",
+    "big": false
+   },
+   {
+    "label": "材質",
+    "key": "材質",
+    "big": false
+   },
+   {
+    "label": "調質",
+    "key": "調質",
+    "big": false
+   },
+   {
+    "label": "厚",
+    "key": "厚",
+    "big": false
+   },
+   {
+    "label": "幅",
+    "key": "幅",
+    "big": false
+   },
+   {
+    "label": "丈",
+    "key": "丈",
+    "big": false
+   },
+   {
+    "label": "用途コード",
+    "key": "用途コード",
+    "big": false
+   },
+   {
+    "label": "納入先",
+    "key": "納入先",
+    "big": false
+   },
+   {
+    "label": "オーダー",
+    "key": "オーダーの内訳",
+    "big": false
+   },
+   {
+    "label": "管理番号",
+    "key": "管理番号",
+    "big": false
+   },
+   {
+    "label": "送った端末",
+    "key": "送信端末",
+    "big": false
+   }
+  ],
+  "copy_column": "発注コード",
+  "ask_fields": [
+   "品名",
+   "発注コード",
+   "登録日時"
+  ],
+  "ask": {
+   "confirm": {
+    "title": "確認済みにしますか？",
+    "ok": "確認済みにする",
+    "why": "確認済みにすると、現場はこの発注を取り消せなくなります。"
+   },
+   "unconfirm": {
+    "title": "確認を外しますか？",
+    "ok": "確認を外す",
+    "why": "未確認に戻り、現場は取り消せるようになります。"
+   },
+   "cancel": {
+    "title": "この発注を取り消しますか？",
+    "ok": "取り消す",
+    "why": "取り消した発注は元に戻せません。"
+   }
+  },
+  "ex_blank_keys": [
+   "hatchu_code",
+   "tani",
+   "hatchu_suu"
+  ]
+ },
+ "order_columns": [
+  "管理番号",
+  "登録日時",
+  "LotNo",
+  "品名",
+  "発注コード",
+  "発注数",
+  "単位",
+  "材質",
+  "調質",
+  "厚",
+  "幅",
+  "丈",
+  "用途コード",
+  "納入先",
+  "オーダー",
+  "状態",
+  "送信端末"
+ ]
+}

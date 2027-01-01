@@ -401,6 +401,17 @@ def _write_back(conn: sqlite3.Connection,
             "置くか、設定画面で置き場所を直してください。")
         return result
 
+    # **共有へ書くのは1か所だけ。** 業8 を Rust で答えているときは外枠が送る(docs/Rust移行台帳.md)
+    from . import shell_events
+    if shell_events.asking("業8"):
+        try:
+            got = shell_events.ask("write_back", conn=conn, path=str(path), now=db.now_db_string())
+        except shell_events.ShellGone as exc:
+            result.skipped_reason = f"送れませんでした({exc})。次につながったときに送ります"
+            return result
+        return WriteBackResult(sent=dict(got["sent"]), marked=dict(got["marked"]),
+                               errors=list(got["errors"]), skipped_reason=got["skipped"])
+
     # **前の共有マスタ向けに作った行を、別の共有マスタへ送らない**(取り違え防止)。
     # 置き場所が変わっていて送る物が残っていれば止める。送る物が無ければ付け替える
     from . import shared_link
@@ -436,6 +447,9 @@ def ensure_guards(path: Path) -> list[str]:
     防止: 効いていません」が出たまま、何をしても消えなかった。
     マスタを取り込むのは、まさにファイルが差し替わったときなので、そこで作る。
     """
+    from . import shell_events
+    if shell_events.asking("業8"):
+        return list(shell_events.ask("guards", path=str(path))["lines"])
     lines: list[str] = []
     try:
         source = source_db.connect(path)

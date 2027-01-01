@@ -76,6 +76,23 @@ pub fn router(shared: Shared) -> Router {
         // 業9 包装仕様書(`pt_biz::spec_sheet`)。ロット検索からの取り始めは Python が外枠に頼む(`spec_prefetch`)
         .route("/api/spec-sheet/{no}", any(spec_api))
         .route("/api/spec-sheet/{no}/{tail}", any(spec_api))
+        // 業8 倉庫連携(`pt_biz::warehouse_api`)。送信・下書き・在庫を充てる確かめは資材選択の作業状態を使うので、
+        // 業4 まで Python が受け、表に書くところだけ外枠に頼む(`do_ask`)
+        .route("/api/warehouse/orders", any(warehouse_api))
+        .route("/api/warehouse/refresh", any(warehouse_api))
+        .route("/api/warehouse/same-lot", any(warehouse_api))
+        .route("/api/warehouse/export", any(warehouse_api))
+        .route("/api/warehouse/comments", any(warehouse_api))
+        .route("/api/warehouse/comments/read-all", any(warehouse_api))
+        .route("/api/warehouse/comment", any(warehouse_api))
+        .route("/api/warehouse/cancel", any(warehouse_api))
+        .route("/api/warehouse/confirm", any(warehouse_api))
+        .route("/api/warehouse/unconfirm", any(warehouse_api))
+        .route("/api/cut-requests", any(warehouse_api))
+        .route("/api/cut-requests/{what}", any(warehouse_api))
+        .route("/report/cut-sent/{id}", any(warehouse_api))
+        // 外枠だけが Python に頼む口。画面からは通さない
+        .route("/api/_rust/{*rest}", any(|| async { json_error(StatusCode::NOT_FOUND, "not_found", "その道はありません") }))
         .fallback(relay)
         .layer(middleware::from_fn_with_state(shared.clone(), gate))
         .with_state(shared)
@@ -368,6 +385,12 @@ fn gate_parts(parts: &axum::http::request::Parts) -> axum::http::request::Parts 
 /// `work` が None を返したら(Python と同じにできない入力)、Python に渡す
 fn rust_part(shared: &Shared, part: &str, parts: &axum::http::request::Parts, body: &[u8],
              work: impl FnOnce(&axum::http::request::Parts, &[u8]) -> Option<Response>) -> Response {
+    rust_part_with(shared, part, parts, body, |parts, body, _context| work(parts, body))
+}
+
+/// `rust_part` と同じ。Python が確かめのときに教えたもの(`X-Rust-Context`)も渡す
+fn rust_part_with(shared: &Shared, part: &str, parts: &axum::http::request::Parts, body: &[u8],
+                  work: impl FnOnce(&axum::http::request::Parts, &[u8], &str) -> Option<Response>) -> Response {
     if !crate::switch::rust_on(part) {
         return relay_blocking(shared, parts, body);
     }
@@ -375,7 +398,8 @@ fn rust_part(shared: &Shared, part: &str, parts: &axum::http::request::Parts, bo
     if checked.status() != StatusCode::NO_CONTENT {
         return checked;
     }
-    match work(parts, body) {
+    let context = checked.headers().get("x-rust-context").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    match work(parts, body, &context) {
         Some(reply) => reply,
         None => relay_blocking(shared, parts, body),
     }
@@ -415,6 +439,76 @@ fn memo_work(parts: &axum::http::request::Parts, body: &[u8]) -> Option<Response
             Some(flask_reply(status, m::flask_json(&value)))
         }
     }
+}
+
+// ------------------------------------------------------------------ 業8 倉庫連携
+/// まだ Python にある仕事(共有からの取り込み・送り始め)を頼む
+struct PythonHooks<'a>(&'a Bridge);
+
+impl pt_biz::warehouse_api::Hooks for PythonHooks<'_> {
+    fn catch_up(&self, wait: &str, force: bool) -> serde_json::Value {
+        self.0.ask("/api/_rust/catch-up", &json!({"wait": wait, "force": force}), CALL_WAIT).unwrap_or_else(|e| json!({"error": e}))
+    }
+    fn after_write(&self, note: bool) -> String {
+        self.0.ask("/api/_rust/after-write", &json!({"note": note}), CALL_WAIT).ok().and_then(|v| v["note"].as_str().map(str::to_string)).unwrap_or_default()
+    }
+}
+
+async fn warehouse_api(State(shared): State<Shared>, request: Request) -> Response {
+    let (parts, body) = request.into_parts();
+    let Ok(body) = to_bytes(body, BODY_LIMIT).await else {
+        return json_error(StatusCode::PAYLOAD_TOO_LARGE, "too_large", crate::bridge::TOO_LARGE_MESSAGE);
+    };
+    tokio::task::spawn_blocking(move || {
+        let bridge = shared.bridge.clone();
+        rust_part_with(&shared, "業8", &parts, &body, |parts, body, context| warehouse_work(&bridge, parts, body, context))
+    })
+    .await
+    .unwrap_or_else(|_| json_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", "処理できませんでした"))
+}
+
+fn local_db(what: &str) -> Result<pt_biz::Connection, Response> {
+    pt_biz::local_db::get_connection(&crate::switch::local_db_path()).map_err(|e| {
+        crate::logs::info(&format!("{what}: 手元の DB を開けませんでした: {e}"));
+        json_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", "手元の DB を開けませんでした")
+    })
+}
+
+fn warehouse_work(bridge: &Bridge, parts: &axum::http::request::Parts, body: &[u8], context: &str) -> Option<Response> {
+    use pt_biz::warehouse_api as w;
+    let ctx = w::Ctx::parse(context)?;
+    let pieces: Vec<String> = parts.uri.path().trim_start_matches('/').split('/').map(pt_biz::spec_sheet::decode_path).collect();
+    let pieces: Vec<&str> = pieces.iter().map(String::as_str).collect();
+    let content_type = parts.headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
+    let body = pt_biz::memo_store::body_of(content_type, body)?;
+    let query = pt_biz::pyurl::parse_query(parts.uri.query().unwrap_or(""));
+    let conn = match local_db("倉庫連携") {
+        Ok(c) => c,
+        Err(reply) => return Some(reply),
+    };
+    let now = chrono::Local::now().naive_local();
+    match w::answer(&conn, parts.method.as_str(), &pieces, &query, &body, &ctx, &PythonHooks(bridge), &now, &mut pt_biz::writeback::new_op_id) {
+        w::Reply::Python => None,
+        w::Reply::Json(status, value) => Some(flask_reply(status, pt_biz::memo_store::flask_json(&value))),
+    }
+}
+
+/// Python の残りの処理からの頼み(共有への送り・発注の登録・切断依頼)。答えには、出た記録を添える
+pub fn do_ask(what: &str, body: &serde_json::Value) -> serde_json::Value {
+    static GUARDS: std::sync::LazyLock<pt_biz::writeback::Guards> = std::sync::LazyLock::new(Default::default);
+    // **共有へ送るのは同時に1本だけ**(同じ PC の中で鍵を取り合わない)
+    static SENDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = matches!(what, "write_back" | "guards").then(|| SENDING.lock().unwrap_or_else(|e| e.into_inner()));
+    let (got, notes) = pt_biz::log::collect(|| {
+        let conn = pt_biz::local_db::get_connection(&crate::switch::local_db_path()).map_err(|e| format!("手元の DB を開けませんでした: {e}"))?;
+        pt_biz::warehouse_api::ask(&conn, what, body, &GUARDS, &mut pt_biz::writeback::new_op_id)
+    });
+    let mut out = got.unwrap_or_else(|e| {
+        crate::logs::info(&format!("頼まれた仕事({what})ができませんでした: {e}"));
+        json!({"error": e})
+    });
+    out["notes"] = serde_json::Value::Array(notes);
+    out
 }
 
 /// 包装仕様書を取りに行く係(プロセスに1つ)

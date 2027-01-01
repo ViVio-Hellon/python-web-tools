@@ -37,7 +37,7 @@ from __future__ import annotations
 import sqlite3
 import uuid
 from dataclasses import dataclass, field
-from typing import Callable, Optional
+from typing import Callable, Iterable, Optional
 
 from . import db, import_specs, outbox_sync, source_db
 from .logging_utils import get_logger
@@ -203,6 +203,36 @@ def create_orders(conn: sqlite3.Connection, orders: list[dict], *,
             raise
     return OrdersResult(False, f"発注登録に失敗しました({last_error})。"
                                "1行も登録していません。時間をおいてもう一度送信してください。")
+
+
+def register_orders(conn: sqlite3.Connection, orders: list[dict], *, terminal: str, side: str,
+                    reserve: Optional[dict] = None, comments: Iterable[str] = ()) -> OrdersResult:
+    """発注を登録し、在庫の引当(同じまとまり)とコメント(1行目の発注に)を付ける。
+
+    業8 を Rust で答えているときは、表の持ち主の外枠に頼む(docs/Rust移行台帳.md)。
+    `reserve` は `{"size": (幅, 丈), "takes": [Take]}`。
+    """
+    from . import order_comments, shell_events, stock_reserve
+    notes = [c for c in comments if c]
+    if shell_events.asking("業8"):
+        got = shell_events.ask(
+            "orders", conn=conn, orders=orders, terminal=terminal, side=side, comments=notes, now=db.now_db_string(),
+            reserve=None if reserve is None else {
+                "size": list(reserve["size"]), "takes": [[t.position, t.count] for t in reserve["takes"]]})
+        return OrdersResult(got["ok"], got["message"], list(got["mgr_nos"]))
+    after = None
+    if reserve is not None:
+        def after(tx, rows, _made):
+            # 発注と同じトランザクションで引当を残す(片方だけ残さない)
+            stock_reserve.write_reserve(
+                tx, order_key=rows[0]["発注キー"], lot_no=rows[0]["LotNo"],
+                width=reserve["size"][0], length=reserve["size"][1],
+                takes=reserve["takes"], terminal=terminal)
+    result = create_orders(conn, orders, terminal=terminal, after=after)
+    if result.ok:
+        for text in notes:
+            order_comments.add(conn, result.mgr_nos[0], text, terminal=terminal, side=side)
+    return result
 
 
 def _order_values(order: dict, *, now: str, sender: str) -> tuple[dict, str]:

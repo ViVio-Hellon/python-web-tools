@@ -9,6 +9,8 @@
 
 // 土1 丸め・文字(取り込みの値の読み替え。元: packaging_tool/import_specs.py)
 mod nd_table;
+pub use rusqlite::Connection;
+
 pub mod cp932;
 pub mod log;
 pub mod import_values;
@@ -45,3 +47,5 @@ pub mod cut_requests;
 pub mod order_export;
 pub mod stock_reserve;
 pub mod warehouse;
+// 業8 の道(倉庫連携の API)と、Python からの頼みを受ける所
+pub mod warehouse_api;

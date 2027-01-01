@@ -50,7 +50,8 @@ fn int(v: &Value) -> i64 {
     }
 }
 
-fn j(v: &Value) -> J {
+/// DB の値を JSON に
+pub fn j(v: &Value) -> J {
     match v {
         Value::Int(i) => json!(i),
         Value::Float(f) => json!(f),

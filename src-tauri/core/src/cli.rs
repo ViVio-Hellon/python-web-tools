@@ -235,6 +235,7 @@ fn may_stop(bridge: &Bridge, force: bool) -> Answer {
 
 /// Python の知らせを受ける。`lost` は、動いていた Python が居なくなったときの画面の出し方
 fn listen(mode: &'static str, bridge: &Arc<Bridge>, lost: impl Fn() + Send + Sync + 'static) {
+    let asked = Arc::downgrade(bridge);
     bridge.set_on_event(move |event| match event {
         Event::Stage(text) => control::set_stage(&text),
         Event::Ready => {
@@ -264,6 +265,12 @@ fn listen(mode: &'static str, bridge: &Arc<Bridge>, lost: impl Fn() + Send + Syn
             control::request_exit(0);
         }
         Event::Quit => control::request_exit(0),
+        Event::Ask(number, what, body) => {
+            // 頼みは別のスレッドで(Python の知らせを読む所を止めない)
+            if let Some(bridge) = asked.upgrade() {
+                std::thread::spawn(move || bridge.answer(number, &crate::router::do_ask(&what, &body)));
+            }
+        }
         Event::SpecPrefetch(no) => {
             crate::router::spec_fetcher().prefetch(&no);
         }

@@ -248,6 +248,12 @@ def send(conn: sqlite3.Connection, report: printing.Report, *, lot_no: str,
         # 切断依頼は共有へ書き戻す。確かめ用のロットを混ぜない(VER4.9.7)
         return Result(False, test_lots.REFUSE_WHY.format(lot=lot_no, what="切断依頼"), REFUSE_STATE)
     paper = _freeze(report)
+    from . import shell_events
+    if shell_events.asking("業8"):                 # 切断依頼の表の持ち主は外枠
+        got = shell_events.ask("cut_send", conn=conn, title=report.title, paper=paper, lot_no=lot_no,
+                               summary=summary, terminal=terminal, replace=replace, again=again,
+                               now=db.now_db_string())
+        return Result(got["ok"], got["message"], got["reason"], got["request_id"])
     if len(paper) > MAX_REPORT_CHARS:
         return Result(False, "紙面が大きすぎて送れません。", REFUSE_TOO_BIG)
     current = open_for_lot(conn, lot_no)

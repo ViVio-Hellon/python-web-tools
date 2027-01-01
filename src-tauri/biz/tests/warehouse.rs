@@ -60,6 +60,19 @@ fn 発注と引当と切断依頼はpythonと全件同じ() {
         let sql = |q: &str, p: Vec<Value>| conn.execute(q, rusqlite::params_from_iter(p)).unwrap();
         let got = match t(0) {
             "create" => { let r = ws::create_orders(&conn, &orders(&s[1]), t(2), now, &mut id, None); json!([r.ok, r.message, r.mgr_nos]) }
+            "synced" => {
+                let spec = &pt_biz::writeback::specs()[0];
+                pt_biz::writeback::ensure_sync_table(&conn).unwrap();
+                pt_biz::writeback::record_all_sent(&conn, spec).unwrap();
+                J::Null
+            }
+            "view" => {
+                let mut d = pt_biz::warehouse_api::view(&conn, t(1), t(2), b(3), t(4), b(5));
+                for k in pt_biz::warehouse_api::view_data()["static"].as_object().unwrap().keys() {
+                    d.remove(k);
+                }
+                json!([d, pt_biz::warehouse_api::same_lot_note("L1", &ws::already_sent(&conn, "L1", false).unwrap())])
+            }
             "stock" => { sql("INSERT INTO PalletMaster (位置, 幅, 丈, 在庫数, 更新日時) VALUES (?, ?, ?, ?, 'x')", (1..5).map(v).collect()); J::Null }
             "offer" => {
                 let o = sr::offer(&conn, &v(1), &v(2));

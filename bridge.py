@@ -296,6 +296,9 @@ def make_server_class():
                     if frame is None:
                         log.info("外枠が閉じました")
                         break
+                    if "answer" in frame[0]:        # 頼んだ仕事の答え(`shell_events.ask`)
+                        shell_events.answered(int(frame[0]["answer"]), json.loads(frame[1].decode("utf-8")))
+                        continue
                     pool.submit(answer, *frame)
             finally:
                 # **先に子(Access の変換)を止める**。止めないと、変換を待っている要求が終わらず、
@@ -307,6 +310,8 @@ def make_server_class():
                     except Exception:            # noqa: BLE001
                         log.exception("子プロセスを止められませんでした")
                 watch.set()
+                shell_events.give_up()
+                shell_events.set_sender(None)
                 pool.shutdown(wait=True, cancel_futures=False)
                 self._stop_requested = True
                 self._stopped.set()

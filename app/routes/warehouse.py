@@ -475,15 +475,17 @@ def send():
         orders[0]["stock_used"] = use
 
     terminal = svc.this_terminal()
-    after = None
+    # 送るときに添えたコメント(まとめて送ったときは1行目に付ける。同じ文を行の数だけ積まない)と、
+    # **在庫を使ったこと**(発注数が減った理由と元の数が分かるように)
+    notes = [note]
+    stock_note = ""
     if reserve is not None:
-        def after(tx, rows, _made):
-            # 発注と同じトランザクションで引当を残す(片方だけ残さない)
-            stock_reserve.write_reserve(
-                tx, order_key=rows[0]["発注キー"], lot_no=rows[0]["LotNo"],
-                width=reserve["size"][0], length=reserve["size"][1],
-                takes=reserve["takes"], terminal=terminal)
-    result = svc.create_orders(conn, orders, terminal=terminal, after=after)
+        qty = presenter._qty(orders[0]["hatchu_suu"])
+        notes.append(stock_reserve.comment_text(
+            reserve["size"][0], reserve["size"][1], reserve["takes"], before=qty + use, after=qty))
+        stock_note = (f" 在庫から {use}台 使います({stock_reserve.describe(reserve['takes'])})。"
+                      "簡易在庫の図に「持出」の印を付けました。")
+    result = svc.register_orders(conn, orders, terminal=terminal, side=_side(), reserve=reserve, comments=notes)
     if not result.ok:
         return jsonify({"ok": False, "message": result.message,
                         "error": {"code": "rejected", "message": result.message}}), 422
@@ -491,20 +493,6 @@ def send():
     if body.get("from_draft"):
         # 送った下書きは手放す。開き直しても、送ったものはもう出さない
         work_context.get_context().drop_pending_orders()
-    if note:
-        # 送るときに添えたコメント。発注と一緒に取り込み元へ届く
-        # (まとめて送ったときは1行目に付ける。同じ文を行の数だけ積まない)
-        order_comments.add(conn, result.mgr_nos[0], note,
-                           terminal=terminal, side=_side())
-    stock_note = ""
-    if reserve is not None:
-        # **在庫を使ったことを倉庫へ知らせる。** 発注数が減った理由と元の数が分かるように
-        qty = presenter._qty(orders[0]["hatchu_suu"])
-        order_comments.add(conn, result.mgr_nos[0], stock_reserve.comment_text(
-            reserve["size"][0], reserve["size"][1], reserve["takes"],
-            before=qty + use, after=qty), terminal=terminal, side=_side())
-        stock_note = (f" 在庫から {use}台 使います({stock_reserve.describe(reserve['takes'])})。"
-                      "簡易在庫の図に「持出」の印を付けました。")
     # 倉庫へ届けるのが仕事なので、押した直後に送りにいく。
     # **画面には何も出さない** ── 手元の登録はもう終わっており、
     # 届かなくても次の「取り込み元へ反映」でまとめて送られる

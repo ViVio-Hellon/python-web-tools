@@ -69,6 +69,8 @@ pub enum Event {
     Quit,
     /// 包装仕様書を裏で取り始めてほしい(業9 を Rust で答えるとき。Python のロット検索から)
     SpecPrefetch(String),
+    /// Python の残りの処理からの頼み(番号, 何を, 中身)。答えは `answer` で返す
+    Ask(u64, String, Value),
     /// 言われもせずに居なくなった
     Lost,
 }
@@ -424,6 +426,7 @@ impl Bridge {
             }
             "stage" => self.tell(Event::Stage(head["text"].as_str().unwrap_or("").to_string())),
             "ready" => self.tell(Event::Ready),
+            "ask" => self.tell(Event::Ask(head["ask"].as_u64().unwrap_or(0), head["what"].as_str().unwrap_or("").to_string(), head["body"].clone())),
             "spec_prefetch" => self.tell(Event::SpecPrefetch(head["no"].as_str().unwrap_or("").to_string())),
             "state" => self.tell(Event::Left(
                 head["left"]
@@ -523,6 +526,16 @@ impl Bridge {
             self.pending.lock().unwrap().remove(&id);
             "Python から応答がありません".to_string()
         })
+    }
+
+    /// Python の頼み(`Event::Ask`)に答える
+    pub fn answer(&self, number: u64, body: &Value) {
+        let body = body.to_string().into_bytes();
+        let mut frame = format!("{{\"answer\": {number}, \"len\": {}}}\n", body.len()).into_bytes();
+        frame.extend_from_slice(&body);
+        if let Some(pipe) = self.stdin.lock().unwrap().as_mut() {
+            let _ = pipe.write_all(&frame).and_then(|_| pipe.flush());
+        }
     }
 
     /// 終える。標準入力を閉じて Python に終わってもらい、終わらなければ止める。

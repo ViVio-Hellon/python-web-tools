@@ -40,7 +40,7 @@ jobs:
         run: python -m pip install -r requirements.txt pytest
 
       - name: Python の試験
-        run: python -m pytest -q -p no:cacheprovider
+        run: python tools/run_tests.py
 
       - uses: dtolnay/rust-toolchain@stable
         if: success() || failure()
@@ -111,7 +111,11 @@ jobs:
           PACKAGING_TOOL_QUIET: "1"
         run: |
           python tools/part_compare.py --exe src-tauri/target/release/PackagingTool.exe --part 業10
+          if ($LASTEXITCODE) { exit 1 }
           python tools/part_compare.py --exe src-tauri/target/release/PackagingTool.exe --part 業9
+          if ($LASTEXITCODE) { exit 1 }
+          python tools/part_compare.py --exe src-tauri/target/release/PackagingTool.exe --part 業8
+          if ($LASTEXITCODE) { exit 1 }
 
       - name: ready のすぐあとの --status が 0 か(状態ファイルを読まれている最中に起動)
         if: (success() || failure()) && steps.build.outcome == 'success'

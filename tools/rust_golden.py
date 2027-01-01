@@ -1490,11 +1490,13 @@ def wh_steps(count: int) -> list:
     steps += [["stock", p, w, l, n] for p, w, l, n in (("A1", 1100, 1100, 5), (" a1 ", 1100, 1100, 1), ("B2", 1100, 1100, 2), ("C3", 1100, 1100, 0), ("D4", 1200, 1000, 9), ("", 1100, 1100, 9))]
     steps += [["offer", "1100", 1100.0, 4], ["offer", "x", 1, 1], ["offer", 1200, 1000, 20],
               ["reserve_order", {**base, "hatchu_suu": 1}, 4], ["offer", 1100, 1100, 9], ["consume", 1100, "1100", " b2", 1], ["consume", 1100, 1100, "A1", 99], ["consume", 9, 9, "A1", 1]]
+    steps += [["create", [{**base, "juchu_no": a, "lot_orders": b, "lot_no": " L/1 あ"}], "PC2"] for a, b in
+              (("M1", "M1"), ("M1・Z2", "M1・Z2"), ("M1", "M1・Z2・Q3"), ("M1・Z2", "M1・Z2・Q3"))] + [["synced"], ["view", "", "", True, "PC2", False]]
     rep = {"title": "切断依頼書 \"甲\"", "sheets": ["<td contenteditable=\"true\">1</td>", "二枚目"], "margin_mm": 8, "extra_css": "a{}"}
     steps += [["cut_send", rep, "TST0002", "x", "PC1", False, False], ["cut_report", 0], ["cut_report", -1]]
     for _ in range(count):
         term = rnd.choice(["PC1", "pc1", "PC2", "SOUKO"])
-        what = rnd.choice(["create", "confirm", "cancel", "unconfirm", "already", "list", "again", "cut_send", "cut_send", "cut_mark", "cut_mark", "cut_list", "reserve_order", "consume", "waiting", "sync"])
+        what = rnd.choice(["create", "confirm", "cancel", "unconfirm", "already", "list", "again", "cut_send", "cut_send", "cut_mark", "cut_mark", "cut_list", "reserve_order", "consume", "waiting", "sync", "view", "view"])
         lot = f"L{rnd.randrange(4)}"
         if what == "create":
             steps.append([what, [{**base, "lot_no": lot, "hinmei": rnd.choice(["松板", "パレット 900 X 1800.5", "角材", "P ９００×1200", "1.2.3x4", "x5", "EX"]),
@@ -1513,6 +1515,8 @@ def wh_steps(count: int) -> list:
             steps.append([what, lot, term, rnd.random() < .5])
         elif what == "reserve_order":
             steps.append([what, {**base, "lot_no": lot}, rnd.randrange(1, 3)])
+        elif what == "view":
+            steps.append([what, rnd.choice(["", " 松", "L1"]), rnd.choice(["", "変"]), rnd.random() < .5, term, rnd.random() < .5])
         elif what == "consume":
             steps.append([what, 1100, 1100, rnd.choice(["A1", "B2"]), rnd.randrange(1, 3)])
         elif what == "sync":                       # 切断依頼の送信済み(unsent に出なくなる)・遅れて届いた取り消し
@@ -1535,10 +1539,14 @@ def golden_warehouse(many: int) -> dict:
 
     from packaging_tool import cut_requests as cr, db, order_export as oe, printing, stock_reserve as sr, warehouse_service as ws
 
+    from packaging_tool.presenters import warehouse as pw
+    static = warehouse_view_data()["static"]
+
     conn = sqlite3.connect(":memory:")
     conn.row_factory = sqlite3.Row
     db.apply_schema(conn)
     base = Path(tempfile.mkdtemp(prefix="pt-wh-"))
+    real_terminal = ws.this_terminal
     ids = iter(f"{i:032x}" for i in range(100000))
     real = uuid.uuid4, db.now_db_string, oe.datetime
 
@@ -1562,6 +1570,12 @@ def golden_warehouse(many: int) -> dict:
             if k == "create":
                 r = ws.create_orders(conn, s[1], terminal=s[2])
                 got = [r.ok, r.message, r.mgr_nos]
+            elif k == "synced":                   # ここまでを送り済みに(一覧の「未送信」が消える)
+                from packaging_tool import outbox_sync, sync_writeback
+                outbox_sync.ensure_sync_table(conn)
+                with conn:
+                    outbox_sync.record_all_sent(conn, sync_writeback.WRITEBACK_SPECS[0])
+                got = None
             elif k == "stock":
                 conn.execute("INSERT INTO PalletMaster (位置, 幅, 丈, 在庫数, 更新日時) VALUES (?, ?, ?, ?, 'x')", s[1:])
                 conn.commit()
@@ -1590,6 +1604,11 @@ def golden_warehouse(many: int) -> dict:
                 got = ws.already_sent(conn, s[1])
             elif k == "list":                     # 日の絞り込みは「今日」で変わるので、全部と今日以外だけ
                 got = [dict(r) for r in ws.list_orders(conn, keyword=s[1], include_cancelled=s[3])]
+            elif k == "view":
+                ws.this_terminal = lambda s=s: s[4]
+                d = pw.to_dict(pw.build(conn, mode="material" if s[5] else "field", keyword=s[1], date_filter=s[2], include_cancelled=s[3]))
+                sent = ws.already_sent(conn, "L1")
+                got = [{k: v for k, v in d.items() if k not in static}, pw.same_lot_note("L1", sent)]
             elif k == "again":                    # 番号が振り直されたあとも同じ発注を指すか
                 before = ws.identity(conn, s[1])
                 with conn:
@@ -1642,8 +1661,19 @@ def golden_warehouse(many: int) -> dict:
             out.append({"step": s, "now": now, "got": got, "change": change})
     finally:
         uuid.uuid4, db.now_db_string, oe.datetime = real
+        ws.this_terminal = real_terminal
     return {"steps": out}
 
+
+def warehouse_view_data() -> dict:
+    """倉庫連携の一覧の見せ方(列・詳しい欄・訊く文)。Python の定数から作る。"""
+    from packaging_tool.presenters import warehouse as p
+    d = p.to_dict(p.WarehouseViewModel())
+    return {"static": {k: d[k] for k in ("columns", "detail_fields", "copy_column", "ask_fields", "ask", "ex_blank_keys")},
+            "order_columns": [c for c, _n, _w in p.ORDER_COLUMNS]}
+
+
+DATA_FILES = {"local_schema.json": local_schema_data, "warehouse_view.json": warehouse_view_data}
 
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
@@ -1681,18 +1711,17 @@ def main(argv=None) -> int:
     if args.check:
         bad = [name for name, data in made.items()
                if not (OUT / name).is_file() or (OUT / name).read_text(encoding="utf-8").replace("\r\n", "\n") != dump(data)]
-        data_file = DATA / "local_schema.json"
-        if not data_file.is_file() or data_file.read_text(encoding="utf-8").replace("\r\n", "\n") != dump(local_schema_data()):
-            bad.append("data/local_schema.json(Rust の側のデータ)")
+        for name, make in DATA_FILES.items():
+            data_file = DATA / name
+            if not data_file.is_file() or data_file.read_text(encoding="utf-8").replace("\r\n", "\n") != dump(make()):
+                bad.append(f"data/{name}(Rust の側のデータ)")
         for name in bad:
             print("見本と Python の答えが違います:", name)
         return 1 if bad else 0
-    data_text = dump(local_schema_data())
-    if args.check:
-        pass
-    elif not args.out:
+    if not args.out:
         DATA.mkdir(parents=True, exist_ok=True)
-        (DATA / "local_schema.json").write_text(data_text, encoding="utf-8", newline="\n")
+        for name, make in DATA_FILES.items():
+            (DATA / name).write_text(dump(make()), encoding="utf-8", newline="\n")
     out.mkdir(parents=True, exist_ok=True)
     for name, data in made.items():
         (out / name).write_text(dump(data), encoding="utf-8", newline="\n")
