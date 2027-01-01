@@ -41,6 +41,11 @@ def hide(text: str) -> str:
     return text
 
 
+def side(text: object, to: str) -> str:
+    """試験の置き場所の中の「py」「rs」を読み替える。区切りは / でも \\ でも、JSON で重なっていても、URL の形でも"""
+    return re.sub(r"(screen\d+_\w+(?:/|\\|%2F|%5C)+)(?:py|rs)(?![A-Za-z0-9_])", lambda m: m[1] + to, str(text), flags=re.I)
+
+
 # ------------------------------------------------------------------ 手元のDB
 DIMS = [(600, 900), (1000, 2000), (1219, 2438), (1525, 3050), (1250, 2500), (1300, 1300), (914, 1829), (1550, 3080), (750, 1050), (1000, 1000)]
 SPEC = ["1P1216", "1P1211", "1P1125", "1P1255", "1P1185", "1P0113", "1P0113", "1P0001", "", "1P9999"]
@@ -410,7 +415,7 @@ class Rust:
         """Python の側の置き場所と見本の番号を、Rust の側の物に"""
         for theirs, ours in self.ids.items():
             text = text.replace(theirs, ours)
-        return text.replace(f"{self.home}/py", f"{self.home}/rs").replace(quote(f"{self.home}/py", safe=""), quote(f"{self.home}/rs", safe=""))
+        return side(text, "rs")
 
     def send(self, method: str, path: str, query: str, body):
         headers, raw = {"Host": "127.0.0.1:8713", "X-Tool-Token": TOKEN, **({"X-Screen-Id": "s1"} if path in KNOWN else {})}, isinstance(body, bytes)
@@ -870,7 +875,7 @@ def dump(path: Path) -> list[str]:
 
 def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
     rnd = random.Random(seed)
-    home = Path(tempfile.mkdtemp(prefix=f"screen{seed}_"))
+    home = Path(tempfile.mkdtemp(prefix=f"screen{seed}_")).resolve()                             # Windows の短い名前(RUNNER~1)を、ふつうの名前に
     os.environ.update({"PACKAGING_TOOL_DISTRIBUTION_DIR": str(home / "py" / "配布設定"), "PACKAGING_TOOL_EXPORT_DIR": str(home / "py" / "書き出し"), "PACKAGING_TOOL_DB_PATH": str(home / "py" / "手元.db"), "PACKAGING_TOOL_CONFIG_PATH": str(home / "py" / "user_config.json"), "PACKAGING_TOOL_MASTER_DB_DIR": str(home / "py" / "共有"), "PACKAGING_TOOL_WAIT_SEC": "60",
                        "PACKAGING_TOOL_LOT_DB_DIR": str(home / "仕掛"), "PACKAGING_TOOL_ADMIN_PASSWORD": "test-pass", "LOCALAPPDATA": str(home / "py" / "local"), "XDG_DATA_HOME": str(home / "py" / "local"), "USERNAME": "tester", "COMPUTERNAME": "PC-1"})
     for d in ("py", "rs", "py/共有", "rs/共有", "仕掛", "仕掛2"):
@@ -906,8 +911,8 @@ def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
     c = py.app.config
     (config.LOG_DIR).mkdir(parents=True, exist_ok=True)
     old_logs(config.LOG_DIR, app_config.local_dir("logs") / "selection")
-    shutil.copytree(app_config.local_root(), str(app_config.local_root()).replace("/py/", "/rs/"), dirs_exist_ok=True)
-    conf = {"root": str(ROOT), "db": str(home / "rs" / "手元.db"), "shared": str(home / "rs" / "共有"), "lot_dir": str(home / "仕掛"), "export": str(home / "rs" / "書き出し"), "log_dir": str(config.LOG_DIR).replace("/py/", "/rs/"), "local": str(app_config.local_root()).replace("/py/", "/rs/"), "app_id": c["APP_ID"], "version": c["VERSION"],
+    shutil.copytree(app_config.local_root(), side(app_config.local_root(), "rs"), dirs_exist_ok=True)
+    conf = {"root": str(ROOT), "db": str(home / "rs" / "手元.db"), "shared": str(home / "rs" / "共有"), "lot_dir": str(home / "仕掛"), "export": str(home / "rs" / "書き出し"), "log_dir": side(config.LOG_DIR, "rs"), "local": side(app_config.local_root(), "rs"), "app_id": c["APP_ID"], "version": c["VERSION"],
             "display_name": c["DISPLAY_NAME"], "token": TOKEN, "port": 8713, "health_poll_sec": app_config.health_poll_seconds(), "job_poll_ms": app_config.job_poll_ms(), "settings": str(home / "rs" / "user_config.json"), "floor_plan": str(home / "rs" / "floor_plan.json"),
             "login_id": me.login_id, "pc_name": me.pc_name, "admin_default": "test-pass", "mode": mode, "log": True, "python": sys.executable}
     rs = Rust(exe, conf, home)
@@ -930,7 +935,7 @@ def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
             a, b = ((200, "", json.dumps(x.inner(ask[1], ask[2]), ensure_ascii=False)) for x in (py, rs))
         else:
             a, b = py.send(*ask), rs.send(*ask)
-        b = (b[0], b[1], b[2].replace(f"{home}/rs/", f"{home}/py/").replace(f'{home}/rs"', f'{home}/py"'))
+        b = (b[0], b[1], side(b[2], "py"))
         if "settings" in ask[1]:                                                                 # Python の版は、Rust だけの版には無い
             a = (a[0], a[1], a[2].replace(PYTHON, "-"))
             b = (b[0], b[1], b[2].replace(">使っていません<", ">-<").replace(json.dumps("使っていません"), '"-"'))
@@ -955,7 +960,7 @@ def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
     for where in ["手元.db", f"共有/{SHARE}", f"切断中/{SHARE}", f"共有/{FIT}", f"切断中/{FIT}"]:
         if bad or not (home / "py" / where).exists():
             continue
-        gap = [d for d in difflib.unified_diff(dump(home / "py" / where), [x.replace(f"{home}/rs/", f"{home}/py/") for x in dump(home / "rs" / where)], "Python", "Rust", lineterm="", n=0)]
+        gap = [d for d in difflib.unified_diff(dump(home / "py" / where), [side(x, "py") for x in dump(home / "rs" / where)], "Python", "Rust", lineterm="", n=0)]
         if gap:
             bad = 1
             print(f"[NG] 種 {seed}: {where} が違います\n" + "\n".join(gap[:20])[:3000])
@@ -970,7 +975,7 @@ def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
     for d in ("py", "rs"):
         tree = {"user_config.json": home / d / "user_config.json"}
         for f in (f for where in places for f in sorted((home / d / where).rglob("*")) if f.is_file()):
-            name = hide(str(f.relative_to(home / d)))
+            name = hide(f.relative_to(home / d).as_posix())
             if "停止控え/戻した" in name and name in tree:
                 continue                                   # 名前は秒まで。同じ秒に2回移すと1つになるので、数は比べない
             tree[name + "'" * sum(k.rstrip("'") == name for k in tree)] = f
@@ -980,7 +985,7 @@ def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
         print(f"[NG] 種 {seed}: 書き出したファイルが違います\n  Python: {list(trees[0])}\n  Rust  : {list(trees[1])}")
     for where in [] if bad else trees[0]:
         x, y = ("\n".join(dump(t[where])) if t[where].read_bytes().startswith(b"SQLite format 3") else hide(t[where].read_bytes().decode("utf-8", "replace").replace("\r\n", "\n")) for t in trees)
-        y = y.replace(f"{home}/rs/", f"{home}/py/").replace(f'{home}/rs"', f'{home}/py"')
+        y = side(y, "py")
         if x != y and not ("memo_backup" in where and json.loads(trees[0][where].read_bytes()) == json.loads(trees[1][where].read_bytes())):
             bad = 1
             print(f"[NG] 種 {seed}: {where} の中身が違います\n{differences(x, y)}")
