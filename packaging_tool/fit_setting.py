@@ -271,8 +271,59 @@ def _row_view(row: dict[str, Any]) -> dict[str, Any]:
 # ==================================================================
 # 探す
 # ==================================================================
+# ------------------------------------------------------------------
+# 外枠(Rust)に頼む(docs/Rust移行台帳.md の業6)。見本の覚えも、共有へ書くのも外枠が持つ
+# ------------------------------------------------------------------
+def _asking() -> bool:
+    from . import shell_events
+    return shell_events.asking("業6")
+
+
+def _ask(what: str, conn: Optional[sqlite3.Connection], **fields: Any) -> dict[str, Any]:
+    """場所・直せるか・端末を添えて頼む。断られたら `FitError`。**共有を見ない仕事では、共有の場所も探さない**"""
+    from . import app_config, shell_events
+    places: dict[str, Any] = {}
+    need = {"fit_find": 0, "fit_check": 0, "fit_history": 1}.get(what, 2)
+    for key, where in (("threshold", _threshold_path), ("master", _master_path))[:need]:
+        try:
+            places |= {key: str(where()), key + "_why": ""}
+        except FitError as exc:
+            places |= {key: "", key + "_why": str(exc)}
+    if what in ("fit_apply", "fit_undo"):
+        allowed, why = can_edit(conn)
+        places |= {"refused": None if allowed else why, "backup": str(app_config.local_dir("backup")), **_who()}
+    got = shell_events.ask(what, conn=conn, **places, **fields)
+    if "refused" in got:
+        raise FitError(got["refused"], got["reason"])
+    return got["got"]
+
+
+def _ask_write(what: str, conn: sqlite3.Connection, **fields: Any) -> ApplyResult:
+    """反映・元に戻す。書けていたら、手元へ取り込み直して(`_follow`)その一言を足す。"""
+    from . import shell_events
+    try:
+        got = _ask(what, conn, **fields)
+    except shell_events.ShellGone as exc:
+        # 書けたのか分からない。もう一度押しても2度は書かない(見本は1回限り・元に戻すも1回限り)
+        log.error("パレット適合設定: %s の答えがありません: %s", what, exc)
+        return ApplyResult(False, f"答えが返りませんでした({exc})。「最近の変更」に載っていれば、書けています。", reason=REFUSE_NO_SOURCE)
+    tail = ""
+    if got["follow"]:
+        tail = _follow(conn, _threshold_path(), _master_path() if got["master"] else None)
+    return ApplyResult(got["ok"], got["message"] + tail, log_no=got["log_no"], reason=got["reason"])
+
+
+def make_plan(conn: sqlite3.Connection, req: dict[str, Any]) -> dict[str, Any]:
+    """見本を作る(**書かない**)。`kind`: fit(適合)/ size(サイズ)。"""
+    if _asking():
+        return _ask("fit_plan", conn, req=req)
+    return (plan_size if req.get("kind") == KIND_SIZE else plan_fit)(conn, req).to_dict()
+
+
 def find(conn: sqlite3.Connection, width: Any, length: Any) -> dict[str, Any]:
     """その寸法のパレットを、業界・記号ごとにまとめて返す(手元のマスタ。共有には触らない)。"""
+    if _asking():
+        return _ask("fit_find", conn, req={"width": width, "length": length})
     w, l = _int(width), _int(length)
     if w <= 0 or l <= 0:
         raise FitError("パレットの幅と丈を入れてください。")
@@ -1067,12 +1118,14 @@ def _merge_ops(shared: Shared, after_rows: list[dict[str, Any]], engine: Engine,
 # ==================================================================
 # 製品で確かめる
 # ==================================================================
-def check_product(plan_id: str, width: Any, length: Any) -> dict[str, Any]:
+def check_product(plan_id: str, width: Any, length: Any, conn: Optional[sqlite3.Connection] = None) -> dict[str, Any]:
     """その製品の候補になるパレットが、反映の前と後でどう変わるか。
 
     **適合範囲と現物の寸法だけ**で見る(±5mm・向きは両方)。業界の順や2山などの細かい決まりは
     資材選択で決まるので、ここでは言わない。
     """
+    if conn is not None and _asking():
+        return _ask("fit_check", conn, req={"plan_id": plan_id, "width": width, "length": length})
     plan = get_plan(plan_id)
     w, l = _int(width), _int(length)
     if w <= 0 or l <= 0:
@@ -1302,6 +1355,8 @@ def apply(conn: sqlite3.Connection, plan_id: str) -> ApplyResult:
     ファイルをまたいだ「全部か何もしないか」はできないので、パレットの行を書けたあとに
     閾値マスタで止まったときは、**記録だけでも残して**元に戻せるようにする。
     """
+    if _asking():
+        return _ask_write("fit_apply", conn, plan_id=plan_id)
     try:
         plan = get_plan(plan_id)
     except FitError as exc:
@@ -1412,6 +1467,12 @@ HISTORY_COLUMNS = ("番号", "日時", "端末", "利用者", "種類", "内容"
 
 
 def history(limit: int = 30) -> list[dict[str, Any]]:
+    if _asking():
+        from . import shell_events
+        try:
+            return _ask("fit_history", None)["history"]
+        except (FitError, shell_events.ShellGone):
+            return []
     try:
         path = _threshold_path()
         if LOG_TABLE not in source_db.list_tables(path, strict=True):
@@ -1429,6 +1490,8 @@ KIND_UNDO = "元に戻す"
 def undo(conn: sqlite3.Connection, log_no: Any) -> ApplyResult:
     """記録1つぶんを元に戻す。**戻す前に、いまの値が記録の「後」と同じか確かめる**
     (あとで直した人がいれば止める。新しい記録から順に戻せば通る)。"""
+    if _asking():
+        return _ask_write("fit_undo", conn, log_no=log_no)
     allowed, why = can_edit(conn)
     if not allowed:
         return ApplyResult(False, why, reason=REFUSE_NOT_ALLOWED)

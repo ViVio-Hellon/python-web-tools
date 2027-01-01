@@ -47,6 +47,9 @@ pub mod patterns;
 pub mod imports;
 // 業3 予定ロット・業11 日報との突き合わせ
 pub mod lot_plans;
+// 業6 パレット選定の別枠(適合範囲の計算)
+pub mod pallet_fit;
+pub mod fit_setting;
 pub mod cut_requests;
 pub mod order_export;
 pub mod stock_reserve;

@@ -87,20 +87,17 @@ def plan():
     """見本を作る(**書かない**)。`kind`: fit(適合)/ size(サイズ)。"""
     body = _body()
     try:
-        if body.get("kind") == fit_setting.KIND_SIZE:
-            made = fit_setting.plan_size(get_db(), body)
-        else:
-            made = fit_setting.plan_fit(get_db(), body)
+        made = fit_setting.make_plan(get_db(), body)
     except fit_setting.FitError as exc:
         return _refuse(exc)
-    return jsonify({"ok": True, "plan": made.to_dict()})
+    return jsonify({"ok": True, "plan": made})
 
 
 @bp.post("/api/pallet-fit/check")
 def check():
     body = _body()
     try:
-        return jsonify(fit_setting.check_product(body.get("plan_id"), body.get("width"), body.get("length")))
+        return jsonify(fit_setting.check_product(body.get("plan_id"), body.get("width"), body.get("length"), get_db()))
     except fit_setting.FitError as exc:
         return _refuse(exc)
 

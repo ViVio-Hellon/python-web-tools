@@ -505,7 +505,10 @@ pub fn do_ask(what: &str, body: &serde_json::Value, tell: &dyn Fn(serde_json::Va
             Some(got) => got,
             None => match pt_biz::lot_plans::ask(&conn, what, body, &mut pt_biz::writeback::new_op_id) {
                 Some(got) => got,
-                None => pt_biz::warehouse_api::ask(&conn, what, body, &GUARDS, &mut pt_biz::writeback::new_op_id),
+                None => match pt_biz::fit_setting::ask(&conn, what, body, &mut pt_biz::writeback::new_op_id) {
+                    Some(got) => got,
+                    None => pt_biz::warehouse_api::ask(&conn, what, body, &GUARDS, &mut pt_biz::writeback::new_op_id),
+                },
             },
         }
     });

@@ -1985,6 +1985,305 @@ def golden_lot_plans(many: int) -> dict:
     return {"shared_cols": shared_cols, "steps": steps}
 
 
+def golden_fit_ranges(many: int) -> dict:
+    """業6 適合範囲の計算し直し(決まりの順・書き方のゆれ・帯の穴・帯の外・補い)。"""
+    import random
+    import sqlite3
+
+    from packaging_tool import db, pallet_service as ps, pallet_symbol, pallet_threshold as pt
+
+    rnd = random.Random(6)
+    syms = ["", "C1", "ｃ１", "C1 ﾊﾟﾚｯﾄ台", "強度UP", "強度ｕｐ ﾊﾟﾚｯﾄ台 薄板用5x10", "EXﾀｲﾄ", "P7", " P 7 ", "パレット蓋", "５×１０", "5*10", "x5", "A8 ﾊﾟﾚｯﾄ蓋 標準"]
+    inds = ["", "一般", "5x10", "５ｘ１０", "5 × 10", "5✕10", "4X8", "4＊8", "EX2方向", "1×2", "自動車"]
+    sizes = [0, 1, 150, 151, 305, 1030, 1490, 2970, 1550.7, "1219", " 2438 ", "abc", -5, 999999, 1000000, 7200]
+    sets = []
+    for i in range(70):
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        db.apply_schema(conn)
+        sql = []
+        if i % 3 == 1:                               # 固定の表を足す・外す・直す
+            sql += rnd.sample(["UPDATE PalletSymbolMaster SET 有効 = 0 WHERE 記号 IN ('C1', 'P7')",
+                                "INSERT INTO PalletSymbolMaster (記号, 巾適合最小値, 巾適合最大値, 丈適合最小値, 丈適合最大値, 桁数, 脚数, 有効, 並び順, 備考) VALUES ('5x10', 1, 2, 3, 4, 0, 9, 1, 5, '')",
+                                "INSERT INTO PalletIndustryMaster (業界, 巾適合最小値, 巾適合最大値, 丈適合最小値, 丈適合最大値, 有効, 並び順, 備考) VALUES ('自動車', 11, 12.9, 13, 14, 1, 0, '')",
+                                "UPDATE PalletComboMaster SET 記号 = '', 業界 = '一般'",
+                                "DELETE FROM PalletIndustryMaster"], 2)
+        if i % 7 == 3:                               # 帯が繋がっていない・空・逆さ・読めない
+            sql.append(rnd.choice(["DELETE FROM PalletHabaThreshold WHERE 入力最小値 = 151", "UPDATE PalletDakeThreshold SET 有効 = 0",
+                                   "UPDATE PalletAshiThreshold SET 入力最大値 = 99999 WHERE 入力最大値 = 999999", "UPDATE PalletKetaThreshold SET 入力最大値 = -1 WHERE 入力最小値 = 0",
+                                   "DROP TABLE PalletDakeThreshold", "UPDATE PalletAshiThreshold SET 入力最小値 = 1 WHERE 入力最小値 = 0"]))
+        for s in sql:
+            conn.execute(s)
+        rows = [[rnd.choice(sizes), rnd.choice(sizes), rnd.choice(inds), rnd.choice(syms), rnd.choice([0, 0, "", " ", "0.0", 3, "4"]), rnd.choice([0, 0, "", 5, "x"])]
+                for _ in range(rnd.randint(0, 24) if i % 10 else 0)]
+        kept = []
+        for r in rows:
+            try:
+                conn.execute("INSERT INTO PalletMaster (幅, 丈, 業界, 記号, 脚数, 桁数, 位置, 更新日時) VALUES (?, ?, ?, ?, ?, ?, '', '')", r)
+                kept.append([enc(v) for v in r])
+            except sqlite3.IntegrityError:
+                pass
+        conn.commit()
+        got = ps.recompute_fit_ranges(conn)
+        out = {k: v for k, v in vars(got).items() if k != "loose"} | {"loose": [[m.number, m.column, m.raw, m.matched] for m in got.loose]}
+        sets.append({"sql": sql, "rows": kept, "got": out, "db": [[enc(v) for v in r] for r in conn.execute(
+            "SELECT 管理番号, 巾適合min, 巾適合max, 丈適合min, 丈適合max, 脚数, 桁数 FROM PalletMaster ORDER BY 管理番号")]})
+        conn.close()
+    texts = [s for s in syms + inds if s is not None] + ["".join(rnd.choice("5x10 X*＊×✖ｘＸ　\u00a0aZ²①٣ﾊﾟ") for _ in range(rnd.randint(1, 7))) for _ in range(400)]
+    return {"sets": sets, "keys": [[s, ps.normalize_key(s), pallet_symbol.base_symbol(s)] for s in texts]}
+
+
+def golden_fit_setting(many: int) -> dict:
+    """業6 パレット適合設定(探す・見本・確かめ・反映・元に戻す)。共有の2つのファイルは試験用に作ったもの。"""
+    import random
+    import sqlite3
+    import tempfile
+    from datetime import datetime as real
+    from unittest import mock
+
+    from packaging_tool import app_config, config, data_sync, db, fit_setting as fs, import_specs, pallet_service as ps, pallet_threshold as pt, sync_sources
+    from tests.test_fit_setting import MASTER_DDL, UNTYPED_MASTER_DDL, make_threshold
+    from tests.test_fit_setting import _ddl
+
+    rnd = random.Random(66)
+    clock = {"now": real(2026, 10, 1, 8, 0, 0)}
+
+    class Clock(real):
+        @classmethod
+        def now(cls, tz=None):
+            return clock["now"]
+
+    def dump(path):
+        conn = sqlite3.connect(path)
+        try:
+            return {name: {"ddl": sql, "rows": {str(r[0]): json.dumps([enc(v) for v in r[1:]], ensure_ascii=False) for r in conn.execute(f'SELECT rowid, * FROM "{name}"')}}
+                    for name, sql in conn.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")}
+        finally:
+            conn.close()
+
+    local_tables = ["PalletMaster", *pt.TABLES]
+
+    def dump_local(conn):
+        out = {}
+        for t in local_tables:
+            out[t] = {"rows": {str(r[0]): json.dumps([enc(v) for v in r[1:]], ensure_ascii=False) for r in conn.execute(f"SELECT rowid, * FROM [{t}]")}}
+        return out
+
+    def changed(now, was):
+        """変わった行だけ(消えた行・表は None。新しい表は作りも)"""
+        out = {k: None for k in was if k not in now}
+        for k, v in now.items():
+            old = was.get(k, {"rows": {}})
+            rows = {n: r for n, r in v["rows"].items() if old["rows"].get(n) != r} | {n: None for n in old["rows"] if n not in v["rows"]}
+            if rows or k not in was:
+                out[k] = ({"ddl": v["ddl"]} if k not in was and "ddl" in v else {}) | {"rows": rows}
+        return out
+
+    places = [(1035, 3150), (1219, 2438), (1000, 2000), (1030, 2100), (1524, 3048), (914, 1829), (1050, 3150), (1035, 2438)]
+    inds, syms = ["", "一般", "4×8", "5x10", "自動車", "特注"], ["", "", "", "C1 ﾊﾟﾚｯﾄ台", "強度UP", "Z9", "Z9 ﾊﾟﾚｯﾄ台", "EXﾀｲﾄ"]
+    sets, base = [], {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for i in range(50):
+            root = Path(tmp) / f"s{i}"
+            root.mkdir()
+            untyped = bool(i % 2)
+            threshold = make_threshold(root / "t.sqlite3", untyped=untyped)
+            master = root / "m.sqlite3"
+            conn = sqlite3.connect(master)
+            conn.executescript(UNTYPED_MASTER_DDL if untyped else MASTER_DDL)
+            for sql in _ddl(import_specs.PALLET_LIMIT_TABLE):
+                conn.execute(sql)
+            picks = rnd.sample(places, 3)
+            for no in range(1, rnd.randint(6, 14)):
+                w, l = rnd.choice(picks)
+                stock = rnd.random() < 0.25
+                row = (no, w, l, rnd.choice(inds[:2] if rnd.random() < 0.5 else inds), rnd.choice(syms), f"A-{no}" if stock else "", rnd.randint(1, 9) if stock else 0,
+                       "" if stock else "要", rnd.choice([0, 3]), rnd.choice([0, 4]), "" if stock or rnd.random() < 0.05 else f"P-{no}", rnd.choice(["台", "枚"]))
+                conn.execute("INSERT INTO PalletMaster (管理番号, 幅, 丈, 業界, 記号, 位置, 在庫数, リスト管理, 桁数, 脚数, コード, 単位, 備考, 更新日時)"
+                             " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'',?)", (*(tuple(map(str, row)) if untyped else row), rnd.choice(["2026-01-01 00:00:00", "2026/01/01 00:00:00", ""])))
+            for k, (w, l) in enumerate(picks[:rnd.randint(0, 2)]):
+                conn.execute('INSERT INTO "パレット限定条件" (包装仕様NO, 業界, パレット幅, パレット丈, 更新日時) VALUES (?,?,?,?,?)', (f"1P{k}", rnd.choice(["", "一般", "4×8"]), w, l, "2026/01/01 00:00:00"))
+            conn.commit()
+            conn.close()
+            if i % 7 == 3:                            # 使われなくなった表の行(外してある)・日時の書き方
+                conn = sqlite3.connect(threshold)
+                conn.execute("INSERT INTO PalletSymbolMaster (ID, 記号, 巾適合最小値, 巾適合最大値, 丈適合最小値, 丈適合最大値, 桁数, 脚数, 有効, 並び順, 備考, 更新日時)"
+                             " VALUES (90, 'Z9', 1, 2, 3, 4, 0, 0, 0, 0, '', '')")
+                conn.execute("UPDATE PalletHabaThreshold SET 更新日時 = '2026-09-07T15:23:55'")
+                conn.commit()
+                conn.close()
+            local = sqlite3.connect(":memory:")
+            local.row_factory = sqlite3.Row
+            db.apply_schema(local)
+
+            def follow(conn, t, m):
+                try:
+                    fs._import(conn, t, import_specs.THRESHOLD_TABLES)
+                    fs._import(conn, m or master, fs.MASTER_TABLES)
+                    ps.recompute_fit_ranges(conn)
+                except Exception:                     # noqa: BLE001
+                    pass
+                return ""
+
+            there = {"threshold": threshold, "master": master}
+            plans, steps = [], []
+            allowed = {"why": None}
+            with mock.patch.object(fs, "datetime", Clock), mock.patch.object(data_sync, "find_threshold_db", lambda *a, **k: there["threshold"]), \
+                    mock.patch.object(data_sync, "find_material_db", lambda *a, **k: there["master"]), mock.patch.object(app_config, "local_dir", lambda name: root / name), \
+                    mock.patch.object(fs, "can_edit", lambda conn: (allowed["why"] is None, allowed["why"] or "")), mock.patch.object(fs, "_follow", follow), \
+                    mock.patch.object(db, "now_db_string", lambda: "2026-10-01 08:00:00"), mock.patch.object(config, "threshold_db_dir", lambda: "置き場所"), mock.patch.object(sync_sources, "material_db_missing_why", lambda: "梱包資材マスタが見つかりません(置き場所)。"), \
+                    mock.patch.object(fs, "_who", lambda: {"pc": "PC-1", "login": "user1"}):
+                follow(local, threshold, master)
+                was = {"t": dump(threshold), "m": dump(master), "l": dump_local(local)}
+                name = "文字" if untyped else "数"
+                old = base.setdefault(name, was)
+                first = {"base": name} | {k: changed(was[k], old[k]) for k in was}
+
+                def whys():
+                    out = []
+                    for fn in (fs._threshold_path, fs._master_path):
+                        try:
+                            fn()
+                            out.append("")
+                        except fs.FitError as exc:
+                            out.append(str(exc))
+                    return out
+
+                def step(what, body, **more):
+                    nonlocal was
+                    clock["now"] = real(2026, 10, 1, 8, len(steps) % 60, i % 60)
+                    entry = {"what": what, "now": f"{clock['now']:%Y-%m-%d %H:%M:%S}", "body": enc(body), "why": whys(), "refused": allowed["why"],
+                             "gone": [k for k, v in there.items() if v is None], **more}
+                    try:
+                        if what == "fit_find":
+                            got = fs.find(local, body["width"], body["length"])
+                        elif what == "fit_plan":
+                            plan = (fs.plan_size if body.get("kind") == "size" else fs.plan_fit)(local, body)
+                            plans.append(plan)
+                            got = plan.to_dict() | {"id": f"g{i}-{len(steps)}"}
+                            plan.name = got["id"]
+                        elif what == "fit_check":
+                            got = fs.check_product(body["real"], body["width"], body["length"])
+                        elif what == "fit_apply":
+                            got = vars(fs.apply(local, body["real"]))
+                        elif what == "fit_undo":
+                            got = vars(fs.undo(local, body["log_no"]))
+                        elif what == "fit_history":
+                            got = {"history": fs.history()}
+                        entry["got"] = got
+                    except fs.FitError as exc:
+                        entry["refused_by"] = [str(exc), exc.reason]
+                    entry["body"].pop("real", None)
+                    now = {"t": dump(threshold), "m": dump(master), "l": dump_local(local)}
+                    entry |= {k: c for k in now if (c := changed(now[k], was[k]))}
+                    was = now
+                    steps.append(json.loads(json.dumps(enc(entry), ensure_ascii=False).replace(str(root), "{root}")))
+                    return entry.get("got")
+
+                def other(file, sql):                 # ほかの端末・しくじりのまね
+                    nonlocal was
+                    conn = sqlite3.connect(there[file] or root / "none")
+                    conn.executescript(sql)
+                    conn.commit()
+                    conn.close()
+                    was = {"t": dump(threshold), "m": dump(master), "l": was["l"]}
+                    steps.append({"what": "sql", "file": file, "sql": sql})
+
+                def a_size():
+                    return rnd.choice(picks) if rnd.random() < 0.93 else rnd.choice(places)
+
+                for n in range(14):
+                    w, l = a_size()
+                    kind = rnd.choice(["find", "fit", "fit", "fit", "size", "size", "undo", "odd"])
+                    found = step("fit_find", {"width": rnd.choice([w, str(w), float(w)]), "length": l}) if kind in ("find", "fit", "size") else None
+                    groups = [g["key"] for g in (found or {}).get("groups", [])]
+                    plan = None
+                    if kind == "fit":
+                        g = next((g for g in found["groups"]), None) if not groups else rnd.choice(found["groups"])
+                        fit = (g or {"fit": dict.fromkeys(fs.SHOWN_COLUMNS, 900)})["fit"]
+                        move = rnd.choice([0, 0, 5, -10, 20])
+                        move_l = rnd.choice([0, 0, -5, 10, -20]) if move else rnd.choice([-5, -30, 10])
+                        body = {"width": w, "length": str(l), "group": g["key"] if g and rnd.random() < 0.85 else "", "w_min": fit["巾適合min"] - abs(move), "w_max": fit["巾適合max"] + move,
+                                "l_min": fit["丈適合min"], "l_max": fit["丈適合max"] + move_l}
+                        if rnd.random() < 0.7 and g:
+                            body["option"] = rnd.choice(["edit"] if g["rule"] not in ("band", ps.RULE_BAND) else ["split", "split", "band", "add_symbol", "add_industry"])
+                        if rnd.random() < 0.06:
+                            body[rnd.choice(["w_min", "l_max", "l_min"])] = rnd.choice(["", 99999, "abc", None])
+                        plan = step("fit_plan", body)
+                    elif kind == "size":
+                        g = rnd.choice(groups) if groups and rnd.random() < 0.95 else ""
+                        nw, nl = rnd.choice([(w + 10, l), (w, l - 5), (w - 20, l + 30), rnd.choice(places)])
+                        body = {"kind": "size", "width": w, "length": l, "group": g, "new_width": nw, "new_length": nl}
+                        codes = [r["code"] for x in found["groups"] if x["key"] == g for r in x["rows"] if r["kind"] == "catalog"]
+                        if rnd.random() < 0.3:
+                            body["rows"] = codes[:1]
+                        if rnd.random() < 0.35:
+                            body["codes"] = {c: f"N{n}-{c}" if rnd.random() < 0.93 else "P-1" for c in codes}
+                        for key, values in (("stock", ["keep", "move"]), ("limit", ["keep", "move"]), ("merge", [True, False])):
+                            if rnd.random() < 0.6:
+                                body[key] = rnd.choice(values)
+                        plan = step("fit_plan", body)
+                    elif kind == "undo":
+                        step("fit_undo", {"log_no": rnd.choice([1, 1, 2, 3, 4, "1", 99, None])})
+                    elif kind == "odd":
+                        odd = rnd.choice(["denied", "gone", "zero", "broken", "history"])
+                        if odd == "denied":
+                            allowed["why"] = "直せません(試験)"
+                            step("fit_undo", {"log_no": 1})
+                            if plans:
+                                step("fit_apply", {"plan_id": plans[-1].name, "real": plans[-1].id})
+                            allowed["why"] = None
+                        elif odd == "gone":
+                            key = rnd.choice(["threshold", "master"])
+                            keep, there[key] = there[key], None
+                            step("fit_history", {})
+                            step("fit_undo", {"log_no": 1})
+                            step("fit_plan", {"kind": rnd.choice(["fit", "size"]), "width": w, "length": l, "group": "一般|", "new_width": 999, "new_length": 999, "w_min": 1, "w_max": 2, "l_min": 1, "l_max": 2})
+                            there[key] = keep
+                        elif odd == "zero":
+                            step("fit_find", {"width": rnd.choice([0, "abc", None, ""]), "length": l})
+                            step("fit_check", {"plan_id": "無い", "real": "無い", "width": 1, "length": 1})
+                        elif odd == "broken":
+                            other("threshold", rnd.choice(["UPDATE PalletHabaThreshold SET 入力最大値 = 99999 WHERE CAST(入力最大値 AS INTEGER) = 999999", "ALTER TABLE PalletKetaThreshold RENAME TO しまった表"]))
+                            step("fit_plan", {"width": w, "length": l, "w_min": 1, "w_max": 2, "l_min": 1, "l_max": 2})
+                            other("threshold", "UPDATE PalletHabaThreshold SET 入力最大値 = 999999 WHERE CAST(入力最大値 AS INTEGER) = 99999"
+                                  if "SET" in steps[-2]["sql"] else "ALTER TABLE しまった表 RENAME TO PalletKetaThreshold")
+                        else:
+                            step("fit_history", {})
+                    if plan is None:
+                        continue
+                    real_id, name = plans[-1].id, plan["id"]
+                    if rnd.random() < 0.5:
+                        step("fit_check", {"plan_id": name, "real": real_id, "width": w - rnd.randint(0, 40), "length": l - rnd.randint(0, 40)})
+                    luck = rnd.random()
+                    if luck < 0.12:                   # 見本のあとに、ほかの端末が直した
+                        other("threshold", "UPDATE PalletHabaThreshold SET 適合最小値 = 適合最小値 + 1; UPDATE PalletDakeThreshold SET 備考 = 'ほか'")
+                    elif luck < 0.2:
+                        other("master", "UPDATE PalletMaster SET 備考 = 'ほか'")
+                    elif luck < 0.38:                 # 閾値マスタの途中で止まる(記録は書ける/書けない)
+                        other("threshold", "".join(f"CREATE TRIGGER x{k} BEFORE {act} ON {t} BEGIN SELECT RAISE(ABORT, '途中で切れた'); END;" for k, (act, t) in enumerate(
+                            [(a, t) for a in ("UPDATE", "DELETE", "INSERT") for t in ("PalletHabaThreshold", "PalletDakeThreshold", "PalletSymbolMaster")])))
+                        logs = rnd.random() < 0.4 and fs.LOG_TABLE in was["t"]
+                        if logs:
+                            other("threshold", f'CREATE TRIGGER x9 BEFORE INSERT ON "{fs.LOG_TABLE}" BEGIN SELECT RAISE(ABORT, \'記録も切れた\'); END;')
+                        step("fit_apply", {"plan_id": name, "real": real_id})
+                        other("threshold", "".join(f"DROP TRIGGER x{k};" for k in range(10 if logs else 9)))
+                        if rnd.random() < 0.5:
+                            continue
+                    if rnd.random() < 0.85:
+                        done = step("fit_apply", {"plan_id": name, "real": real_id})
+                        if rnd.random() < 0.25:       # 同じ物を2回送る
+                            step("fit_apply", {"plan_id": name, "real": real_id})
+                        if done and done["log_no"] and rnd.random() < 0.3:
+                            step("fit_undo", {"log_no": done["log_no"]})
+                            if rnd.random() < 0.5:
+                                step("fit_undo", {"log_no": done["log_no"]})
+                step("fit_history", {})
+            local.close()
+            sets.append({"first": first, "steps": [json.dumps(s, ensure_ascii=False) for s in steps]})
+    return {"base": base, "sets": sets}
+
+
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
     "土2_取り込み元.json": golden_sources,
@@ -2000,6 +2299,8 @@ GOLDENS = {
     "業8_コメント.json": golden_comments,
     "業8_発注.json": golden_warehouse,
     "業2_取り込み.json": golden_import,
+    "業6_適合範囲.json": golden_fit_ranges,
+    "業6_適合設定.json": golden_fit_setting,
     "業3_予定ロット.json": golden_lot_plans,
 }
 

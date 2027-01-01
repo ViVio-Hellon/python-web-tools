@@ -562,6 +562,15 @@ def recompute_fit_ranges(conn: sqlite3.Connection) -> RecomputeSummary:
     できて、どれが信用できるのか分からなくなります。読めないと分かった
     時点で、何も書かずに理由を返します。
     """
+    from . import shell_events
+    if shell_events.asking("業6"):                 # PalletMaster の適合の列に書くのは外枠
+        answer = shell_events.ask("fit_recompute", conn=conn)
+        names = RecomputeSummary.__dataclass_fields__
+        got = RecomputeSummary(**{k: v for k, v in answer.items() if k in names}, error=answer["why"])
+        got.loose = [LooseMatch(*m) for m in got.loose]
+        if answer.get("threshold"):
+            log.warning("閾値が読めないため再計算しません: %s", got.error)
+        return _recomputed(got) if got.total else got
     try:
         thresholds = pallet_threshold.load(conn)
         table = build_pallet_range_table(conn)
@@ -602,7 +611,11 @@ def recompute_fit_ranges(conn: sqlite3.Connection) -> RecomputeSummary:
                     f"UPDATE PalletMaster SET {set_sql} WHERE 管理番号 = ?",
                     (*updates.values(), row["管理番号"]),
                 )
+    return _recomputed(got)
 
+
+def _recomputed(got: RecomputeSummary) -> RecomputeSummary:
+    """計算し直したあとの記録と、世代の知らせ。"""
     log.info("適合範囲を計算し直しました(%s行): %s", got.total,
              " / ".join(f"{name}={count}" for name, count in got.counts()))
     if got.loose:

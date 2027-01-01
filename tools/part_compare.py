@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))
 from memo_loss_check import start  # noqa: E402
 
-STAMP = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}")
+STAMP = re.compile(r"\d{4}[-/]\d{2}[-/]\d{2}[ T]\d{2}:\d{2}:\d{2}")
 
 
 def steps_for(part: str) -> list[tuple[str, str, str | None, str | None]]:
@@ -53,6 +53,8 @@ def steps_for(part: str) -> list[tuple[str, str, str | None, str | None]]:
         return steps_import()
     if part == "業3":
         return steps_plans()
+    if part == "業6":
+        return steps_fit()
     raise SystemExit(f"知らない区切り: {part}")
 
 
@@ -237,6 +239,84 @@ def steps_plans() -> list:
     ]
 
 
+# ------------------------------------------------------------------ 業6 パレット適合設定
+def make_fit_share(folder: Path) -> None:
+    """閾値マスタ(7表)と、パレットの入った梱包資材マスタ。値は現場の写しと同じく文字で入れる。"""
+    from tests.test_fit_setting import UNTYPED_MASTER_DDL, _ddl, make_threshold
+    from packaging_tool import import_specs
+    path = make_share(folder)
+    make_threshold(folder / "PalletThresholdMaster.sqlite3", untyped=True)
+    conn = sqlite3.connect(str(path))
+    for name in ("PalletMaster", "PalletPatterns", "パレット限定条件"):
+        conn.execute(f'DROP TABLE IF EXISTS "{name}"')
+    conn.executescript(UNTYPED_MASTER_DDL)
+    for sql in _ddl(import_specs.PALLET_LIMIT_TABLE):
+        conn.execute(sql)
+    rows = [(1035, 3150, "", "", "", "0", "P-1", "台"), (1035, 3150, "", "", "", "0", "P-2", "枚"), (1035, 3150, "", "", "A-1", "4", "", "台"), (1035, 2000, "一般", "", "", "0", "P-3", "台"),
+            (1219, 2438, "4×8", "", "", "0", "P-4", "台"), (1000, 2000, "", "Z9 ﾊﾟﾚｯﾄ台", "", "0", "P-5", "台"), (1524, 3048, "自動車", "", "", "0", "P-6", "台")]
+    conn.executemany('INSERT INTO PalletMaster ("管理番号", "幅", "丈", "業界", "記号", "位置", "在庫数", "コード", "単位", "更新日時", "リスト管理", "桁数", "脚数", "備考")'
+                     " VALUES (?,?,?,?,?,?,?,?,?,'2026/01/01 00:00:00',?,'0','0','')", [(str(n), *map(str, r), "" if r[4] else "要") for n, r in enumerate(rows, 1)])
+    conn.execute('INSERT INTO "パレット限定条件" (包装仕様NO, 業界, パレット幅, パレット丈, 更新日時) VALUES (\'1P0001\', \'\', 1035, 3150, \'2026/01/01 00:00:00\')')
+    conn.commit()
+    conn.close()
+
+
+def fit_elsewhere(sql: str):
+    """ほかの端末が閾値マスタを直した。"""
+    def work(local: Path) -> None:
+        conn = sqlite3.connect(str(local / "share" / "PalletThresholdMaster.sqlite3"), timeout=30)
+        conn.executescript(sql)
+        conn.commit()
+        conn.close()
+    return work
+
+
+def steps_fit() -> list:
+    js, out = "application/json", []
+
+    def post(path, **body):
+        out.append(("POST", f"/api/pallet-fit/{path}", json.dumps(body, ensure_ascii=False), js))
+
+    def fit(w, l, group, r, option=None):
+        post("plan", width=w, length=l, group=group, w_min=r[0], w_max=r[1], l_min=r[2], l_max=r[3], **({"option": option} if option else {}))
+    out.append(("GET", "/api/pallet-fit/history", None, None))
+    for w, l in ((1035, 3150), ("1219", 2438), (1000, 2000), (1035, 99), (0, 1)):
+        post("find", width=w, length=l)
+    post("apply", plan_id="@PLAN@")                   # まだ直せない(現場モード・認証なし)
+    fit(1035, 3150, "一般|", (991, 1020, 3101, 3140), "split")
+    post("apply", plan_id="@PLAN@")
+    out += [("POST", "/api/mode", '{"mode": "material"}', js), ("POST", "/api/settings/admin-auth", json.dumps({"password": "@ADMIN@"}), js)]
+    post("check", plan_id="@PLAN@", width=1020, length=3120)
+    post("check", plan_id="nai", width=1020, length=3120)
+    post("apply", plan_id="@PLAN@")
+    post("apply", plan_id="@PLAN@")                   # 同じ物を2回送る
+    post("find", width=1035, length=3150)
+    post("undo", log_no=1)
+    post("undo", log_no=1)
+    fit(1219, 2438, "4×8|", (1100, 1219, 2300, 2420))
+    out.append(("CALL", fit_elsewhere("UPDATE PalletIndustryMaster SET 備考 = 'ほか'; UPDATE PalletSymbolMaster SET 備考 = 'ほか'; UPDATE PalletComboMaster SET 備考 = 'ほか'"), None, None))
+    post("apply", plan_id="@PLAN@")                   # 見本のあとに、ほかの端末が直した
+    fit(1000, 2000, "一般|Z9", (900, 980, 1900, 1985), "add_symbol")
+    post("apply", plan_id="@PLAN@")
+    fit(1524, 3048, "自動車|", (1400, 1510, 2900, 3030))
+    post("apply", plan_id="@PLAN@")
+    post("plan", kind="size", width=1035, length=3150, group="一般|", new_width=1045, new_length=3160, stock="keep", limit="move")
+    post("check", plan_id="@PLAN@", width=1030, length=3140)
+    post("apply", plan_id="@PLAN@")
+    post("plan", kind="size", width=1035, length=2000, group="一般|", new_width=1035, new_length=2010, codes={"P-3": "P-33"})
+    post("apply", plan_id="@PLAN@")
+    # 閾値マスタが書けない(途中で切れる)
+    fit(1219, 2438, "4×8|", (1100, 1209, 2300, 2420))
+    out.append(("CALL", fit_elsewhere("".join(f"CREATE TRIGGER x{i} BEFORE UPDATE ON {t} BEGIN SELECT RAISE(ABORT, '途中で切れた'); END;" for i, t in enumerate(
+        ("PalletIndustryMaster", "PalletSymbolMaster", "PalletComboMaster")))), None, None))
+    post("apply", plan_id="@PLAN@")
+    out.append(("CALL", fit_elsewhere("DROP TRIGGER x0; DROP TRIGGER x1; DROP TRIGGER x2"), None, None))
+    post("apply", plan_id="@PLAN@")
+    post("undo", log_no=5)
+    out += [("GET", "/api/pallet-fit/history", None, None), ("GET", "/pallet-fit", None, None)]
+    return out
+
+
 # ------------------------------------------------------------------ 業2 取り込み
 def write_source(path: Path, tables: dict) -> None:
     """見本(`rust_golden.import_files`)の表を1つのファイルに書く。"""
@@ -292,7 +372,7 @@ def steps_import() -> list:
 
 def tables_for(part: str) -> list[str]:
     return {"業10": ["メモシート", "メモセル"], "業9": [], "業8": ["資材パレット注文管理", "発注コメント", "発注コメント既読", "発注コメント閲覧", "切断依頼", "切断依頼状態"],
-            "業2": ["*"], "業3": ["予定ロット", "予定ロット確認"]}[part]
+            "業2": ["*"], "業6": ["PalletMaster", "PalletHabaThreshold", "PalletDakeThreshold", "PalletSymbolMaster", "PalletIndustryMaster", "パレット限定条件"], "業3": ["予定ロット", "予定ロット確認"]}[part]
 
 
 _SPEC_LOCK = threading.Lock()
@@ -313,6 +393,9 @@ def prepare(part: str, local: Path) -> dict:
         conn.commit()
         conn.close()
         return {"auto_import_on_start": True, "master_db_dir": str(local / "share"), "nippou_db_dir": str(local / "nippou"), "export_dir": str(local / "out")}
+    if part == "業6":
+        make_fit_share(local / "share")
+        return {"auto_import_on_start": True, "master_db_dir": str(local / "share"), "threshold_db_dir": str(local / "share"), "export_dir": str(local / "out")}
     if part == "業8":
         make_share(local / "share")
         return {"auto_import_on_start": False, "master_db_dir": str(local / "share"), "export_dir": str(local / "out")}
@@ -387,11 +470,11 @@ def run(exe: Path, part: str, python: bool) -> dict:
     (local / "data" / "user_config.json").write_text(json.dumps(prepare(part, local)), encoding="utf-8")
     if python:
         (local / "data" / "rust_off.txt").write_text(part + "\n" + ("業11\n" if part == "業3" else ""), encoding="utf-8")
-    env = dict(os.environ, PACKAGING_TOOL_LOCAL_DIR=str(local), PACKAGING_TOOL_QUIET="1")
+    env = dict(os.environ, PACKAGING_TOOL_LOCAL_DIR=str(local), PACKAGING_TOOL_QUIET="1", PACKAGING_TOOL_ADMIN_PASSWORD="shiken")
     for name in ("PACKAGING_TOOL_DB_PATH", "PACKAGING_TOOL_CONFIG_PATH", "PACKAGING_TOOL_LOG_DIR"):
         env.pop(name, None)                        # 見本作り(rust_golden)の置き場所を exe に渡さない
     proc, ready = start(exe, env)
-    answers = []
+    answers, plan_id = [], "nai"                   # 業6 の見本の番号(いちばん新しいもの)
     URLS[local] = ready["url"]
     try:
         for method, path, body, ctype in steps_for(part):
@@ -409,6 +492,8 @@ def run(exe: Path, part: str, python: bool) -> dict:
             if method == "CALL":
                 path(local)
                 continue
+            if part == "業6" and body:
+                body = body.replace("@PLAN@", plan_id).replace("@ADMIN@", env["PACKAGING_TOOL_ADMIN_PASSWORD"])
             path, body = numbers(path, local), numbers(body, local)
             if method == "SET":                       # 取得先を変える(業9)
                 conf = json.loads((local / "data" / "user_config.json").read_text(encoding="utf-8"))
@@ -433,6 +518,8 @@ def run(exe: Path, part: str, python: bool) -> dict:
                     time.sleep(0.2)
             else:
                 status, text = send(ready["url"], method, path, body, ctype)
+            if part == "業6" and path.endswith("/plan") and status == 200:
+                plan_id = json.loads(text)["plan"]["id"]
             if part in ("業8", "業2", "業3"):            # 裏の仕事と次の要求の順で結果が変わらないように
                 settle(local, sent=False)
             text = mask(FETCHED.sub('"fetched_at":"<時刻>"', text), local, ready["url"])
@@ -466,6 +553,15 @@ def run(exe: Path, part: str, python: bool) -> dict:
             db[f"共有.{k}"] = [r[1:] for r in v]
         # 手元の番号は、裏の取り込みが何回走ったかで動くので外す(共有の番号と並びは見る)
         db["予定ロット"] = [r[1:] for r in db["予定ロット"]]
+    if part == "業6":                               # 閾値マスタと梱包資材マスタの全部の表・控えの数
+        for name in ("PalletThresholdMaster", share_of(local).stem):
+            path = local / "share" / f"{name}.sqlite3"
+            conn = sqlite3.connect(str(path))
+            names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+            conn.close()
+            db.update({f"共有.{k}": [[mask(v, local) if isinstance(v, str) else v for v in r] for r in rows] for k, rows in dump(path, names).items()})
+        # 控えの名前は秒まで。同じ秒に2回写すと1つになるので、数ではなく種類を比べる
+        db["控え"] = sorted({re.sub(r"\d{8}_\d{6}", "<日時>", p.name) for p in (local / "backup").rglob("*パレット適合設定*")})
     if part == "業8":                               # 共有の表ぜんぶと、書き出した CSV
         conn = sqlite3.connect(str(share_of(local)))
         names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
@@ -474,7 +570,7 @@ def run(exe: Path, part: str, python: bool) -> dict:
         db["csv"] = [mask(p.read_bytes().decode("utf-8"), local) for p in sorted((local / "out").rglob("*.csv"))]
     return {"answers": answers, "db": db, "errors": [x for x in logs.splitlines() if "| ERROR |" in x or "Traceback" in x],
             "trail": [mask(x, local)[:220] for x in (logs + "\n" + shell_log(local)).splitlines() if re.search("取り込み直し|反映|送れ|頼まれた|WARNING", x)][-40:],
-            "gate_lines": logs.count("Rust が答えます"), "asked": shell_log(local).count("頼まれた仕事を済ませました: " + ("plan_" if part == "業3" else "import")), "top": top}
+            "gate_lines": logs.count("Rust が答えます"), "asked": shell_log(local).count("頼まれた仕事を済ませました: " + {"業3": "plan_", "業6": "fit_"}.get(part, "import")), "top": top}
 
 
 def once(lines: list[str], table: str) -> list[str]:
@@ -536,7 +632,7 @@ def main(argv=None) -> int:
         for line in side.get("errors", [])[:5]:
             bad += 1
             print(f"[NG] {name} の側でエラーの記録: {line[:300]}")
-    if args.part in ("業2", "業3"):                 # 道は Python が受け、表を書き換える仕事を外枠に頼む
+    if args.part in ("業2", "業3", "業6"):                 # 道は Python が受け、表を書き換える仕事を外枠に頼む
         rs["gate_lines"], py["gate_lines"] = rs["asked"], py["asked"]
         said = [[re.sub(r"^.*?\| ERROR \| (\[\w+\] )?(<[^>]+> )?", "", x).split("エラー")[0] for x in s["errors"] if "| ERROR |" in x] for s in (rs, py)]
         bad += said[0] != said[1]

@@ -8,7 +8,9 @@
 from __future__ import annotations
 
 import sqlite3
+import time
 import unittest
+from contextlib import contextmanager
 from unittest import mock
 
 from packaging_tool import sqlite_toolkit as st
@@ -70,6 +72,14 @@ class LockErrorTests(unittest.TestCase):
         self.assertFalse(st.is_lock_error(RuntimeError("database is locked")))
 
 
+@contextmanager
+def only_here():
+    """待ちを数える。**`time` そのものは差し替えない**(前の試験が残した裏の仕事の待ちまで数え、空回りもさせるため)。"""
+    with mock.patch.object(st, "time", mock.Mock(wraps=time)) as fake:
+        fake.sleep = mock.Mock()
+        yield fake.sleep
+
+
 class ExecuteWithRetryTests(unittest.TestCase):
     def test_a_successful_insert_reports_rowcount_and_lastrowid(self):
         conn = make_conn()
@@ -84,7 +94,7 @@ class ExecuteWithRetryTests(unittest.TestCase):
 
     def test_a_lock_conflict_is_retried_until_it_succeeds(self):
         conn = ScriptedConnection(fail_times=2)
-        with mock.patch.object(st.time, "sleep") as sleep:
+        with only_here() as sleep:
             result = st.execute_with_retry(conn, "INSERT ...", retry_wait_sec=0.01)
         self.assertTrue(result.ok)
         self.assertEqual(conn.calls, 3)
@@ -92,14 +102,14 @@ class ExecuteWithRetryTests(unittest.TestCase):
 
     def test_it_gives_up_after_the_retry_limit(self):
         conn = ScriptedConnection(fail_times=99)
-        with mock.patch.object(st.time, "sleep"):
+        with only_here():
             result = st.execute_with_retry(conn, "INSERT ...", max_retry=2)
         self.assertFalse(result.ok)
         self.assertEqual(conn.calls, 3)   # 最初の1回 + リトライ2回
 
     def test_a_non_lock_error_fails_immediately(self):
         conn = ScriptedConnection(fail_times=99, message="UNIQUE constraint failed")
-        with mock.patch.object(st.time, "sleep") as sleep:
+        with only_here() as sleep:
             result = st.execute_with_retry(conn, "INSERT ...")
         self.assertFalse(result.ok)
         self.assertEqual(conn.calls, 1)
@@ -119,13 +129,13 @@ class FetchTests(unittest.TestCase):
 
     def test_fetch_all_retries_on_a_lock_conflict(self):
         conn = ScriptedConnection(fail_times=1, rows=[{"a": 1}])
-        with mock.patch.object(st.time, "sleep"):
+        with only_here():
             rows = st.fetch_all(conn, "SELECT ...", retry_wait_sec=0.01)
         self.assertEqual(rows, [{"a": 1}])
 
     def test_fetch_all_returns_none_on_a_non_lock_failure(self):
         conn = ScriptedConnection(fail_times=99, message="そもそも列がありません")
-        with mock.patch.object(st.time, "sleep"):
+        with only_here():
             rows = st.fetch_all(conn, "SELECT ...")
         self.assertIsNone(rows)
 

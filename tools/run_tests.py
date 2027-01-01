@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,9 +34,13 @@ def main() -> int:
         sizes[i] += f.stat().st_size
 
     def launch(g: list[str]) -> subprocess.Popen:
-        return subprocess.Popen([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *args, *g], cwd=ROOT,
+        # 一時フォルダも組ごとに分ける(古い写しの掃除を見る試験が、ほかの組の物まで消してしまう)
+        here = tempfile.mkdtemp(dir=home.name)
+        env = dict(os.environ, TMPDIR=here, TEMP=here, TMP=here)
+        return subprocess.Popen([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *args, *g], cwd=ROOT, env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
 
+    home = tempfile.TemporaryDirectory(prefix="pt_tests_", ignore_cleanup_errors=True)
     running = [launch(g) for g in groups if g]
     bad = 0
     for p in [*running, None]:
