@@ -136,12 +136,30 @@ pub fn brought_tables(path: Option<&Path>) -> HashSet<String> {
         .collect()
 }
 
+/// このツールの控えの表(足した表・足した列)
+pub fn registries() -> [&'static str; 2] {
+    [s(&DATA["brought"]), s(&DATA["added"])]
+}
+/// このツールが初期値入りで作る表
+pub fn auto_created() -> Vec<&'static str> {
+    strings(&DATA["auto_create"])
+}
+
 fn added_columns(path: &Path, table: &str) -> Vec<(String, String)> {
-    if table.is_empty() {
-        return Vec::new();
-    }
+    added_columns_strict(path, table).unwrap_or_default()
+}
+/// マスタ管理で足した列(列, 型)。控えの表が無いのは「無し」、読めないのは Err
+pub fn added_columns_strict(path: &Path, table: &str) -> Result<Vec<(String, String)>, String> {
     let mut out: Vec<(String, String)> = Vec::new();
-    for r in sdb::read_query(path, &format!("SELECT 列, 型 FROM {} WHERE 表 = ? ORDER BY rowid", q(s(&DATA["added"]))), &[text(table)]).unwrap_or_default() {
+    if table.is_empty() {
+        return Ok(out);
+    }
+    let rows = match sdb::read_query(path, &format!("SELECT 列, 型 FROM {} WHERE 表 = ? ORDER BY rowid", q(s(&DATA["added"]))), &[text(table)]) {
+        Ok(r) => r,
+        Err(e) if sdb::is_missing_error(&e) => return Ok(out),
+        Err(e) => return Err(e),
+    };
+    for r in rows {
         if !r.get("列").truthy() {
             continue;
         }
@@ -152,7 +170,7 @@ fn added_columns(path: &Path, table: &str) -> Vec<(String, String)> {
             None => out.push((name, kind)),
         }
     }
-    out
+    Ok(out)
 }
 
 fn fit_locked(table: &str) -> bool {
@@ -207,7 +225,7 @@ impl Column {
     }
 }
 
-fn kind_label(kind: &str) -> &'static str {
+pub fn kind_label(kind: &str) -> &'static str {
     s(&DATA["kind_label"][kind])
 }
 
@@ -1042,6 +1060,11 @@ fn dupes_of(path: &Path, names: &[String]) -> Vec<DupGroup> {
         return Vec::new();
     }
     find_dupes(sdb::read_query(path, &format!("SELECT rowid AS \"_rid\", {} FROM {}", dup_select(names), q(PALLETS)), &[]).unwrap_or_default())
+}
+
+/// 取り込み元で、重複している発注コード
+pub fn shared_dupes(path: &Path) -> Vec<DupGroup> {
+    dupes_of(path, &sdb::columns(path, PALLETS, false).unwrap_or_default())
 }
 
 // ------------------------------------------------------------------ 中身を見る(master_browse)

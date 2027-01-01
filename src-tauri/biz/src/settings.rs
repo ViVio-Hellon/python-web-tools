@@ -143,7 +143,7 @@ impl UserSettings {
         let mut data = match self.read(true) {
             Ok(d) => d,
             Err(e) => {
-                log::warn(NAME, &format!("設定を保存しませんでした(設定ファイルを読めないため。ほかの設定を消さないように): {key} {}", e.message));
+                log::keep(NAME, "設定を保存できない", &format!("設定を保存しませんでした(設定ファイルを読めないため。ほかの設定を消さないように): {key} {}", e.message));
                 return false;
             }
         };

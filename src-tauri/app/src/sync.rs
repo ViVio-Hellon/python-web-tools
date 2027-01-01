@@ -315,6 +315,7 @@ impl Sync {
         }
         let Some(n) = got.imported.iter().find(|x| x.0 == table).map(|x| x.1) else { return Ok(false) };
         log::info(NAME, &format!("予定ロットを取り込み直しました: {n}件"));
+        self.revs.touch(&[table]);
         Ok(true)
     }
     /// 実績だけ(変わっていれば)。手元が変わったら true
@@ -519,6 +520,10 @@ impl Sync {
         })
     }
 
+    /// 二重登録の防止の覚え
+    pub fn guards(&self) -> &Guards {
+        &self.guards
+    }
     /// マスタを直したあと、手元のその表をそろえる。画面の言葉の続き(「。手元も…」)
     pub fn follow(&self, conn: &Connection, path: Option<&Path>, table: &str) -> String {
         let threshold = imports::table_list("threshold");
@@ -560,7 +565,7 @@ impl Sync {
         conn.execute_batch(&format!("CREATE TABLE IF NOT EXISTS [{STAMP_TABLE}] ( ファイル   TEXT PRIMARY KEY, 更新時刻   REAL NOT NULL, 取込日時   TEXT NOT NULL DEFAULT (datetime('now','localtime')))")).map_err(|e| e.to_string())
     }
     /// 読むか(前に取り込んだときから更新されているか)と、その理由
-    fn reason(&self, conn: &Connection, path: &Path) -> Result<(bool, String), String> {
+    pub fn reason(&self, conn: &Connection, path: &Path) -> Result<(bool, String), String> {
         self.stamp_table(conn)?;
         let at = match mtime(path) {
             Ok(t) => t,
@@ -574,7 +579,7 @@ impl Sync {
             Some((t, day)) => (false, format!("前回取り込んだ時点({}、取り込んだのは {day})から更新時刻が進んでいない(いま {now})。中身を差し替えたのに読まれないときは、設定画面から手で取り込んでください", when(t))),
         })
     }
-    fn mark(&self, conn: &Connection, path: &Path) -> Result<(), String> {
+    pub fn mark(&self, conn: &Connection, path: &Path) -> Result<(), String> {
         self.stamp_table(conn)?;
         let Ok(at) = mtime(path) else { return Ok(()) };
         conn.execute(&format!("INSERT OR REPLACE INTO [{STAMP_TABLE}] (ファイル, 更新時刻) VALUES (?, ?)"), rusqlite::params![path.to_string_lossy(), at]).map(drop).map_err(|e| e.to_string())

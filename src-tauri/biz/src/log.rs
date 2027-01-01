@@ -111,21 +111,49 @@ pub fn collect<T>(work: impl FnOnce() -> T) -> (T, Vec<serde_json::Value>) {
     (out, COLLECT.with(|c| c.borrow_mut().take()).unwrap_or_default())
 }
 
+// ------------------------------------------------------------------ 画面の記録(設定の「ログ」)にも残す注意
+thread_local! {
+    static KIND: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+    static DETAIL: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+/// 画面の記録にも残す注意の1行。`kind` は何の記録か
+pub fn keep(name: &str, kind: &str, message: &str) {
+    KIND.with(|k| *k.borrow_mut() = kind.into());
+    warn(name, message);
+    KIND.with(|k| k.borrow_mut().clear());
+}
+/// いま書いている行の種類(ふつうの行は空)
+pub fn current_kind() -> String {
+    KIND.with(|k| k.borrow().clone())
+}
+/// この仕事のあいだの行に、開発担当向けの中身を付ける
+pub fn with_detail<T>(detail: &str, work: impl FnOnce() -> T) -> T {
+    DETAIL.with(|d| *d.borrow_mut() = detail.into());
+    let out = work();
+    DETAIL.with(|d| d.borrow_mut().clear());
+    out
+}
+pub fn current_detail() -> String {
+    DETAIL.with(|d| d.borrow().clone())
+}
+
 /// `trouble.once`(自分の判断で共有を変えた・守りが効かない、など。同じ `key` は `every` 秒に1件だけ画面に出す)
 pub fn once(name: &str, key: &str, kind: &str, message: &str, every: f64) {
     if !gather(serde_json::json!({"note": "once", "name": name, "key": key, "kind": kind, "message": message, "every": every})) {
-        warn(name, message);
+        crate::trouble::once(name, key, kind, message, every, crate::trouble::now());
     }
 }
 
 /// `trouble.failed`(しくじった。続いているときだけ画面に出す)
 pub fn failed(name: &str, key: &str, kind: &str, what: &str, reason: &str) {
     if !gather(serde_json::json!({"note": "failed", "name": name, "key": key, "kind": kind, "what": what, "reason": reason})) {
-        warn(name, &format!("{what} ができません: {reason}"));
+        crate::trouble::failed(name, key, kind, what, reason, crate::trouble::now());
     }
 }
 
 /// `trouble.ok`(うまくいった。続いていた失敗なら「直った」を出す)
 pub fn ok(name: &str, key: &str) {
-    gather(serde_json::json!({"note": "ok", "name": name, "key": key}));
+    if !gather(serde_json::json!({"note": "ok", "name": name, "key": key})) {
+        crate::trouble::ok(name, key, crate::trouble::now());
+    }
 }

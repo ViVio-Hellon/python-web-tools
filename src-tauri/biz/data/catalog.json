@@ -1,0 +1,1124 @@
+{
+ "contrast": {
+  "available": true,
+  "total": 387,
+  "failed": 0,
+  "min_text": 4.5,
+  "min_ui": 3.0,
+  "themes": 3,
+  "rows": [
+   {
+    "label": "ページの地に本文",
+    "bg": "ground",
+    "fg": "ink",
+    "ratio": "14.72",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "カードの地に本文",
+    "bg": "surface",
+    "fg": "ink",
+    "ratio": "15.97",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "カードの地に補足",
+    "bg": "surface",
+    "fg": "muted",
+    "ratio": "5.37",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "沈み地に補足",
+    "bg": "sunken",
+    "fg": "muted",
+    "ratio": "4.93",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "ページの地に補足",
+    "bg": "ground",
+    "fg": "muted",
+    "ratio": "4.95",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "カードの地にリンク・強調",
+    "bg": "surface",
+    "fg": "accent",
+    "ratio": "5.92",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "選択行の地に強調",
+    "bg": "accent-soft",
+    "fg": "accent",
+    "ratio": "5.19",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "画面遷移ボタン",
+    "bg": "act-nav",
+    "fg": "act-nav-fg",
+    "ratio": "6.65",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "実行ボタン",
+    "bg": "act-run",
+    "fg": "act-run-fg",
+    "ratio": "6.88",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "印刷ボタン",
+    "bg": "act-print",
+    "fg": "act-print-fg",
+    "ratio": "7.21",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "選定ボタン",
+    "bg": "act-select",
+    "fg": "act-select-fg",
+    "ratio": "7.13",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "保存ボタン",
+    "bg": "act-commit",
+    "fg": "act-commit-fg",
+    "ratio": "7.39",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "トグルON",
+    "bg": "act-on",
+    "fg": "act-on-fg",
+    "ratio": "6.55",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "疲労度優先",
+    "bg": "act-fatigue",
+    "fg": "act-fatigue-fg",
+    "ratio": "7.43",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "中立・トグルOFF",
+    "bg": "act-idle",
+    "fg": "act-idle-fg",
+    "ratio": "7.84",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "検索ボタン(枠線)",
+    "bg": "surface",
+    "fg": "act-find",
+    "ratio": "6.55",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "取消ボタン(枠線)",
+    "bg": "surface",
+    "fg": "act-danger",
+    "ratio": "7.39",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "上用へ追加(枠線)",
+    "bg": "surface",
+    "fg": "mat-upper",
+    "ratio": "6.53",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "下用へ追加(枠線)",
+    "bg": "surface",
+    "fg": "mat-lower",
+    "ratio": "9.08",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "沈み地に本文(進捗欄)",
+    "bg": "sunken",
+    "fg": "ink",
+    "ratio": "14.66",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "暗い面の本文",
+    "bg": "night",
+    "fg": "night-ink",
+    "ratio": "12.91",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "暗い面の警告行",
+    "bg": "night-warn-bg",
+    "fg": "night-warn",
+    "ratio": "10.94",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "暗い面の失敗行",
+    "bg": "night-error-bg",
+    "fg": "night-error",
+    "ratio": "9.33",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "暗い面の成功行",
+    "bg": "night",
+    "fg": "night-ok",
+    "ratio": "9.99",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "帯の値(Lot・パレット・製品・拠点)",
+    "bg": "bar-b",
+    "fg": "bar-ink",
+    "ratio": "6.99",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "帯の項目名",
+    "bg": "bar-b",
+    "fg": "bar-muted",
+    "ratio": "4.85",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "帯の「未設定」",
+    "bg": "bar-b",
+    "fg": "bar-alert",
+    "ratio": "4.63",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "帯のアプリ名と版のバッジ",
+    "bg": "bar-b",
+    "fg": "bar-ink",
+    "ratio": "6.99",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "帯の「未設定」(濃いほうの端)",
+    "bg": "bar-a",
+    "fg": "bar-alert",
+    "ratio": "8.80",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "帯の値(濃いほうの端)",
+    "bg": "bar-a",
+    "fg": "bar-ink",
+    "ratio": "13.30",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "帯の項目名(濃いほうの端)",
+    "bg": "bar-a",
+    "fg": "bar-muted",
+    "ratio": "9.23",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "選んでいるモード",
+    "bg": "bar-ink",
+    "fg": "bar-a",
+    "ratio": "13.30",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "「未設定」の帯",
+    "bg": "warn-bg",
+    "fg": "warn-fg",
+    "ratio": "7.26",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "確定の帯",
+    "bg": "ok-bg",
+    "fg": "state-ok",
+    "ratio": "6.51",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "注意の文字",
+    "bg": "surface",
+    "fg": "state-warn",
+    "ratio": "7.79",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "エラーの文字",
+    "bg": "surface",
+    "fg": "state-error",
+    "ratio": "8.07",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "情報の文字",
+    "bg": "surface",
+    "fg": "state-info",
+    "ratio": "7.51",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "棚の名前(在庫あり)",
+    "bg": "map-idle",
+    "fg": "map-idle-fg",
+    "ratio": "13.91",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "棚の名前(空)",
+    "bg": "map-empty",
+    "fg": "map-empty-fg",
+    "ratio": "5.76",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "棚の名前(検索で当たった)",
+    "bg": "map-hit",
+    "fg": "map-hit-fg",
+    "ratio": "12.51",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "棚の名前(いま見ている)",
+    "bg": "map-active",
+    "fg": "map-active-fg",
+    "ratio": "6.53",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "【上用ボード配置】",
+    "bg": "surface",
+    "fg": "mat-upper",
+    "ratio": "6.53",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "【下用ボード配置】",
+    "bg": "surface",
+    "fg": "mat-lower",
+    "ratio": "9.08",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "【アングル配置】",
+    "bg": "surface",
+    "fg": "mat-angle",
+    "ratio": "5.47",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "【パレットサイズ】",
+    "bg": "surface",
+    "fg": "mat-pallet",
+    "ratio": "10.36",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "【製品サイズ】",
+    "bg": "surface",
+    "fg": "mat-product",
+    "ratio": "5.18",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "上用ボードの寸法",
+    "bg": "mat-upper-fill",
+    "fg": "ink",
+    "ratio": "7.51",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "下用ボードの寸法",
+    "bg": "mat-lower-fill",
+    "fg": "ink",
+    "ratio": "9.61",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "補填ボードの寸法",
+    "bg": "mat-fill-fill",
+    "fg": "ink",
+    "ratio": "7.71",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "上用キャンバスの地",
+    "bg": "mat-upper-bg",
+    "fg": "ink",
+    "ratio": "14.74",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "下用キャンバスの地",
+    "bg": "mat-lower-bg",
+    "fg": "ink",
+    "ratio": "14.74",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "アングルキャンバスの地",
+    "bg": "mat-angle-bg",
+    "fg": "ink",
+    "ratio": "15.11",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "アングルバーの丈 (1)",
+    "bg": "angle-bar-1",
+    "fg": "angle-bar-fg",
+    "ratio": "8.45",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "アングルバーの丈 (2)",
+    "bg": "angle-bar-2",
+    "fg": "angle-bar-fg",
+    "ratio": "7.90",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "アングルバーの丈 (3)",
+    "bg": "angle-bar-3",
+    "fg": "angle-bar-fg",
+    "ratio": "7.38",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "アングルバーの丈 (4)",
+    "bg": "angle-bar-4",
+    "fg": "angle-bar-fg",
+    "ratio": "9.80",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "アングルバーの丈 (5)",
+    "bg": "angle-bar-5",
+    "fg": "angle-bar-fg",
+    "ratio": "7.56",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "アングルバーの丈 (6)",
+    "bg": "angle-bar-6",
+    "fg": "angle-bar-fg",
+    "ratio": "8.80",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "廃材の寸法",
+    "bg": "angle-waste",
+    "fg": "angle-waste-fg",
+    "ratio": "6.87",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "「カット N->Mmm」の文字",
+    "bg": "mat-angle-bg",
+    "fg": "cut-line",
+    "ratio": "6.89",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "「ｱﾝｸﾞﾙ被りNmm」の文字",
+    "bg": "mat-angle-bg",
+    "fg": "state-error",
+    "ratio": "7.63",
+    "ok": true,
+    "required": 4.5
+   },
+   {
+    "label": "中立ボタンの輪郭",
+    "bg": "surface",
+    "fg": "act-idle-line",
+    "ratio": "3.05",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "入力欄の輪郭",
+    "bg": "surface",
+    "fg": "field-line",
+    "ratio": "3.05",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "検索ボタンの輪郭",
+    "bg": "surface",
+    "fg": "act-find",
+    "ratio": "6.55",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "取消ボタンの輪郭",
+    "bg": "surface",
+    "fg": "act-danger",
+    "ratio": "7.39",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "上用へ追加ボタンの輪郭",
+    "bg": "surface",
+    "fg": "mat-upper",
+    "ratio": "6.53",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "下用へ追加ボタンの輪郭",
+    "bg": "surface",
+    "fg": "mat-lower",
+    "ratio": "9.08",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "在庫薄の印",
+    "bg": "surface",
+    "fg": "state-warn",
+    "ratio": "7.79",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "フォーカスリング",
+    "bg": "surface",
+    "fg": "focus",
+    "ratio": "5.92",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "フォーカスリング(ページの地)",
+    "bg": "ground",
+    "fg": "focus",
+    "ratio": "5.46",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "帯の中のフォーカスリング",
+    "bg": "bar-b",
+    "fg": "bar-focus",
+    "ratio": "4.69",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "帯の「動いています」の点",
+    "bg": "bar-b",
+    "fg": "bar-focus",
+    "ratio": "4.69",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "帯の「動いています」の点(濃いほうの端)",
+    "bg": "bar-a",
+    "fg": "bar-focus",
+    "ratio": "8.92",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "暗い面が地から分かれること",
+    "bg": "surface",
+    "fg": "night-line",
+    "ratio": "10.82",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "帯の中のフォーカスリング(濃いほうの端)",
+    "bg": "bar-a",
+    "fg": "bar-focus",
+    "ratio": "8.92",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "上用ボードの輪郭(隣と)",
+    "bg": "mat-upper-fill",
+    "fg": "mat-upper-line",
+    "ratio": "3.83",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "下用ボードの輪郭(隣と)",
+    "bg": "mat-lower-fill",
+    "fg": "mat-lower-line",
+    "ratio": "3.65",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "上用ボードの輪郭(空き領域と)",
+    "bg": "mat-upper-bg",
+    "fg": "mat-upper-line",
+    "ratio": "7.52",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "下用ボードの輪郭(空き領域と)",
+    "bg": "mat-lower-bg",
+    "fg": "mat-lower-line",
+    "ratio": "5.60",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "補填ボードの輪郭(隣と)",
+    "bg": "mat-fill-fill",
+    "fg": "mat-fill-line",
+    "ratio": "3.37",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "補填ボードの輪郭(上用の空き領域と)",
+    "bg": "mat-upper-bg",
+    "fg": "mat-fill-line",
+    "ratio": "6.45",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "補填ボードの輪郭(下用の空き領域と)",
+    "bg": "mat-lower-bg",
+    "fg": "mat-fill-line",
+    "ratio": "6.45",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "はみ出しボードの輪郭(上用ボードと)",
+    "bg": "mat-upper-fill",
+    "fg": "cut-line",
+    "ratio": "3.43",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "はみ出しボードの輪郭(下用ボードと)",
+    "bg": "mat-lower-fill",
+    "fg": "cut-line",
+    "ratio": "4.38",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "はみ出しボードの輪郭(補填ボードと)",
+    "bg": "mat-fill-fill",
+    "fg": "cut-line",
+    "ratio": "3.52",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "はみ出しボードの輪郭(上用の空き領域と)",
+    "bg": "mat-upper-bg",
+    "fg": "cut-line",
+    "ratio": "6.73",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "はみ出しボードの輪郭(下用の空き領域と)",
+    "bg": "mat-lower-bg",
+    "fg": "cut-line",
+    "ratio": "6.73",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "カット線",
+    "bg": "surface",
+    "fg": "cut-line",
+    "ratio": "7.29",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "カット線(下用の図の上)",
+    "bg": "mat-lower-bg",
+    "fg": "cut-line",
+    "ratio": "6.73",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "カット線(上用の図の上)",
+    "bg": "mat-upper-bg",
+    "fg": "cut-line",
+    "ratio": "6.73",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "切り落とす帯(下用の図の上)",
+    "bg": "mat-lower-bg",
+    "fg": "cut-zone",
+    "ratio": "3.54",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "切り落とす帯(上用の図の上)",
+    "bg": "mat-upper-bg",
+    "fg": "cut-zone",
+    "ratio": "3.54",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "「未設定」帯の左の帯",
+    "bg": "warn-bg",
+    "fg": "state-error",
+    "ratio": "7.26",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け 30 (下用)",
+    "bg": "mat-lower-bg",
+    "fg": "coded-30",
+    "ratio": "9.56",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け 30 (上用)",
+    "bg": "mat-upper-bg",
+    "fg": "coded-30",
+    "ratio": "9.56",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け 30 (凡例)",
+    "bg": "surface",
+    "fg": "coded-30",
+    "ratio": "10.36",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け 50 (下用)",
+    "bg": "mat-lower-bg",
+    "fg": "coded-50",
+    "ratio": "8.38",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け 50 (上用)",
+    "bg": "mat-upper-bg",
+    "fg": "coded-50",
+    "ratio": "8.38",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け 50 (凡例)",
+    "bg": "surface",
+    "fg": "coded-50",
+    "ratio": "9.08",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け 100 (下用)",
+    "bg": "mat-lower-bg",
+    "fg": "coded-100",
+    "ratio": "8.29",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け 100 (上用)",
+    "bg": "mat-upper-bg",
+    "fg": "coded-100",
+    "ratio": "8.29",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け 100 (凡例)",
+    "bg": "surface",
+    "fg": "coded-100",
+    "ratio": "8.98",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け tiny (下用)",
+    "bg": "mat-lower-bg",
+    "fg": "coded-tiny",
+    "ratio": "7.40",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け tiny (上用)",
+    "bg": "mat-upper-bg",
+    "fg": "coded-tiny",
+    "ratio": "7.40",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け tiny (凡例)",
+    "bg": "surface",
+    "fg": "coded-tiny",
+    "ratio": "8.02",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け small (下用)",
+    "bg": "mat-lower-bg",
+    "fg": "coded-small",
+    "ratio": "6.74",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け small (上用)",
+    "bg": "mat-upper-bg",
+    "fg": "coded-small",
+    "ratio": "6.74",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け small (凡例)",
+    "bg": "surface",
+    "fg": "coded-small",
+    "ratio": "7.31",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け other (下用)",
+    "bg": "mat-lower-bg",
+    "fg": "coded-other",
+    "ratio": "6.71",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け other (上用)",
+    "bg": "mat-upper-bg",
+    "fg": "coded-other",
+    "ratio": "6.71",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "細ボードの色分け other (凡例)",
+    "bg": "surface",
+    "fg": "coded-other",
+    "ratio": "7.27",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "アングル図の脚",
+    "bg": "mat-angle-bg",
+    "fg": "faint",
+    "ratio": "3.17",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "パレットの帯",
+    "bg": "mat-angle-bg",
+    "fg": "angle-pallet",
+    "ratio": "5.55",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "製品の端の印",
+    "bg": "mat-angle-bg",
+    "fg": "angle-edge",
+    "ratio": "6.18",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "廃材",
+    "bg": "mat-angle-bg",
+    "fg": "angle-waste",
+    "ratio": "6.50",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "アングルバー (1)",
+    "bg": "mat-angle-bg",
+    "fg": "angle-bar-1",
+    "ratio": "7.99",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "アングルバー (2)",
+    "bg": "mat-angle-bg",
+    "fg": "angle-bar-2",
+    "ratio": "7.48",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "アングルバー (3)",
+    "bg": "mat-angle-bg",
+    "fg": "angle-bar-3",
+    "ratio": "6.98",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "アングルバー (4)",
+    "bg": "mat-angle-bg",
+    "fg": "angle-bar-4",
+    "ratio": "9.27",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "アングルバー (5)",
+    "bg": "mat-angle-bg",
+    "fg": "angle-bar-5",
+    "ratio": "7.15",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "アングルバー (6)",
+    "bg": "mat-angle-bg",
+    "fg": "angle-bar-6",
+    "ratio": "8.32",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "棚の輪郭(在庫あり)",
+    "bg": "map-idle",
+    "fg": "map-line",
+    "ratio": "3.57",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "棚の輪郭(空)",
+    "bg": "map-empty",
+    "fg": "map-line",
+    "ratio": "4.22",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "検索で当たった棚の縁(地との差)",
+    "bg": "surface",
+    "fg": "map-hit-line",
+    "ratio": "4.97",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "いま見ている棚(地との差)",
+    "bg": "surface",
+    "fg": "map-active",
+    "ratio": "6.53",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "当たった棚の縁とそうでない棚の差",
+    "bg": "map-idle",
+    "fg": "map-hit-line",
+    "ratio": "3.83",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "進捗バーの伸びた分",
+    "bg": "act-idle",
+    "fg": "accent",
+    "ratio": "5.29",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "進捗バー(完了)",
+    "bg": "act-idle",
+    "fg": "state-ok",
+    "ratio": "6.40",
+    "ok": true,
+    "required": 3.0
+   },
+   {
+    "label": "進捗バー(失敗・中断)",
+    "bg": "act-idle",
+    "fg": "state-error",
+    "ratio": "7.20",
+    "ok": true,
+    "required": 3.0
+   }
+  ],
+  "exceptions": [
+   {
+    "label": "切り落とし部(下用)",
+    "reason": "境界は --cut-line(3:1以上)の赤い線が引く。さらに `|||`/`===` のハッチと「←Nカット」の文字が付くので、塗り単独では識別しない。淡いのは「捨てる部分」を主役にしないため"
+   },
+   {
+    "label": "切り落とし部(上用)",
+    "reason": "下用と同じ理由。境界は --cut-line の赤い線とハッチ、および「←Nカット」の文字が担う。塗りは補助でしかない"
+   },
+   {
+    "label": "レールの現在地の輪郭",
+    "reason": "現在地の手がかりは先に4つある ── 面の色(--accent-soft)・番号バッジの反転・名前の太字・名前の色。輪郭はそれを縁取る補助で、濃くすると項目が7つの箱に見えて並びが読めなくなる"
+   }
+  ]
+ },
+ "sample_plan": {
+  "scale": 0.333,
+  "offset_x": 49.0,
+  "offset_y": 41.951,
+  "border": {
+   "x": 49.0,
+   "y": 38.623,
+   "width": 882.0,
+   "height": 382.755,
+   "fill": "",
+   "outline": "#000000",
+   "caption": "",
+   "font_size": 14,
+   "outline_width": 1.0
+  },
+  "boards": [
+   {
+    "x": 49.0,
+    "y": 41.951,
+    "width": 249.623,
+    "height": 376.098,
+    "fill": "#c8ffc8",
+    "outline": "#646464",
+    "caption": "幅1130\n丈750",
+    "font_size": 24,
+    "outline_width": 1.0
+   },
+   {
+    "x": 298.623,
+    "y": 41.951,
+    "width": 249.623,
+    "height": 376.098,
+    "fill": "#c8ffc8",
+    "outline": "#646464",
+    "caption": "幅1130\n丈750",
+    "font_size": 24,
+    "outline_width": 1.0
+   },
+   {
+    "x": 548.245,
+    "y": 41.951,
+    "width": 249.623,
+    "height": 376.098,
+    "fill": "#c8ffc8",
+    "outline": "#646464",
+    "caption": "幅1130\n丈750",
+    "font_size": 24,
+    "outline_width": 1.0
+   },
+   {
+    "x": 797.868,
+    "y": 41.951,
+    "width": 133.132,
+    "height": 359.457,
+    "fill": "#c8ffc8",
+    "outline": "#646464",
+    "caption": "幅1080\n丈400",
+    "font_size": 24,
+    "outline_width": 1.0,
+    "caption_cx": 864.434
+   }
+  ],
+  "cut_marks": [],
+  "legend": [],
+  "view_box": "0 0 980 460"
+ }
+}

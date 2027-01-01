@@ -25,6 +25,7 @@ pub const ACTION: f64 = 5.0;
 pub const BUTTON: f64 = 10.0;
 const REACH: f64 = 1.0;
 const QUEUED_NOTE: &str = "(共有フォルダに届かないため、相手にはまだ見えていません。つながると自動で送ります)";
+const PLANS_EVERY: Duration = Duration::from_secs(15);
 const RETRY_EVERY: Duration = Duration::from_secs(30);
 const RESYNC_EVERY: Duration = Duration::from_secs(30);
 const NIPPOU_EVERY: Duration = Duration::from_secs(300);
@@ -55,6 +56,7 @@ pub struct World {
     screen_seen: Arc<Mutex<(Option<Instant>, Option<sync_sources::Stamp>)>>,
     sending: Arc<Mutex<()>>,
     retry_at: Mutex<Option<Instant>>,
+    plan_watch: Arc<Mutex<(Option<Instant>, bool)>>,
     retrying: Arc<AtomicBool>,
     nippou: Arc<Mutex<Nippou>>,
 }
@@ -70,7 +72,7 @@ impl World {
             orders: [Flight::new("発注の取り込み直し"), Flight::new("発注の取り込み直し(押された)")],
             plans: Flight::new("予定ロットの取り込み直し"), usage: Flight::new("使用実績の取り込み直し"), patterns: Flight::new("実績の取り込み直し"),
             access: Flight::new("アクセス権限の読み直し"), screen: Flight::new("画面の権限の見張り"), reach: Flight::new("取り込み元が見えるか"),
-            screen_seen: Default::default(), sending: Default::default(), retry_at: Default::default(), retrying: Default::default(), nippou: Default::default(),
+            screen_seen: Default::default(), sending: Default::default(), retry_at: Default::default(), plan_watch: Default::default(), retrying: Default::default(), nippou: Default::default(),
         }
     }
     /// 手元のDBを自分で開いて動く、背景の仕事の中身
@@ -168,6 +170,23 @@ impl World {
         self.behind("writeback", move || match get_connection(&db) {
             Ok(conn) => tell(&send(&conn), "取り込み元へ自動反映"),
             Err(m) => log::warn(WRITE, &format!("取り込み元への自動反映で例外(手元の登録は完了しています): {m}")),
+        });
+    }
+    /// 心拍から、予定ロットを背景で取り込み直す。間を空け、同時に2つは走らせない
+    pub fn watch_plans(&self) {
+        {
+            let mut w = self.plan_watch.lock().unwrap_or_else(|e| e.into_inner());
+            if w.1 || w.0.is_some_and(|t| t.elapsed() < PLANS_EVERY) {
+                return;
+            }
+            *w = (Some(Instant::now()), true);
+        }
+        let (job, watch) = (self.job(|s, c| s.refresh_plans(c)), self.plan_watch.clone());
+        self.behind("lot-plans-refresh", move || {
+            if let Err(m) = job() {
+                log::warn("packaging_tool.lot_plans", &format!("予定ロットの取り込み直しで例外(手元の予定で続けます): {m}"));
+            }
+            watch.lock().unwrap_or_else(|e| e.into_inner()).1 = false;
         });
     }
     /// 送れていない分があれば送り直す(心拍のついで)。間を空け、同時に2つは走らせない

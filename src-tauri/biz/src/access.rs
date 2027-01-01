@@ -235,7 +235,7 @@ pub fn load_rules(conn: &Connection, strict: bool, waits: &[f64]) -> Result<Vec<
             }
         }
     }
-    log::warn(NAME, &format!("{TABLE} を読めませんでした({}回読み直しても): {last}", waits.len()));
+    log::keep(NAME, "権限を読めない", &format!("{TABLE} を読めませんでした({}回読み直しても): {last}", waits.len()));
     if strict { Err(last) } else { Ok(Vec::new()) }
 }
 

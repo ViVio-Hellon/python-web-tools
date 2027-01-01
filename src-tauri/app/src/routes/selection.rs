@@ -101,6 +101,11 @@ pub fn bound<'a>(c: &Ctx<'a>) -> std::sync::MutexGuard<'a, Desk> {
     d.bind(c.env());
     d
 }
+/// その表を直せない理由。見る前に、選んでいる物をいまのマスタに合わせておく(Python の `can_edit` と同じ順)
+pub(super) fn barred(c: &Ctx, table: &str) -> Option<String> {
+    drop(bound(c));
+    crate::master::refused(c.env(), table)
+}
 fn clean(edits: &Map<String, J>) -> sel::Edits {
     edits.iter().filter(|(k, _)| !k.is_empty()).map(|(k, v)| (k.clone(), pyjson::py_str_plain(v))).collect()
 }

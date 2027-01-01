@@ -2,14 +2,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
-use pt_biz::access::FIELD;
-use pt_biz::imports::Progress;
+use pt_biz::access::{self, FIELD};
+use pt_biz::imports::{Diag, Progress};
 use pt_biz::local_db::{apply_schema, get_connection};
 use pt_biz::logs::{self, Pattern};
 use pt_biz::pyjson::py_str_plain;
 use pt_biz::pynum::strip;
 use pt_biz::settings::PwResult;
 use pt_biz::source_db::SUFFIXES;
+use pt_biz::sync_sources::where_written;
+use pt_biz::table_bring as tb;
 use pt_biz::{client_store, distribution as dist, log, lot_query, test_lots, work_lines};
 use rusqlite::Connection;
 use serde_json::{json, Map, Value as J};
@@ -20,7 +22,7 @@ use crate::jobs::Ended;
 use crate::settings::{self as view, dist_env, Refusal, MAP_KEYS, TABS, TARGETS};
 use crate::web::{truthy, Reply};
 use crate::world::{World, SETTINGS};
-use crate::{fs_browse, log_home, master, screens};
+use crate::{fs_browse, log_home, remote_stop, screens};
 
 const NAME: &str = "app.routes.settings";
 /// Python 側の出し方のまま(charset が2回付く)
@@ -32,9 +34,14 @@ fn yes(v: J) -> Answer {
 pub(super) fn no(status: u16, code: &str, message: &str) -> Answer {
     Ok(Some(Reply::error(status, code, message)))
 }
+/// 画面のまるごと。管理者かを見る前に、選んでいる物をいまのマスタに合わせておく
+fn whole(c: &Ctx, fresh: bool) -> J {
+    drop(selection::bound(c));
+    view::state(c, fresh)
+}
 /// 保存したあとの、画面のまるごとと一言
 fn said(c: &Ctx, message: &str, fresh: bool) -> Answer {
-    let mut v = view::state(c, fresh);
+    let mut v = whole(c, fresh);
     v["message"] = json!(message);
     yes(v)
 }
@@ -59,10 +66,13 @@ pub fn answer(c: &Ctx, method: &str, parts: &[&str]) -> Answer {
 }
 fn get(c: &Ctx, what: &[&str]) -> Answer {
     match what {
-        ["state"] => yes(view::state(c, c.req.arg("fresh").as_deref() == Some("1"))),
+        ["state"] => yes(whole(c, c.req.arg("fresh").as_deref() == Some("1"))),
         ["work-lines"] => yes(lines(c)),
         ["nippou-done"] => yes(c.app.hub.world.nippou_last()),
         ["test-lots"] => tests(c, json!({})),
+        ["remote-stop"] => yes(stop_state(c)),
+        ["table-bring", "progress"] => yes(c.app.bring.progress()),
+        ["table-bring", "plan"] => bring_plan(c),
         _ => Ok(None),
     }
 }
@@ -124,10 +134,11 @@ fn post(c: &Ctx, what: &[&str]) -> Answer {
             })
         }),
         ["dedupe"] => {
+            drop(selection::bound(c));
             if !hub.revs.admin.load(Ordering::SeqCst) {
                 return no(403, "not_allowed", "--fix(重複を消す)には管理者認証が必要です。「パスワード」の面で認証してください。");
             }
-            if let Some(why) = master::refused(c.env(), "") {
+            if let Some(why) = selection::barred(c, "") {
                 return no(403, "not_allowed", &why);
             }
             if hub.world.sync.sites.find_material().is_none() {
@@ -135,6 +146,30 @@ fn post(c: &Ctx, what: &[&str]) -> Answer {
             }
             start(c, "dedupe", "--fix(重複を消す)", |w, conn, p| w.sync.fix(conn, p))
         }
+        ["remote-stop", how @ ("start" | "clear")] => {
+            let got = if *how == "start" { remote_stop::issue(c, &b.text("password"), &b.text("reason")) } else { remote_stop::clear(c, &b.text("password")) };
+            let (Ok(m) | Err((_, m))) = &got;
+            let mut v = json!({"message": m, "state": stop_state(c)});
+            let Err((code, m)) = &got else { return yes(v) };
+            v["error"] = json!({"code": code, "message": m});
+            let status = match *code {
+                remote_stop::PASSWORD | remote_stop::NOT_ADMIN => 403,
+                remote_stop::ALREADY | remote_stop::NOT_ACTIVE => 409,
+                _ => 422,
+            };
+            Ok(Some(Reply::json(status, &v)))
+        }
+        ["table-bring", "upload"] => {
+            let name = c.req.arg_or("name", "");
+            if name.is_empty() {
+                return no(400, "no_file", "ファイルが届きませんでした");
+            }
+            match c.app.bring.save_upload(&c.app.conf.local, &name, &c.req.body, c.req.arg("size").and_then(|s| s.parse().ok())) {
+                Ok(p) => yes(json!({"path": p.display().to_string()})),
+                Err(why) => no(400, "bad_file", &why),
+            }
+        }
+        ["table-bring"] | ["table-refresh"] => bring(c, what[0] == "table-refresh"),
         ["work-lines", "test"] => yes(work_lines::decide(&c.conn, &b.text_or("lot_no"), &hub.world.sync.sites.master()).to_json()),
         ["nippou-done"] => yes(hub.world.nippou_now(&c.conn)?),
         ["test-lots"] => match test_lots::create(&c.conn, &b.text_or("preset"), b.get("values").filter(|v| truthy(v)).unwrap_or(&json!({}))) {
@@ -169,10 +204,10 @@ fn page(c: &Ctx) -> Answer {
     let app = c.app;
     app.status.start(app);
     caught_up(c);
-    let state = view::state(c, false);
+    let state = whole(c, false);
     let want = c.req.arg_or("tab", "");
     let tab = if TABS.iter().any(|t| t.0 == want) { want.as_str() } else { TABS[0].0 };
-    let why = master::refused(c.env(), "");
+    let why = selection::barred(c, "");
     let master = json!({"can_edit": why.is_none(), "edit_why": why.unwrap_or_default(), "source_dir": app.hub.world.sync.sites.master().display().to_string(), "loaded": false, "source": "", "source_note": "", "source_why": "", "tables": [], "table": "", "query": "",
                         "columns": [], "page": null, "row_key": "__行", "message": ""});
     let rail = &state["rail_badge"];
@@ -201,6 +236,77 @@ fn distribution(c: &Ctx, how: &str) -> Answer {
         return said(c, &got.message, false);
     }
     no(match got.reason.as_str() { "need_password" => 403, "failed" => 500, _ => 400 }, &got.reason, &got.message)
+}
+
+// ------------------------------------------------------------------ 管理者以外停止・表を持ってくる
+fn stop_state(c: &Ctx) -> J {
+    let hub = &c.app.hub;
+    let admin = access::is_admin(&hub.rules(&c.conn), &hub.who);
+    let mut v = remote_stop::overview(&hub.world.sync.sites.master(), &hub.who, admin);
+    v["administrator"] = json!(admin);
+    v
+}
+/// 変換ツールのフォルダの覚え(設定の鍵)
+const CONVERTER: &str = "converter_dir";
+fn with_bring<T>(c: &Ctx, work: impl FnOnce(&tb::Env) -> T) -> T {
+    let sites = &c.app.hub.world.sync.sites;
+    let dest = sites.find_material();
+    let saved = c.app.hub.settings.get(CONVERTER).filter(truthy).map_or(String::new(), |v| py_str_plain(&v));
+    let diag = Diag { path: Some(sites.diag()), ..Diag::default() };
+    work(&tb::Env { dest_why: if dest.is_none() { sites.material_missing_why() } else { String::new() }, dest_note: where_written(dest.as_deref(), sites.names()), dest, local: &c.app.conf.local, diag: &diag, converter: saved })
+}
+fn bring_plan(c: &Ctx) -> Answer {
+    let path = c.req.arg_or("path", "");
+    if let Some(folder) = c.req.arg("converter") {
+        if let Some(why) = tb::Tool::converter_problem(&folder) {
+            return yes(tb::plan_refused(&path, &why));
+        }
+        c.app.hub.settings.save(CONVERTER, json!(strip(&folder)));
+    }
+    yes(with_bring(c, |e| c.app.bring.plan(e, &path))?)
+}
+/// 表を足す・入れ替える。共有のマスタに書くので、マスタ管理と同じ関門を通す
+fn bring(c: &Ctx, refresh: bool) -> Answer {
+    let (b, hub) = (c.req.json(), &c.app.hub);
+    drop(selection::bound(c));
+    if !hub.revs.admin.load(Ordering::SeqCst) {
+        return no(403, "need_auth", "管理者認証が必要です。この画面のパスワード欄で認証すると、そのまま続けます。");
+    }
+    if let Some(why) = selection::barred(c, "") {
+        return no(403, "not_allowed", &why);
+    }
+    let Some(J::Array(tables)) = b.get("tables") else {
+        return no(400, "bad_tables", if refresh { "入れ替える表の指定が正しくありません" } else { "持ってくる表の指定が正しくありません" });
+    };
+    let (path, tables): (String, Vec<String>) = (b.text("path"), tables.iter().map(py_str_plain).collect());
+    let sync = &hub.world.sync;
+    let (got, plan) = with_bring(c, |e| -> Result<_, String> {
+        let got = if refresh {
+            c.app.bring.refresh(e, &path, &tables, b.yes("empty_ok"), sync.guards(), &|t| sync.follow(&c.conn, e.dest.as_deref(), t))
+        } else {
+            c.app.bring.bring(e, &path, &tables)
+        }?;
+        Ok((got, c.app.bring.plan_after(e, &path)?))
+    })?;
+    let mut v = json!({"ok": got.ok, "message": got.message, "backup": got.backup, "plan": plan});
+    if refresh {
+        v["refreshed"] = got.refreshed.iter().map(|(n, b, a)| json!({"name": n, "before": b, "after": a})).collect();
+        v["kept_old"] = got.kept_old.iter().map(|(n, o)| json!({"name": n, "old": o})).collect();
+        v["appended"] = got.appended.iter().map(|(n, r, s)| json!({"name": n, "rows": r, "same": s})).collect();
+        v["deduped"] = J::Object(got.deduped.iter().map(|(t, n)| (t.clone(), json!(n))).collect());
+    } else {
+        v["brought"] = got.brought.iter().map(|(n, r)| json!({"name": n, "rows": r})).collect();
+    }
+    if got.ok {
+        return yes(v);
+    }
+    v["error"] = json!({"code": got.reason, "message": got.message});
+    let status = match (got.reason, refresh) {
+        (tb::NOTHING, _) => 400,
+        (tb::EXISTS, false) | (tb::NEED_CONFIRM, true) => 409,
+        _ => 422,
+    };
+    Ok(Some(Reply::json(status, &v)))
 }
 
 // ------------------------------------------------------------------ 裏で走らせる仕事

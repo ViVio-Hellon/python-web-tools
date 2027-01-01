@@ -60,6 +60,14 @@ impl Works {
             (i.step, i.count, i.step_started) = (text.into(), count, Instant::now());
         }
     }
+    /// 帯に出す1行ずつ
+    pub fn lines(&self) -> Vec<String> {
+        self.snapshot().iter().map(|i| {
+            let (t, n) = (|k: &str| i[k].as_str().unwrap_or(""), |k: &str| i[k].as_i64().unwrap_or(0));
+            let step = if t("step").is_empty() { String::new() } else { format!(" ── {}{}", t("step"), if n("total") != 0 { format!("({}/{})", n("done"), n("total")) } else { String::new() }) };
+            format!("{}{step}・{}秒", t("name"), i["elapsed_sec"].as_f64().unwrap_or(0.0) as i64)
+        }).collect()
+    }
     pub fn snapshot(&self) -> Vec<J> {
         self.lock().iter().filter(|i| i.started.elapsed().as_secs_f64() >= SHOW_AFTER_SEC).map(|i| json!({
             "name": i.name, "step": i.step, "done": i.count.map(|c| c.0), "total": i.count.map(|c| c.1), "detail": "",

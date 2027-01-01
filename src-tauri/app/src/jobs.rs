@@ -154,6 +154,10 @@ impl Jobs {
     pub fn running(&self) -> Option<Job> {
         self.lock().running.clone()
     }
+    /// 待機の画面に出すぶん
+    pub fn note(&self) -> J {
+        self.running().map_or(J::Null, |j| json!({"label": j.label, "pct": j.pct, "message": j.message}))
+    }
     pub fn labels(&self) -> Vec<String> {
         self.running().map(|j| j.label).into_iter().collect()
     }

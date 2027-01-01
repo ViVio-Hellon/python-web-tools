@@ -39,6 +39,9 @@ impl Drawing {
         log::info(kind.log, &format!("{}のセッションを開始しました", if kind.name == "配置図" { "棚検索" } else { kind.name }));
         Drawing { kind, file, plan, editing: false, dirty: false }
     }
+    pub fn plan_json(&self) -> J {
+        (self.kind.json)(&self.plan)
+    }
     pub fn require(&self) -> Result<(), Op> {
         if self.editing { Ok(()) } else { Err(no("先に「配置編集」をONにしてください。", BAD_INPUT)) }
     }

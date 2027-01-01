@@ -18,6 +18,7 @@ use crate::world::{ACTION, PAGE};
 use crate::drawing::{Drawing, PALLETS, SHELVES};
 use crate::hub::Hub;
 use crate::jobs::Jobs;
+use pt_biz::table_bring::Converter;
 use crate::page::{static_url, Pages};
 use crate::routes;
 use crate::screens::{hex, Idle, Screens, HEADER};
@@ -54,6 +55,8 @@ pub struct Conf {
     pub port: u16,
     pub health_poll_sec: i64,
     pub job_poll_ms: i64,
+    /// Access の変換に使う Python(試す順)
+    pub pythons: Vec<Vec<String>>,
     /// 窓(外枠の中だけの宛先)からも受けるか
     pub bridge: bool,
 }
@@ -90,7 +93,16 @@ pub struct App {
     /// 起動のときに配布設定を読めなかった理由
     pub dist_problem: Mutex<String>,
     pub started: Instant,
-    refs: RefMaker,
+    pub refs: RefMaker,
+    pub fit: crate::fit::Watch,
+    /// 管理者以外停止の見張り
+    pub remote: crate::remote_stop::Watch,
+    /// 表を持ってくる道具
+    pub bring: pt_biz::table_bring::Tool,
+    /// 止め方(外枠が入れる。無ければ止められない)
+    pub stopper: std::sync::OnceLock<Arc<dyn Fn() + Send + Sync>>,
+    /// ログを書く係(試験では置かないこともある)
+    pub log_file: std::sync::OnceLock<Arc<crate::log_file::LogFile>>,
     pages: Pages,
     writing: Mutex<()>,
     writer: Mutex<String>,
@@ -132,8 +144,13 @@ impl App {
             live.note_mode = std::mem::replace(&mut live.mode, FIELD.into());
         }
         log::info(NAME, &format!("create_app: mode={} port={} 権限={:?} ({})", live.mode, conf.port, startup.codes, startup.identity.label()));
+        let mut desk = Desk::new();
+        desk.ulog.who = (hub.who.login_id.clone(), hub.who.pc_name.clone());
+        let folder = crate::selection_log::folder(&conf.local);
+        desk.ulog.sink = Some(Box::new(move |l| crate::selection_log::append(&folder, l)));
         let jobs = Jobs::new(conf.local.join("cache").join("jobs.json"), hub.world.inline);
-        Ok(App { jobs, status: Status::default(), dist_problem: Mutex::default(), conf, hub, live: RwLock::new(live), desk: Mutex::new(Desk::new()), maps: Mutex::default(), unsaved: Default::default(), screens: Screens::default(), idle: Idle::default(), resolver, startup, started: Instant::now(), refs: RefMaker::default(), pages, writing: Mutex::new(()), writer: Mutex::new(String::new()) })
+        let bring = pt_biz::table_bring::Tool::new(Converter { bundled: conf.root.join("vendor").join("accdb_converter"), pythons: conf.pythons.clone() });
+        Ok(App { fit: Default::default(), remote: Default::default(), stopper: Default::default(), bring, log_file: Default::default(), jobs, status: Status::default(), dist_problem: Mutex::default(), conf, hub, live: RwLock::new(live), desk: Mutex::new(desk), maps: Mutex::default(), unsaved: Default::default(), screens: Screens::default(), idle: Idle::default(), resolver, startup, started: Instant::now(), refs: RefMaker::default(), pages, writing: Mutex::new(()), writer: Mutex::new(String::new()) })
     }
     pub fn note_unsaved(&self, m: &Maps) {
         for (flag, on) in self.unsaved.iter().zip([m.shelf.as_ref().is_some_and(|s| s.map.dirty), m.pallets.as_ref().is_some_and(|p| p.dirty)]) {
@@ -144,6 +161,29 @@ impl App {
     pub fn unsaved(&self) -> J {
         let names = [("layout", SHELVES.unsaved), ("inventory", PALLETS.unsaved)];
         J::Object(names.iter().zip(&self.unsaved).filter(|(_, f)| f.load(Ordering::SeqCst)).map(|((k, n), _)| (k.to_string(), json!(n))).collect())
+    }
+    /// 答えを返し終えてから止める
+    pub fn stop_soon(self: &App) {
+        if let Some(stop) = self.stopper.get().cloned() {
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(400));
+                stop();
+            });
+        }
+    }
+    /// 終わると消える物(図と、送っていない発注の下書き){鍵, 呼び名}
+    pub fn unsaved_all(&self) -> Vec<(String, String)> {
+        let maps = self.unsaved();
+        let orders = crate::stop_keep::orders_left(&ok(self.desk.lock()).work).map(|l| ("orders".to_string(), l));
+        maps.as_object().into_iter().flatten().map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string())).chain(orders).collect()
+    }
+    /// 走っている仕事の名前(途中で止めると、半端になる)
+    pub fn busy_labels(&self) -> Vec<String> {
+        let mut v = self.jobs.labels();
+        if self.bring.converting() {
+            v.push("Access の変換(表を持ってくる)".into());
+        }
+        v
     }
     pub fn live(&self) -> Live {
         ok(self.live.read()).clone()
@@ -226,12 +266,18 @@ fn footprint(req: &Req, r: &Reply, took: Duration, input: &str) {
     if r.status >= 400 && r.header("content-type") == "application/json" {
         let v: J = serde_json::from_slice(&r.body).unwrap_or(J::Null);
         let why = v["error"]["message"].as_str().or(v["message"].as_str()).unwrap_or("");
-        log::warn(NAME, &format!("断り {what} → {} {}「{why}」({ms}ms){tail}", r.status, v["error"]["code"].as_str().unwrap_or("")));
+        let said = format!("断り {what} → {} {}「{why}」({ms}ms){tail}", r.status, v["error"]["code"].as_str().unwrap_or(""));
+        // 権限・モード・混んでいる で断ったものは、画面の記録にも残す
+        if [403, 404, 503].contains(&r.status) {
+            log::keep(NAME, "断った操作", &said);
+        } else {
+            log::warn(NAME, &said);
+        }
     } else {
         log::info(NAME, &format!("操作 {what} → {} ({ms}ms){tail}", r.status));
     }
     if ms >= 30_000 {
-        log::warn(NAME, &format!("時間のかかった操作: {what} → {}({:.0}秒){tail}", r.status, took.as_secs_f64()));
+        log::keep(NAME, "時間のかかった操作", &format!("時間のかかった操作: {what} → {}({:.0}秒){tail}", r.status, took.as_secs_f64()));
     }
 }
 

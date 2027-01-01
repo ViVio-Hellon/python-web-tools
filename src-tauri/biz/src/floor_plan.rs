@@ -245,8 +245,10 @@ const PALLET_DEFAULT: &str = include_str!("../data/pallet_map_default.json");
 
 /// 保管位置は `items` に入れる(ファイルの形は `positions`)
 pub fn load_pallets(user: &Path) -> Plan {
-    let d = load_first(user, PALLET_DEFAULT, "保管位置マップ");
-    Plan { width: num(&d["canvas"], "width", 840.0), height: num(&d["canvas"], "height", 540.0), items: items_of(&d, "positions"), background: Background::from_json(&d["background"]), ..Plan::default() }
+    pallets_from(&load_first(user, PALLET_DEFAULT, "保管位置マップ"))
+}
+pub fn pallets_from(d: &J) -> Plan {
+    Plan { width: num(&d["canvas"], "width", 840.0), height: num(&d["canvas"], "height", 540.0), items: items_of(d, "positions"), background: Background::from_json(&d["background"]), ..Plan::default() }
 }
 pub fn pallets_json(p: &Plan) -> J {
     json!({"canvas": {"width": p.width, "height": p.height}, "background": p.background.to_json(), "positions": p.items.iter().map(Item::to_json).collect::<Vec<_>>()})

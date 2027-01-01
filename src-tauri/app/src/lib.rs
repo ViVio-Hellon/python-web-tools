@@ -1,11 +1,14 @@
 //! 画面の受け口。Flask の `app/` と、画面の状態を持つ `packaging_tool/*_session.py`・`presenters/` の移し先。
 pub mod bounded;
 pub mod drawing;
+pub mod fit;
 pub mod frame;
 pub mod hub;
 pub mod jobs;
 pub mod fs_browse;
+pub mod log_file;
 pub mod log_home;
+pub mod selection_log;
 pub mod settings;
 pub mod works;
 pub mod world;
@@ -14,6 +17,10 @@ pub mod sites;
 pub mod inventory;
 pub mod master;
 pub mod page;
+pub mod boot_screen;
+pub mod control;
+pub mod remote_stop;
+pub mod stop_keep;
 pub mod shelf;
 mod routes;
 pub mod screens;

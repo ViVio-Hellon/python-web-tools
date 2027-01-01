@@ -36,6 +36,7 @@ pub mod client_store;
 pub mod work_lines;
 pub mod writeback;
 // 業10 メモ(元: packaging_tool/memo_store.py・app/routes/memo.py の API)
+pub mod memo_backup;
 pub mod memo_store;
 // 業9 包装仕様書(元: packaging_tool/spec_sheet.py・app/routes/spec_sheet.py)。取り方は urllib と同じ(pyurl)
 pub mod pyurl;
@@ -74,6 +75,7 @@ pub mod locations;
 pub mod materials;
 pub mod pallets;
 pub mod special;
+pub mod trouble;
 pub mod user_log;
 pub mod cut_requests;
 pub mod dedupe;
@@ -83,4 +85,5 @@ pub mod warehouse;
 // 業8 の道(倉庫連携の API)と、Python からの頼みを受ける所
 pub mod warehouse_api;
 pub mod stock;
+pub mod table_bring;
 pub mod test_lots;

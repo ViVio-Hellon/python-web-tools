@@ -1748,7 +1748,22 @@ def print_parts_data() -> dict:
             "cut_pages": (lambda s: [s.to_css(), s.screen_css()])(p.PageSetup(orientation=p.PORTRAIT, margin_mm=10.0))}
 
 
-DATA_FILES = {"print_parts.json": print_parts_data, "local_schema.json": local_schema_data, "import_specs.json": import_specs_data, "warehouse_view.json": warehouse_view_data,
+def catalog_data() -> dict:
+    """部品の見本(`/__catalog`)に出す、コントラストの検査の結果と配置図の見本"""
+    from app.routes import catalog
+    return {"contrast": catalog._contrast_summary(), "sample_plan": catalog._sample_plan()}
+
+
+def boot_screen_data() -> dict:
+    """起動待機の画面。値の入る所は `@@…@@`(と、待つ間隔の 987654321)"""
+    from packaging_tool import boot_screen
+    page = boot_screen.render(display_name="@@NAME@@", version_label="@@VERSION@@", token="@@TOKEN@@", app_id="@@APP@@", poll_ms=987654321, home_url="@@HOME@@")
+    css = boot_screen.tokens_css()
+    assert page.count(css) == 1
+    return {"page": page.replace(css, "@@CSS@@"), "fallback": boot_screen._FALLBACK}
+
+
+DATA_FILES = {"catalog.json": catalog_data, "boot_screen.json": boot_screen_data, "print_parts.json": print_parts_data, "local_schema.json": local_schema_data, "import_specs.json": import_specs_data, "warehouse_view.json": warehouse_view_data,
               "master_admin.json": master_admin_data, "floor_plan_default.json": floor_plan_data, "pallet_map_default.json": pallet_map_data}
 
 # 業2 取り込み(表の総入れ替え・仕掛台帳・実績)
