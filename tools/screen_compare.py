@@ -332,6 +332,8 @@ def old_logs(logs: Path, picks: Path) -> None:
                  "recent": ["a", "b"], "pc": pc, "login": "tester", "version": "4.0.0", **({} if n else {"kind": "断った操作"})} for n, (r, p) in enumerate(zip(refs, ("WARNING", "ERROR")))]
         (logs / log_names.error_log(day, pc)).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows) + "{こわれた\n", "utf-8")
         (logs / log_names.day_log(date(2026, 12, 30), pc)).write_text("2026/12/30 08:00:00 | a | INFO | [abc123] 一\n2026/12/30 08:00:01 | a | INFO | [zzz] 二\n2026/12/30 08:00:02 | a | INFO | [abc123] 三\n", "utf-8")
+        for f in logs.glob("*.*"):                                 # Windows で書いた記録は改行が CRLF
+            f.write_bytes(f.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
     picks.mkdir(parents=True, exist_ok=True)
     line = lambda text, **k: json.dumps({"at": "2026-12-31 09:00:00", "login_id": "tester", "pc_name": "PC-1", "text": text, "emphasis": False, "area": "ボード", **k}, ensure_ascii=False) + "\n"   # noqa: E731
     (picks / "2026-12-31.jsonl").write_text(line("  × 除外: 幅") + line("PASS1 で決めた", emphasis=True) + "こわれ\n" + line("未取り込みです", login_id="", area=None) + line("幅が範囲外"), "utf-8")

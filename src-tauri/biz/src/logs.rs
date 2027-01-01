@@ -451,8 +451,8 @@ pub fn operation_lines(p: &Places, row: &J, limit: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     for path in candidates {
         let Ok(bytes) = std::fs::read(&path) else { continue };
-        let text = String::from_utf8_lossy(&bytes).into_owned();
-        // Python はファイルを1行ずつ(\n で区切って)読み、行末の \n だけ落とす
+        // Python の文字の読み方(\r\n・\r も \n として読む。Windows の記録は \r\n)で1行ずつ
+        let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n").replace('\r', "\n");
         for line in text.split_inclusive('\n') {
             if line.contains(&mark) {
                 lines.push(line.strip_suffix('\n').unwrap_or(line).to_string());

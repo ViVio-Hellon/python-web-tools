@@ -42,6 +42,15 @@ WScript.Quit 1
 '''
 
 
+def literal(v: object) -> str:
+    """ODBC の Access は渡せない型があるので、文字と小数のほかは SQL に書く"""
+    if type(v) in (str, float):
+        return "?"
+    if isinstance(v, bytes):
+        return "0x" + v.hex()
+    return f"#{v:%Y-%m-%d %H:%M:%S}#" if isinstance(v, dt.datetime) else f"'{v}'" if isinstance(v, decimal.Decimal) else str(int(v))
+
+
 def make(path: Path, engine: int, work: Path) -> None:
     import pyodbc
     vbs = work / "create.vbs"
@@ -61,7 +70,7 @@ def make(path: Path, engine: int, work: Path) -> None:
                     rnd.random() < .5, texts[i % len(texts)], rnd.choice([None, "長い" * 3000, "行1\n行2"]), rnd.choice([None, bytes(range(256)) * 3, b"\x00"]),
                     rnd.choice([None, "{0F8FAD5B-D9CB-469F-A165-70867728950E}"])))
         row = {k: v for k, v in row if v is not None}                                            # 空の列は書かない(ODBC は空の型を決められない)
-        cur.execute(f"INSERT INTO [型ぜんぶ] ({', '.join(f'[{k}]' for k in row)}) VALUES ({', '.join('?' * len(row))})", *row.values())
+        cur.execute(f"INSERT INTO [型ぜんぶ] ({', '.join(f'[{k}]' for k in row)}) VALUES ({', '.join(map(literal, row.values()))})", *(v for v in row.values() if type(v) in (str, float)))
         if i < 30:
             cur.execute("INSERT INTO [記号 #1 (控え)] VALUES (?, ?)", i / 7, f"名{i}")
     conn.close()
