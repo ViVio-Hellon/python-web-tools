@@ -22,7 +22,7 @@ use crate::sqlite_util::{error_text, select, utf8, Row};
 
 const NAME: &str = "packaging_tool.db";
 const SCHEMA_SQL: &str = include_str!("../../../packaging_tool/schema.sql");
-static DATA: LazyLock<J> = LazyLock::new(|| serde_json::from_str(include_str!("../data/local_schema.json")).expect("local_schema.json"));
+pub(crate) static DATA: LazyLock<J> = LazyLock::new(|| serde_json::from_str(include_str!("../data/local_schema.json")).expect("local_schema.json"));
 
 pub const CORRUPT_MARKERS: [&str; 4] =
     ["file is not a database", "database disk image is malformed", "malformed database schema", "file is encrypted"];
@@ -33,7 +33,7 @@ fn text(v: &J) -> &str {
 }
 
 /// 見本の値の書き方 → 値(`{"f": "..."}` は小数)
-fn value_of(v: &J) -> Value {
+pub(crate) fn value_of(v: &J) -> Value {
     match v {
         J::Null => Value::Null,
         J::Bool(b) => Value::Bool(*b),
@@ -357,7 +357,7 @@ fn split_shelves(v: &Value) -> std::collections::BTreeSet<String> {
 }
 
 /// VER4.8.68 で作った看板置き場に VER4.8.69 の対応を足す(`kanban_shelves.upgrade_rows`)
-fn upgrade_kanban_rows(conn: &Connection) -> Result<i64, String> {
+pub(crate) fn upgrade_kanban_rows(conn: &Connection) -> Result<i64, String> {
     let ks = &DATA["kanban"];
     let table = q(text(&ks["table"]));
     let rows = query(conn, &format!("SELECT * FROM {table}"))?;

@@ -1,6 +1,8 @@
 //! 見本(`tools/rust_golden.py` が Python で作る)を読む・比べる(Coil-tools の tests/common とそろえてある)
 #![allow(dead_code)]
 
+pub mod share;
+
 use std::path::{Path, PathBuf};
 
 use pt_biz::pynum::{repr, Value};

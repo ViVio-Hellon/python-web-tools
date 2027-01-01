@@ -109,6 +109,8 @@ def save_row(conn: sqlite3.Connection, table: str, row_key: Any,
              path: Optional[Path] = None,
              seen: Optional[dict[str, Any]] = None) -> Result:
     """1行を書き換える。`seen` は画面が見ていたその行(`_write_row`)。"""
+    if master_common._asking():
+        return master_common._ask_write("master_save", conn, table, path, key=row_key, values=values, seen=seen)
     path, refused = _ready(conn, table, path)
     if refused:
         return refused
@@ -141,6 +143,8 @@ def save_row(conn: sqlite3.Connection, table: str, row_key: Any,
 def add_row(conn: sqlite3.Connection, table: str, values: dict[str, Any], *,
             path: Optional[Path] = None) -> Result:
     """1行足す。"""
+    if master_common._asking():
+        return master_common._ask_write("master_add", conn, table, path, values=values)
     path, refused = _ready(conn, table, path)
     if refused:
         return refused
@@ -173,6 +177,8 @@ def delete_row(conn: sqlite3.Connection, table: str, row_key: Any, *,
                path: Optional[Path] = None,
                seen: Optional[dict[str, Any]] = None) -> Result:
     """1行消す。`seen` は画面が見ていたその行(`_write_row`)。"""
+    if master_common._asking():
+        return master_common._ask_write("master_delete", conn, table, path, key=row_key, seen=seen)
     path, refused = _ready(conn, table, path)
     if refused:
         return refused

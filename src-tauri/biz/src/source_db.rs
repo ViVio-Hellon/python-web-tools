@@ -756,6 +756,10 @@ impl SourceConnection {
         Ok(Self { path: path.to_path_buf(), db })
     }
 
+    pub fn connection(&self) -> &Connection {
+        self.db.connection()
+    }
+
     pub fn query(&self, sql: &str, params: &[Value]) -> Source<Vec<Row>> {
         self.db.query(sql, params)
     }

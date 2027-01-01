@@ -114,6 +114,8 @@ def create_table(conn: sqlite3.Connection, table: str, *,
     空の表を作って渡すと、押した人には作れたように見えて、次に再計算を
     押したときに初めて止まります。作るなら使える状態で作ります。
     """
+    if master_common._asking():
+        return master_common._ask_write("master_create", conn, table, path)
     allowed, why = can_edit(conn, table)
     if not allowed:
         return Result(False, why, REFUSE_NOT_ALLOWED)
@@ -172,6 +174,9 @@ def ensure_rule_tables(conn: sqlite3.Connection, path: Optional[Path]) -> list[s
     """
     if path is None:
         return []
+    if master_common._asking():
+        from . import shell_events
+        return shell_events.ask("master_rules", conn=conn, path=str(path))["notes"]
     try:
         present = set(source_db.list_tables(path))
     except source_db.SourceError as exc:
@@ -359,6 +364,8 @@ def rebuild_table(conn: sqlite3.Connection, table: str, *,
     列名を直す手段が他に無い環境を前提に、この画面から完結できるように
     してある。
     """
+    if master_common._asking():
+        return master_common._ask_write("master_rebuild", conn, table, path)
     allowed, why = can_edit(conn, table)
     if not allowed:
         return Result(False, why, REFUSE_NOT_ALLOWED)
@@ -464,6 +471,8 @@ def drop_note(table: str, path: Optional[Path] = None) -> str:
 def drop_table(conn: sqlite3.Connection, table: str, *, confirm: str,
                path: Optional[Path] = None) -> Result:
     """取り込み元から表を消す。**戻せない。** 消す前に控えを取る。"""
+    if master_common._asking():
+        return master_common._ask_write("master_drop", conn, table, path, confirm=str(confirm or ""))
     from . import import_diag, selection_session, table_bring
 
     allowed, why = can_edit(conn, table)
@@ -586,6 +595,8 @@ def add_column(conn: sqlite3.Connection, table: str, name: Any, kind: Any = "tex
     列を足す・最初の値を入れる・記録する、を**1回で確定**する。途中で
     落ちたら列も足されない(半分だけ足された表を作らない)。
     """
+    if master_common._asking():
+        return master_common._ask_write("master_column", conn, table, path, name=name, kind=kind, initial=initial)
     allowed, why = can_edit(conn, table)
     if not allowed:
         return Result(False, why, REFUSE_NOT_ALLOWED)

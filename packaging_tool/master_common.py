@@ -396,6 +396,40 @@ def _write_failed(table: str, exc: Exception) -> Result:
     return Result(False, f"取り込み元へ書けませんでした: {exc}", REFUSE_WRITE_FAILED)
 
 
+# ------------------------------------------------------------------
+# 外枠(Rust)に頼む(docs/Rust移行台帳.md の業1)。共有のマスタを見る・書くのは外枠、
+# 直せるか・置き場所・書いたあとの取り込み直し(`_follow`)はこちら
+# ------------------------------------------------------------------
+def _asking() -> bool:
+    from . import shell_events
+    return shell_events.asking("業1")
+
+
+def _ask_write(what: str, conn: sqlite3.Connection, table: str, path: Optional[Path],
+               **fields: Any) -> Result:
+    from . import access_control, app_config, db, import_diag, selection_session, shell_events
+    allowed, why = can_edit(conn, table)
+    places: dict[str, Any] = {"refused": None if allowed else why}
+    found = None
+    if allowed:
+        found = path or source_for(table)
+        material = found if path is None and table not in import_specs.THRESHOLD_TABLES else data_sync.find_material_db()
+        places |= {"path": str(found or ""), "material": str(material or ""), "label": source_label(table),
+                   "dir": str(source_dir(table)), "admin": selection_session.get_session(conn).admin,
+                   "pc": access_control.current_identity().pc_name, "backup": str(app_config.local_dir("backup")),
+                   "diag": str(import_diag.path_for()), "now": db.now_db_string()}
+    try:
+        got = shell_events.ask(what, conn=conn, table=table, **places, **fields)
+    except shell_events.ShellGone as exc:
+        # 書けたのか分からない。行は「画面が見ていたとおり」のときだけ書くので、出し直してから押し直せば2度は書かない
+        log.error("マスタ管理: %s の答えがありません: %s", what, exc)
+        return Result(False, f"答えが返りませんでした({exc})。一覧を出し直して、直っているか確かめてください。",
+                      REFUSE_WRITE_FAILED)
+    if got["ok"] and what != "master_drop":          # 消した表は手元に取り込んでいない
+        return Result(True, got["message"] + _follow(conn, found, table))
+    return Result(got["ok"], got["message"], got["reason"])
+
+
 def _label(table: str) -> str:
     return table
 

@@ -1711,7 +1711,27 @@ def import_specs_data() -> dict:
         db.now_db_string = real
 
 
-DATA_FILES = {"local_schema.json": local_schema_data, "import_specs.json": import_specs_data, "warehouse_view.json": warehouse_view_data}
+def master_admin_data() -> dict:
+    """マスタ管理の決まり(どの表を直せるか・列の案内・断りの文)。Python の定数から作る。"""
+    from packaging_tool import master_admin as ma, master_browse as mb, master_columns as mc, master_common as m, master_schema as ms, pallet_limit_rules
+    example = pallet_limit_rules.SEED[0]["取引先名称"]        # 案内の例の取引先名。公開の場所を増やさないため、Rust は手元DB の初期値から入れる
+    sets = lambda d: {k: sorted(v) for k, v in d.items()}   # noqa: E731
+    return {
+        "managed": [[x.table, x.mark, x.note, x.group] for x in m.MANAGED],
+        "view_only": m.VIEW_ONLY_WHY, "view_only_default": m.DEFAULT_VIEW_ONLY,
+        "fit_page_why": m.FIT_PAGE_WHY, "fit_locked": sorted(m.FIT_LOCKED_TABLES), "fit_only": sets(m.FIT_ONLY_COLUMNS), "fit_only_why": m.FIT_ONLY_WHY,
+        "fit_locked_on_edit": sets(m.FIT_LOCKED_ON_EDIT), "fit_computed": sets(m.FIT_COMPUTED), "fit_column_note": m.FIT_COLUMN_NOTE, "fit_computed_note": m.FIT_COMPUTED_NOTE,
+        "stamp": sorted(m.STAMP_COLUMNS), "blank_text": {k: list(v) for k, v in mc.BLANK_TEXT.items()}, "empty_text": sorted(mc.EMPTY_TEXT_TABLES),
+        "column_note": [[t, c, n.replace(example, "{取引先の例}")] for (t, c), n in {**mc.COLUMN_NOTE, **mc.BLANK_TEXT_NOTE}.items()],
+        "kind_label": mc.KIND_LABEL, "keep_last_row": ma.KEEP_LAST_ROW, "stale_row": ma.STALE_ROW,
+        "creatable": sorted(ms.creatable_tables()), "create_why": {t: ms._create_why(t) for t in sorted(ms.creatable_tables())}, "tool_tables": sorted(ms.tool_tables()),
+        "auto_create": list(ms.AUTO_CREATE_TABLES), "brought": m.BROUGHT_REGISTRY, "added": m.ADDED_REGISTRY, "registries": list(m.REGISTRIES),
+        "row_key": m.ROW_KEY, "row_limit": m.ROW_LIMIT, "dupes_table": mb.DUPES_TABLE,
+    }
+
+
+DATA_FILES = {"local_schema.json": local_schema_data, "import_specs.json": import_specs_data, "warehouse_view.json": warehouse_view_data,
+              "master_admin.json": master_admin_data}
 
 # 業2 取り込み(表の総入れ替え・仕掛台帳・実績)
 def import_files(rnd) -> dict:
@@ -2033,6 +2053,29 @@ def golden_fit_ranges(many: int) -> dict:
     return {"sets": sets, "keys": [[s, ps.normalize_key(s), pallet_symbol.base_symbol(s)] for s in texts]}
 
 
+def share_dump(path) -> dict:
+    """共有のファイルの全部の表(作りと、行番号ごとの行)"""
+    import sqlite3
+    conn = sqlite3.connect(path)
+    try:
+        return {name: {"ddl": sql, "rows": {str(r[0]): json.dumps([enc(v) for v in r[1:]], ensure_ascii=False) for r in conn.execute(f'SELECT rowid, * FROM "{name}"')}}
+                for name, sql in conn.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")}
+    finally:
+        conn.close()
+
+
+def share_changed(now, was) -> dict:
+    """変わった行だけ(消えた行・表は None。新しい表・列の変わった表は作りも)"""
+    out = {k: None for k in was if k not in now}
+    for k, v in now.items():
+        old = was.get(k, {"rows": {}})
+        rows = {n: r for n, r in v["rows"].items() if old["rows"].get(n) != r} | {n: None for n in old["rows"] if n not in v["rows"]}
+        new = k not in was or v.get("ddl") != old.get("ddl")
+        if rows or new:
+            out[k] = ({"ddl": v["ddl"]} if new and "ddl" in v else {}) | {"rows": rows}
+    return out
+
+
 def golden_fit_setting(many: int) -> dict:
     """業6 パレット適合設定(探す・見本・確かめ・反映・元に戻す)。共有の2つのファイルは試験用に作ったもの。"""
     import random
@@ -2053,30 +2096,12 @@ def golden_fit_setting(many: int) -> dict:
         def now(cls, tz=None):
             return clock["now"]
 
-    def dump(path):
-        conn = sqlite3.connect(path)
-        try:
-            return {name: {"ddl": sql, "rows": {str(r[0]): json.dumps([enc(v) for v in r[1:]], ensure_ascii=False) for r in conn.execute(f'SELECT rowid, * FROM "{name}"')}}
-                    for name, sql in conn.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")}
-        finally:
-            conn.close()
-
     local_tables = ["PalletMaster", *pt.TABLES]
 
     def dump_local(conn):
         out = {}
         for t in local_tables:
             out[t] = {"rows": {str(r[0]): json.dumps([enc(v) for v in r[1:]], ensure_ascii=False) for r in conn.execute(f"SELECT rowid, * FROM [{t}]")}}
-        return out
-
-    def changed(now, was):
-        """変わった行だけ(消えた行・表は None。新しい表は作りも)"""
-        out = {k: None for k in was if k not in now}
-        for k, v in now.items():
-            old = was.get(k, {"rows": {}})
-            rows = {n: r for n, r in v["rows"].items() if old["rows"].get(n) != r} | {n: None for n in old["rows"] if n not in v["rows"]}
-            if rows or k not in was:
-                out[k] = ({"ddl": v["ddl"]} if k not in was and "ddl" in v else {}) | {"rows": rows}
         return out
 
     places = [(1035, 3150), (1219, 2438), (1000, 2000), (1030, 2100), (1524, 3048), (914, 1829), (1050, 3150), (1035, 2438)]
@@ -2134,10 +2159,10 @@ def golden_fit_setting(many: int) -> dict:
                     mock.patch.object(db, "now_db_string", lambda: "2026-10-01 08:00:00"), mock.patch.object(config, "threshold_db_dir", lambda: "置き場所"), mock.patch.object(sync_sources, "material_db_missing_why", lambda: "梱包資材マスタが見つかりません(置き場所)。"), \
                     mock.patch.object(fs, "_who", lambda: {"pc": "PC-1", "login": "user1"}):
                 follow(local, threshold, master)
-                was = {"t": dump(threshold), "m": dump(master), "l": dump_local(local)}
+                was = {"t": share_dump(threshold), "m": share_dump(master), "l": dump_local(local)}
                 name = "文字" if untyped else "数"
                 old = base.setdefault(name, was)
-                first = {"base": name} | {k: changed(was[k], old[k]) for k in was}
+                first = {"base": name} | {k: share_changed(was[k], old[k]) for k in was}
 
                 def whys():
                     out = []
@@ -2174,8 +2199,8 @@ def golden_fit_setting(many: int) -> dict:
                     except fs.FitError as exc:
                         entry["refused_by"] = [str(exc), exc.reason]
                     entry["body"].pop("real", None)
-                    now = {"t": dump(threshold), "m": dump(master), "l": dump_local(local)}
-                    entry |= {k: c for k in now if (c := changed(now[k], was[k]))}
+                    now = {"t": share_dump(threshold), "m": share_dump(master), "l": dump_local(local)}
+                    entry |= {k: c for k in now if (c := share_changed(now[k], was[k]))}
                     was = now
                     steps.append(json.loads(json.dumps(enc(entry), ensure_ascii=False).replace(str(root), "{root}")))
                     return entry.get("got")
@@ -2186,7 +2211,7 @@ def golden_fit_setting(many: int) -> dict:
                     conn.executescript(sql)
                     conn.commit()
                     conn.close()
-                    was = {"t": dump(threshold), "m": dump(master), "l": was["l"]}
+                    was = {"t": share_dump(threshold), "m": share_dump(master), "l": was["l"]}
                     steps.append({"what": "sql", "file": file, "sql": sql})
 
                 def a_size():
@@ -2284,6 +2309,293 @@ def golden_fit_setting(many: int) -> dict:
     return {"base": base, "sets": sets}
 
 
+
+def golden_master(many: int) -> dict:
+    """業1 マスタ管理(見る・直す・足す・消す・表を作る/作り直す/消す・列を足す・条件の表を用意する)。共有は試験用に作ったもの。"""
+    import random
+    import sqlite3
+    import tempfile
+    from dataclasses import fields
+    from datetime import datetime as real
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from packaging_tool import (access_control, app_config, config, data_sync, db, import_diag, import_specs, kanban_shelves as ks, master_admin as ma, master_common as mc,
+                                master_schema as ms, pallet_limit_rules as pl, selection_session, table_bring)
+    from packaging_tool.presenters import master as view_of
+    from tests.test_fit_setting import make_threshold
+
+    rnd = random.Random(11)
+    clock = {"now": real(2026, 11, 1, 8, 0, 0)}
+
+    class Clock(real):
+        @classmethod
+        def now(cls, tz=None):
+            return clock["now"]
+
+    q = lambda n: '"' + n.replace('"', '""') + '"'   # noqa: E731
+    local = sqlite3.connect(":memory:")
+    local.row_factory = sqlite3.Row
+    db.apply_schema(local)
+    customer = pl.SEED[0]["取引先名称"]                # 取引先の名前は見本に書かない
+    ours = [m.table for m in mc.MANAGED if m.table not in import_specs.THRESHOLD_TABLES]
+    words = ["", "a", "ハードボード", "IKボード", "台", "枚", "一般", "4×8", "'x\"", "%", "_", "ｱﾙﾐ", "12"]
+    numbers = [0, 1, 7, 12, 850, 999, 1000, 1219, 2438, 2.5, 0.8, -3]
+
+    def source_columns(table):
+        info = {r["name"]: r for r in local.execute(f"PRAGMA table_info({q(table)})")}
+        return [(src, str(info[loc]["type"]) if loc in info else "TEXT") for loc, src, _c in import_specs.IMPORT_SPECS[table]]
+
+    def build(path, untyped, root_rnd):
+        conn = sqlite3.connect(path)
+        for table in ours:
+            luck = root_rnd.random()
+            if luck < 0.12:
+                continue                              # まだ無い表
+            cols = source_columns(table)
+            if luck < 0.22 and table in ms.creatable_tables():
+                conn.execute(f"CREATE TABLE {q(table)} (名前違い TEXT, 列 TEXT)")
+                conn.execute(f"INSERT INTO {q(table)} VALUES ('大事', 'な値')")
+                continue
+            if table == pl.TABLE and root_rnd.random() < 0.6:
+                gone = {c for c, _k in pl.ADDED_COLUMNS if root_rnd.random() < 0.5}
+                cols = [c for c in cols if c[0] not in gone]
+                if root_rnd.random() < 0.7:
+                    cols.append((pl.OLD_DELIVERY_COLUMN, "TEXT NOT NULL DEFAULT ''"))
+            if table == ks.TABLE and root_rnd.random() < 0.6:
+                cols = [c for c in cols if c[0] not in ("幅", "丈")]
+            if root_rnd.random() < 0.2 and len(cols) > 4:
+                cols.pop(root_rnd.randrange(1, len(cols)))
+            key = None
+            have = {c[0] for c in cols}
+            if table in ma.master_columns.EMPTY_TEXT_TABLES and "ID" not in have:
+                key = "ID"
+            elif "管理番号" not in have:
+                key = "管理番号"
+            form = ([f"{key} INTEGER PRIMARY KEY" if not untyped else key] if key else []) + [q(c) if untyped else f"{q(c)} {k}" for c, k in cols]
+            conn.execute(f"CREATE TABLE {q(table)} ({', '.join(form)})")
+            rows = []
+            for n in range(root_rnd.randint(0, 9) if table != ks.TABLE else 0):
+                row = []
+                for c, k in cols:
+                    v = None if root_rnd.random() < 0.15 and "NOT NULL" not in k else root_rnd.choice(numbers) if "TEXT" not in k else root_rnd.choice(words)
+                    if c == "コード":
+                        v = root_rnd.choice(["P-1", "P-2", " P-1 ", "---", "", "P-3"])
+                    if c == "位置":
+                        v = root_rnd.choice(["", "", "", "A-1"])
+                    if c in ("幅", "丈") and table == config.TBL_PALLET_MASTER:
+                        v = root_rnd.choice([850, 900.0, 2150])
+                    row.append(str(v) if untyped and v is not None else v)
+                rows.append(row)
+            if table == ks.TABLE and root_rnd.random() < 0.8:
+                for seed in root_rnd.sample(list(ks.SEED), min(4, len(ks.SEED))) + [{**ks.SEED[0], "置き場": ks.L1_SHELVES_4_8_68}]:
+                    rows.append([seed.get(c) for c, _k in cols])
+            names = ([key] if key else []) + [c for c, _k in cols]
+            for n, row in enumerate(rows, start=1):
+                number = None if untyped and root_rnd.random() < 0.3 else str(n) if untyped else n
+                conn.execute(f"INSERT INTO {q(table)} ({', '.join(map(q, names))}) VALUES ({', '.join('?' * len(names))})", ([number] if key else []) + row)
+        conn.executescript("""
+            CREATE TABLE Form状態管理 (ID INTEGER PRIMARY KEY, 値 TEXT); INSERT INTO Form状態管理 VALUES (1, 'x');
+            CREATE TABLE よその表 (a, b); INSERT INTO よその表 VALUES (1, 'x');
+            CREATE TABLE 持ってきた (番号 INTEGER PRIMARY KEY, 名前 TEXT NOT NULL, 更新日時 TEXT, 割合 REAL, 必ず INTEGER NOT NULL DEFAULT 3);
+            INSERT INTO 持ってきた (名前, 割合) VALUES ('あ', 1.5), ('い', NULL);
+            CREATE TABLE 型なし (数, 小数, 文字, 混ざり, 空); INSERT INTO 型なし VALUES (1, 1.5, 'a', 1, NULL), (2, 2, 'b', 'x', NULL);
+            CREATE TABLE ツールで足した表 (表 TEXT PRIMARY KEY, 端末 TEXT); INSERT INTO ツールで足した表 VALUES ('持ってきた', 'PC'), ('型なし', 'PC'), ('もう無い', 'PC');
+        """)
+        conn.commit()
+        conn.close()
+
+    def slim(d):
+        return {k: v for k, v in d.items() if v not in (None, "", 0, False, [], "asc")}
+
+    shared = []                                       # 何度も出る表・列の説明は1か所に置いて番号で指す
+
+    def once(d):
+        if d not in shared:
+            shared.append(d)
+        return shared.index(d)
+
+    def see(view):
+        page = view.page
+        return {"tables": [[once({**t.to_dict(), "rows": 0}), t.rows] for t in view.tables], "table": view.table, "source": view.source, "source_note": view.source_note, "source_why": view.source_why,
+                "columns": [once(c.to_dict()) for c in view.columns], "page": slim({f.name: getattr(page, f.name) for f in fields(page)})}
+
+    sets, base = [], {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for i in range(60):
+            root = Path(tmp) / f"s{i}"
+            root.mkdir()
+            untyped = bool(i % 2)
+            material, threshold = root / config.MATERIAL_DB_NAME, make_threshold(root / config.THRESHOLD_DB_NAME, untyped=untyped)
+            if i % 10 == 9:                           # 閾値の表が足りない・列名が違う
+                conn = sqlite3.connect(threshold)
+                conn.executescript("DROP TABLE PalletKetaThreshold; DROP TABLE PalletAshiThreshold; CREATE TABLE PalletAshiThreshold (別 TEXT);")
+                conn.close()
+            build(material, untyped, rnd)
+            there = {"material": material, "threshold": threshold}
+            why, admin = {"now": None}, {"now": True}
+            can = lambda conn, table="": (why["now"] is None, why["now"] or "")   # noqa: E731
+            steps, pages = [], {}
+            with mock.patch.object(data_sync, "find_material_db", lambda *a, **k: there["material"]), mock.patch.object(data_sync, "find_threshold_db", lambda *a, **k: there["threshold"]), \
+                    mock.patch.object(config, "master_db_dir", lambda: root), mock.patch.object(config, "threshold_db_dir", lambda: root), mock.patch.object(app_config, "local_dir", lambda name: root / name), \
+                    mock.patch.object(ma, "can_edit", can), mock.patch.object(ms, "can_edit", can), mock.patch.object(ma, "_follow", lambda *a: ""), mock.patch.object(ms, "_follow", lambda *a: ""), \
+                    mock.patch.object(db, "now_db_string", lambda: f"{clock['now']:%Y-%m-%d %H:%M:%S}"), mock.patch.object(table_bring, "datetime", Clock), mock.patch("datetime.datetime", Clock), \
+                    mock.patch.object(import_diag, "write", lambda text: None), mock.patch.object(access_control, "current_identity", lambda: SimpleNamespace(pc_name="PC-1", login_id="user1")), \
+                    mock.patch.object(selection_session, "get_session", lambda conn: SimpleNamespace(admin=admin["now"])):
+                was = {"m": share_dump(material), "t": share_dump(threshold)}
+                name = "文字" if untyped else "数"
+                old = base.setdefault(name, was)
+                first = {"base": name} | {k: share_changed(was[k], old[k]) for k in was}
+
+                def step(what, **body):
+                    nonlocal was
+                    clock["now"] = real(2026, 11, 1, 8, len(steps) % 60, i % 60)
+                    entry = {"what": what, "now": db.now_db_string(), "body": enc(body), "refused": why["now"], "admin": admin["now"], "gone": [k for k, v in there.items() if v is None]}
+                    table = body.get("table", "")
+                    if what != "browse":
+                        entry |= {"label": mc.source_label(table), "dir": str(mc.source_dir(table))}
+                    try:
+                        if what == "browse":
+                            view = view_of.browse(local, **body)
+                            pages[view.table] = view
+                            got = see(view)
+                        elif what == "rules":
+                            got = {"notes": ms.ensure_rule_tables(local, there["material"])}
+                        else:
+                            r = {"save": lambda: ma.save_row(local, table, body["key"], body["values"], seen=body["seen"]), "add": lambda: ma.add_row(local, table, body["values"]),
+                                 "delete": lambda: ma.delete_row(local, table, body["key"], seen=body["seen"]), "create": lambda: ma.create_table(local, table),
+                                 "rebuild": lambda: ma.rebuild_table(local, table), "drop": lambda: ma.drop_table(local, table, confirm=body["confirm"]),
+                                 "column": lambda: ma.add_column(local, table, body["name"], body["kind"], body["initial"])}[what]()
+                            got = vars(r)
+                        entry["got"] = got
+                    except OverflowError as exc:
+                        entry["raised"] = str(exc)
+                    now = {"m": share_dump(material), "t": share_dump(threshold)}
+                    entry |= {k: c for k in now if (c := share_changed(now[k], was[k]))}
+                    was = now
+                    steps.append(json.dumps(entry, ensure_ascii=False).replace(str(root), "{root}").replace(customer, "取引先A"))
+                    return entry.get("got")
+
+                def other(sql, file="m"):             # ほかの端末・途中で切れるまね
+                    nonlocal was
+                    conn = sqlite3.connect({"m": material, "t": threshold}[file])
+                    conn.executescript(sql)
+                    conn.commit()
+                    conn.close()
+                    was = {"m": share_dump(material), "t": share_dump(threshold)}
+                    steps.append(json.dumps({"what": "sql", "file": file, "sql": sql}, ensure_ascii=False))
+
+                def typed(kind):
+                    return rnd.choice({"int": ["12", " 7 ", "3.9", "abc", "", 15, "-4", "１２", "1e3", "nan", "inf", None] + (["1e30"] * 3 if rnd.random() < 0.3 else []),
+                                       "real": ["1.5", "2", "x", "", 0.25, "nan", "1_000", "-0.5"]}.get(kind, ["", "あ", " a ", "x'y", 3, True, None, "2026-01-02 00:00:00", "ボード"]))
+
+                def good(kind):
+                    return rnd.choice({"int": ["12", 7, "850"], "real": ["1.5", 2]}.get(kind, ["", "あ", "ボード"]))
+
+                step("browse", table="", query="")
+                names = ours + list(import_specs.THRESHOLD_TABLES) + ["Form状態管理", "よその表", "持ってきた", "型なし", "無い表", "パレット入出庫履歴"]
+                if i == 4:
+                    other("INSERT INTO よその表 WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 230) SELECT CASE WHEN x % 7 = 0 THEN 'z' || x WHEN x % 5 = 0 THEN CAST(x AS TEXT) ELSE x END, NULL FROM n")
+                    step("browse", table="よその表", sort="a", sort_dir="desc")
+                for n in range(26):
+                    table = rnd.choice(names)
+                    kind = rnd.choice(["browse", "save", "save", "save", "add", "add", "add", "delete", "delete", "create", "rebuild", "column", "column", "drop", "rules", "odd"])
+                    if kind in ("browse", "save", "delete", "add"):
+                        look = {}
+                        if kind == "browse":
+                            look = {"query": rnd.choice(["", "", " a ", "1", "%", "ボード", "無い字"]), "sort": rnd.choice(["", "幅", "丈", "コード", "備考", "ボード幅", "数", "混ざり", "無い列"]),
+                                    "sort_dir": rnd.choice(["asc", "desc", "x"]), "dupes": rnd.random() < 0.3}
+                            if rnd.random() < 0.3:
+                                table = config.TBL_PALLET_MASTER
+                        step("browse", table=table, **look)
+                    view = pages.get(table)
+                    rows = [dict(r) for r in view.page.rows] if view and view.page.rows else []
+                    cols = [c for c in view.columns] if view else []
+                    row = rnd.choice(rows) if rows else {mc.ROW_KEY: rnd.choice([1, 99])}
+                    key = row[mc.ROW_KEY]
+                    seen = None if rnd.random() < 0.15 else {k: v for k, v in row.items()}
+                    if seen and rnd.random() < 0.12:
+                        seen[rnd.choice(list(seen))] = "ちがう"
+                    stop = rnd.random() < 0.08 and table in was["m"] and kind in ("save", "add", "delete")
+                    if stop:
+                        act = {"save": "UPDATE", "add": "INSERT", "delete": "DELETE"}[kind]
+                        other(f"CREATE TRIGGER x1 BEFORE {act} ON {q(table)} BEGIN SELECT RAISE(ABORT, '途中で切れた'); END;")
+                    if kind == "save":
+                        free = [c for c in cols if not c.locked_edit] if rnd.random() < 0.8 else cols
+                        picks = rnd.sample(free, min(len(free), rnd.randint(0, 3)))
+                        values = {c.name: (good if rnd.random() < 0.7 else typed)(c.kind) for c in picks}
+                        if rnd.random() < 0.1:
+                            values["無い列"] = "x"
+                        if rnd.random() < 0.15:       # 触らせない列も全部、いまの値のまま送る古い画面
+                            values |= {c.name: row.get(c.name) if row.get(c.name) is not None else "" for c in cols if c.locked_edit}
+                        step("save", table=table, key=rnd.choice([key, str(key)]), values=values, seen=seen)
+                        if rnd.random() < 0.3:        # 同じ物を2回送る
+                            step("save", table=table, key=key, values=values, seen=seen)
+                    elif kind == "add":
+                        bad = rnd.random() < 0.3
+                        values = {c.name: (typed if bad else good)(c.kind) for c in cols if c.required or rnd.random() < 0.6}
+                        step("add", table=table, values=values)
+                    elif kind == "delete":
+                        step("delete", table=table, key=key, seen=seen)
+                        if rnd.random() < 0.3:
+                            step("delete", table=table, key=key, seen=seen)
+                    elif kind == "create":
+                        lack = [t for t in sorted(ms.creatable_tables()) if t not in was["m"] and t not in was["t"]]
+                        table = rnd.choice(lack) if lack and rnd.random() < 0.7 else rnd.choice(sorted(ms.creatable_tables())) if rnd.random() < 0.5 else table
+                        step("create", table=table)
+                        if rnd.random() < 0.3:
+                            step("create", table=table)
+                    elif kind == "rebuild":
+                        odd = [t for t in was["m"] if "名前違い" in was["m"][t]["ddl"] and "_旧_" not in t]
+                        if odd and rnd.random() < 0.6:
+                            table = odd[0]
+                            step("browse", table=table)
+                            step("add", table=table, values={})
+                        step("rebuild", table=table)
+                    elif kind == "column":
+                        if rnd.random() < 0.15 and table in was["m"]:
+                            other(f"CREATE TRIGGER IF NOT EXISTS x1 BEFORE UPDATE ON {q(table)} BEGIN SELECT RAISE(ABORT, '途中で切れた'); END;")
+                            stop = True
+                        name = rnd.choice(["足した列", "足した列2", " 予備 ", "Code", "code", "", "a.b", "x[y]\n", "rowid", "__行", "長" * 41, None, "備考"])
+                        step("column", table=table, name=name, kind=rnd.choice(["text", "int", "real", "", "blob", None]), initial=rnd.choice(["", "", "5", "1.5", "abc", None, 3, "1e30"]))
+                        step("browse", table=table)
+                    elif kind == "drop":
+                        table = rnd.choice([table, "よその表", "持ってきた", "型なし", ""])
+                        admin["now"] = rnd.random() < 0.85
+                        step("drop", table=table, confirm=rnd.choice([table, table, f" {table} ", "違う"]))
+                        admin["now"] = True
+                    elif kind == "rules":
+                        if rnd.random() < 0.3 and ks.TABLE in was["m"]:
+                            other(f"CREATE TRIGGER IF NOT EXISTS x1 BEFORE {rnd.choice(['UPDATE', 'INSERT'])} ON {q(ks.TABLE)} BEGIN SELECT RAISE(ABORT, '途中で切れた'); END;")
+                            stop = True
+                        step("rules")
+                        if rnd.random() < 0.4:
+                            step("rules")
+                    elif kind == "odd":
+                        if rnd.random() < 0.5:
+                            why["now"] = "直せません(試験)"
+                            for what in ("save", "delete"):
+                                step(what, table=table, key=1, values={"備考": "x"}, seen=None)
+                            step("create", table=table)
+                            why["now"] = None
+                        else:
+                            gone = rnd.choice(["material", "threshold"])
+                            keep, there[gone] = there[gone], None
+                            step("browse", table=rnd.choice([table, "PalletDakeThreshold"]))
+                            for t in (table, rnd.choice(list(import_specs.THRESHOLD_TABLES))):
+                                step("add", table=t, values={"備考": "x"})
+                                step("create", table=t)
+                                step("rebuild", table=t)
+                                step("column", table=t, name="a", kind="text", initial="")
+                            there[gone] = keep
+                    if stop:
+                        other("DROP TRIGGER IF EXISTS x1;")
+            sets.append({"first": first, "steps": steps})
+    local.close()
+    text = json.dumps({"base": base, "shared": [json.dumps(d, ensure_ascii=False) for d in shared], "sets": sets}, ensure_ascii=False).replace(customer, "取引先A")
+    return json.loads(text)
+
+
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
     "土2_取り込み元.json": golden_sources,
@@ -2302,6 +2614,7 @@ GOLDENS = {
     "業6_適合範囲.json": golden_fit_ranges,
     "業6_適合設定.json": golden_fit_setting,
     "業3_予定ロット.json": golden_lot_plans,
+    "業1_マスタ管理.json": golden_master,
 }
 
 

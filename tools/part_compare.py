@@ -55,6 +55,8 @@ def steps_for(part: str) -> list[tuple[str, str, str | None, str | None]]:
         return steps_plans()
     if part == "業6":
         return steps_fit()
+    if part == "業1":
+        return steps_master()
     raise SystemExit(f"知らない区切り: {part}")
 
 
@@ -317,6 +319,98 @@ def steps_fit() -> list:
     return out
 
 
+# ------------------------------------------------------------------ 業1 マスタ管理
+def make_master_share(folder: Path) -> None:
+    """業6 の共有に、型のある表・列名の違う表・よその表・持ってきた表・前の版の看板置き場を足す。"""
+    make_fit_share(folder)
+    conn = sqlite3.connect(str(folder / "梱包資材マスタ.sqlite3"))
+    conn.executescript("""
+        DROP TABLE IF EXISTS BoardMaster; DROP TABLE IF EXISTS 外注条件明細; DROP TABLE IF EXISTS 看板置き場;
+        CREATE TABLE BoardMaster (管理番号 INTEGER PRIMARY KEY, ボード幅 INTEGER, ボード丈 INTEGER, ボードタイプ TEXT, データラベル TEXT);
+        INSERT INTO BoardMaster VALUES (1, 900, 1800, 'ハードボード', 'lblItem1'), (2, 1200, 2400, 'IKボード', ''), (3, 1000, 2000, 'IKボード', NULL);
+        CREATE TABLE 外注条件明細 (名前違い TEXT); INSERT INTO 外注条件明細 VALUES ('大事');
+        CREATE TABLE 看板置き場 (ID, 看板 TEXT, 資材の注記 TEXT, 置き場 TEXT, 有効 INTEGER, 並び順 INTEGER, 備考 TEXT, 更新日時 TEXT);
+        INSERT INTO 看板置き場 VALUES (NULL, '看板_L1', '', 'lblItem1,lblItem2,lblItem3,lblItem30,lblItem31', 1, 1, '', '');
+        CREATE TABLE よその表 (a, b); INSERT INTO よその表 VALUES (1, '10'), (2, '9'), (3, 'x');
+        CREATE TABLE ツールで足した表 (表 TEXT PRIMARY KEY, 元 TEXT); INSERT INTO ツールで足した表 VALUES ('持ってきた', '');
+        CREATE TABLE 持ってきた (番号, 名前); INSERT INTO 持ってきた VALUES (1, 'あ'), (2, 'い');
+        UPDATE PalletMaster SET コード = 'P-1' WHERE コード = 'P-2';
+    """)
+    conn.commit()
+    conn.close()
+
+
+def master_elsewhere(sql: str):
+    """ほかの端末が梱包資材マスタを直した・途中で切れるまね。"""
+    def work(local: Path) -> None:
+        conn = sqlite3.connect(str(share_of(local)), timeout=30)
+        conn.executescript(sql)
+        conn.commit()
+        conn.close()
+    return work
+
+
+def steps_master() -> list:
+    from urllib.parse import quote
+    js, out = "application/json", []
+
+    def post(path, **body):
+        out.append(("POST", f"/api/master/{path}", json.dumps(body, ensure_ascii=False), js))
+
+    def look(**args):
+        out.append(("GET", "/api/master/browse?" + "&".join(f"{k}={quote(str(v))}" for k, v in args.items()), None, None))
+
+    def other(sql):
+        out.append(("CALL", master_elsewhere(sql), None, None))
+    board = {"管理番号": 1, "ボード幅": 900, "ボード丈": 1800, "ボードタイプ": "ハードボード", "データラベル": "lblItem1"}
+    look()
+    for args in ({"table": "PalletMaster", "dup": 1}, {"table": "PalletMaster", "sort": "幅", "sort_dir": "desc"}, {"table": "PalletDakeThreshold"}, {"table": "よその表", "sort": "b"},
+                 {"table": "BoardMaster", "q": "IK"}, {"table": "看板置き場"}, {"table": "持ってきた"}, {"table": "外注条件明細"}, {"table": "外注条件"}, {"table": "無い"}):
+        look(**args)
+    out.append(("GET", "/api/master/access?table=BoardMaster", None, None))
+    post("row/save", table="BoardMaster", key=1, values={"ボード幅": "950"}, was=board)            # 認証なし
+    out.append(("POST", "/api/settings/admin-auth", json.dumps({"password": "@ADMIN@"}), js))
+    out.append(("GET", "/api/master/access?table=BoardMaster", None, None))
+    post("row/save", table="BoardMaster", key=1, values={"ボード幅": "950"}, was=board)
+    post("row/save", table="BoardMaster", key=1, values={"ボード幅": "950"}, was=board)            # 同じ物を2回送る
+    other("UPDATE BoardMaster SET ボード丈 = 2500 WHERE 管理番号 = 2")
+    post("row/save", table="BoardMaster", key=2, values={"ボード幅": "1"}, was={"ボード丈": 2400})    # ほかの端末が直した
+    other("CREATE TRIGGER x BEFORE UPDATE ON BoardMaster BEGIN SELECT RAISE(ABORT, '途中で切れた'); END;")
+    post("row/save", table="BoardMaster", key=3, values={"ボード幅": "1", "データラベル": "a"}, was={"ボード丈": 2000})
+    other("DROP TRIGGER x")
+    post("row/save", table="BoardMaster", key=3, values={"ボード幅": "abc"})
+    post("row/add", table="BoardMaster", values={"ボード幅": "1100", "ボード丈": "2100", "ボードタイプ": "IKボード"}, q="IK", sort="ボード幅")
+    post("row/delete", table="BoardMaster", key=3, was={"ボード丈": 2000})
+    post("row/delete", table="BoardMaster", key=3, was={"ボード丈": 2000})
+    post("row/save", table="PalletMaster", key=1, values={"幅": "1", "在庫数": "3"})
+    post("row/save", table="PalletMaster", key=1, values={"在庫数": "3", "備考": "直した"})
+    post("row/add", table="PalletMaster", values={"幅": "1100", "丈": "1100", "コード": "P-9", "単位": "台"})
+    post("row/add", table="PalletDakeThreshold", values={"備考": "x"})
+    post("row/save", table="PalletSymbolMaster", key=1, values={"備考": "直した"})
+    post("row/add", table="看板置き場", values={"看板": "看板_L1", "置き場": "lblItem9"})
+    post("row/delete", table="プロテック条件", key=1)
+    post("row/save", table="持ってきた", key=1, values={"番号": "20", "名前": ""}, was={"番号": 1, "名前": "あ"})
+    post("table/create", table="外注条件")
+    post("table/create", table="外注条件")
+    post("table/create", table="PalletMaster")
+    post("table/rebuild", table="外注条件明細")
+    post("table/rebuild", table="外注条件明細")
+    post("column/add", table="BoardMaster", name="予備", kind="int", initial="5")
+    post("column/add", table="BoardMaster", name="予備", kind="int", initial="5")
+    post("column/add", table="BoardMaster", name="a[b", kind="text", initial="")
+    post("row/save", table="BoardMaster", key=1, values={"予備": "8"})
+    post("table/drop", table="よその表", confirm="違う")
+    post("table/drop", table="よその表", confirm="よその表")
+    post("table/drop", table="BoardMaster", confirm="BoardMaster")
+    post("table/drop", table="持ってきた", confirm="持ってきた")
+    other("DROP TABLE プロテック条件; UPDATE 看板置き場 SET ID = NULL WHERE rowid = 2")
+    out += [("POST", "/api/settings/import", '{"target": "master"}', js), ("JOB", "/api/jobs", None, None)]
+    look(table="プロテック条件")
+    look(table="看板置き場")
+    look(table="BoardMaster")
+    return out
+
+
 # ------------------------------------------------------------------ 業2 取り込み
 def write_source(path: Path, tables: dict) -> None:
     """見本(`rust_golden.import_files`)の表を1つのファイルに書く。"""
@@ -372,7 +466,8 @@ def steps_import() -> list:
 
 def tables_for(part: str) -> list[str]:
     return {"業10": ["メモシート", "メモセル"], "業9": [], "業8": ["資材パレット注文管理", "発注コメント", "発注コメント既読", "発注コメント閲覧", "切断依頼", "切断依頼状態"],
-            "業2": ["*"], "業6": ["PalletMaster", "PalletHabaThreshold", "PalletDakeThreshold", "PalletSymbolMaster", "PalletIndustryMaster", "パレット限定条件"], "業3": ["予定ロット", "予定ロット確認"]}[part]
+            "業2": ["*"], "業6": ["PalletMaster", "PalletHabaThreshold", "PalletDakeThreshold", "PalletSymbolMaster", "PalletIndustryMaster", "パレット限定条件"], "業3": ["予定ロット", "予定ロット確認"],
+            "業1": ["BoardMaster", "PalletMaster", "プロテック条件", "看板置き場", "パレット限定条件", "外注条件", "外注条件明細", "PalletSymbolMaster"]}[part]
 
 
 _SPEC_LOCK = threading.Lock()
@@ -393,8 +488,8 @@ def prepare(part: str, local: Path) -> dict:
         conn.commit()
         conn.close()
         return {"auto_import_on_start": True, "master_db_dir": str(local / "share"), "nippou_db_dir": str(local / "nippou"), "export_dir": str(local / "out")}
-    if part == "業6":
-        make_fit_share(local / "share")
+    if part in ("業6", "業1"):
+        (make_fit_share if part == "業6" else make_master_share)(local / "share")
         return {"auto_import_on_start": True, "master_db_dir": str(local / "share"), "threshold_db_dir": str(local / "share"), "export_dir": str(local / "out")}
     if part == "業8":
         make_share(local / "share")
@@ -451,6 +546,7 @@ def mask(text: str, local: Path, url: str = "") -> str:
     if url:
         text = text.replace(url.rstrip("/"), "<URL>")
     text = MGR.sub(r"\1<番号>", text)
+    text = re.sub(r"(_旧_|_\\u65e7_)\d{14}(?!\d)", r"\1<日時>", text)          # 作り直した表の控えの名前
     text = re.sub(r"dataEpoch: \d+", "dataEpoch: <回数>", text)
     return CLOCK.sub("<日時>", IDS.sub("<ID>", STAMP.sub("<日時>", text)))
 
@@ -492,7 +588,7 @@ def run(exe: Path, part: str, python: bool) -> dict:
             if method == "CALL":
                 path(local)
                 continue
-            if part == "業6" and body:
+            if part in ("業6", "業1") and body:
                 body = body.replace("@PLAN@", plan_id).replace("@ADMIN@", env["PACKAGING_TOOL_ADMIN_PASSWORD"])
             path, body = numbers(path, local), numbers(body, local)
             if method == "SET":                       # 取得先を変える(業9)
@@ -520,7 +616,7 @@ def run(exe: Path, part: str, python: bool) -> dict:
                 status, text = send(ready["url"], method, path, body, ctype)
             if part == "業6" and path.endswith("/plan") and status == 200:
                 plan_id = json.loads(text)["plan"]["id"]
-            if part in ("業8", "業2", "業3"):            # 裏の仕事と次の要求の順で結果が変わらないように
+            if part in ("業8", "業2", "業3", "業1"):      # 裏の仕事と次の要求の順で結果が変わらないように
                 settle(local, sent=False)
             text = mask(FETCHED.sub('"fetched_at":"<時刻>"', text), local, ready["url"])
             text = re.sub(r'"elapsed_sec":[0-9.]+', '"elapsed_sec":<秒>', text)
@@ -553,15 +649,19 @@ def run(exe: Path, part: str, python: bool) -> dict:
             db[f"共有.{k}"] = [r[1:] for r in v]
         # 手元の番号は、裏の取り込みが何回走ったかで動くので外す(共有の番号と並びは見る)
         db["予定ロット"] = [r[1:] for r in db["予定ロット"]]
-    if part == "業6":                               # 閾値マスタと梱包資材マスタの全部の表・控えの数
+    if part in ("業6", "業1"):                       # 閾値マスタと梱包資材マスタの全部の表・控えの数
         for name in ("PalletThresholdMaster", share_of(local).stem):
             path = local / "share" / f"{name}.sqlite3"
             conn = sqlite3.connect(str(path))
             names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
             conn.close()
-            db.update({f"共有.{k}": [[mask(v, local) if isinstance(v, str) else v for v in r] for r in rows] for k, rows in dump(path, names).items()})
+            db.update({f"共有.{mask(k, local)}": [[mask(v, local) if isinstance(v, str) else v for v in r] for r in rows] for k, rows in dump(path, names).items()})
         # 控えの名前は秒まで。同じ秒に2回写すと1つになるので、数ではなく種類を比べる
-        db["控え"] = sorted({re.sub(r"\d{8}_\d{6}", "<日時>", p.name) for p in (local / "backup").rglob("*パレット適合設定*")})
+        db["控え"] = sorted({re.sub(r"\d{8}_\d{6}", "<日時>", p.name) for p in (local / "backup").rglob("*パレット適合設定*" if part == "業6" else "*")})
+        if part == "業1":                            # 手元の番号は、裏の取り込みが何回走ったかで動く
+            for k in tables:
+                db[k] = [r[1:] for r in db[k]]
+            db["取り込み診断"] = [mask(x[9:], local) for p in sorted((local / "logs").rglob("*取り込み診断*")) for x in p.read_text(encoding="utf-8").splitlines() if "表を消した" in x]
     if part == "業8":                               # 共有の表ぜんぶと、書き出した CSV
         conn = sqlite3.connect(str(share_of(local)))
         names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
@@ -570,7 +670,7 @@ def run(exe: Path, part: str, python: bool) -> dict:
         db["csv"] = [mask(p.read_bytes().decode("utf-8"), local) for p in sorted((local / "out").rglob("*.csv"))]
     return {"answers": answers, "db": db, "errors": [x for x in logs.splitlines() if "| ERROR |" in x or "Traceback" in x],
             "trail": [mask(x, local)[:220] for x in (logs + "\n" + shell_log(local)).splitlines() if re.search("取り込み直し|反映|送れ|頼まれた|WARNING", x)][-40:],
-            "gate_lines": logs.count("Rust が答えます"), "asked": shell_log(local).count("頼まれた仕事を済ませました: " + {"業3": "plan_", "業6": "fit_"}.get(part, "import")), "top": top}
+            "gate_lines": logs.count("Rust が答えます"), "asked": shell_log(local).count("頼まれた仕事を済ませました: " + {"業3": "plan_", "業6": "fit_", "業1": "master_"}.get(part, "import")), "top": top}
 
 
 def once(lines: list[str], table: str) -> list[str]:
@@ -632,7 +732,7 @@ def main(argv=None) -> int:
         for line in side.get("errors", [])[:5]:
             bad += 1
             print(f"[NG] {name} の側でエラーの記録: {line[:300]}")
-    if args.part in ("業2", "業3", "業6"):                 # 道は Python が受け、表を書き換える仕事を外枠に頼む
+    if args.part in ("業2", "業3", "業6", "業1"):                 # 道は Python が受け、表を書き換える仕事を外枠に頼む
         rs["gate_lines"], py["gate_lines"] = rs["asked"], py["asked"]
         said = [[re.sub(r"^.*?\| ERROR \| (\[\w+\] )?(<[^>]+> )?", "", x).split("エラー")[0] for x in s["errors"] if "| ERROR |" in x] for s in (rs, py)]
         bad += said[0] != said[1]

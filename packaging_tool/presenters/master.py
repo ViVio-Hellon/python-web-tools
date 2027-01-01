@@ -55,6 +55,10 @@ def browse(conn: sqlite3.Connection, *, table: str = "", query: str = "",
     直したあとも同じものを返す(設計.md §1)。「保存しました」だけを
     返すと、**本当に入ったかどうか**を画面が別に確かめに行くことになる。
     """
+    from .. import master_common
+    if path is None and master_common._asking():
+        return _browse_by_shell(conn, table=table, query=query, sort=sort, sort_dir=sort_dir,
+                                message=message, dupes=dupes)
     view = frame(conn)
     view.message = message
     found = path or data_sync.find_material_db()
@@ -101,6 +105,26 @@ def browse(conn: sqlite3.Connection, *, table: str = "", query: str = "",
             # sqlite3 はテキストエディタで直せない。列名を直す他の
             # 手段が無い前提で、ここから作り直せることを画面に伝える
             view.page.rebuildable = True
+    return view
+
+
+def _browse_by_shell(conn: sqlite3.Connection, *, query: str, message: str, **asked: Any) -> MasterViewModel:
+    """外枠(Rust)が共有を読んだ答えから組み立てる(docs/Rust移行台帳.md の業1)。直せるかはこちらで見る"""
+    from .. import shell_events
+    got = shell_events.ask("master_browse", conn=conn, query=query or "", **asked,
+                           material=str(data_sync.find_material_db() or ""),
+                           threshold=str(data_sync.find_threshold_db() or ""), dir=str(config.master_db_dir()),
+                           material_name=config.MATERIAL_DB_NAME, kanban_name=config.KANBAN_DB_NAME,
+                           threshold_name=config.THRESHOLD_DB_NAME)
+    view = frame(conn)
+    view.message, view.loaded, view.query = message, True, query or ""
+    view.source, view.source_note, view.source_why = got["source"], got["source_note"], got["source_why"]
+    view.tables = [master_admin.TableInfo(**t) for t in got["tables"]]
+    view.table = got["table"]
+    view.page = master_admin.Page(**got["page"])
+    view.columns = [master_admin.Column(**c) for c in got["columns"]]
+    if view.table:
+        view.can_edit, view.edit_why = master_admin.can_edit(conn, view.table)
     return view
 
 

@@ -50,6 +50,8 @@ pub mod lot_plans;
 // 業6 パレット選定の別枠(適合範囲の計算)
 pub mod pallet_fit;
 pub mod fit_setting;
+// 業1 マスタ管理(見る・直す・表と列)と、発火条件の表を共有に用意する所
+pub mod master_admin;
 pub mod cut_requests;
 pub mod order_export;
 pub mod stock_reserve;

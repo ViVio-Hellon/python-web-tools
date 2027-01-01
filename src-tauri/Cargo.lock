@@ -2595,7 +2595,7 @@ dependencies = [
 
 [[package]]
 name = "packaging-tool-desktop"
-version = "4.10.7"
+version = "4.10.8"
 dependencies = [
  "pt-core",
  "serde",
