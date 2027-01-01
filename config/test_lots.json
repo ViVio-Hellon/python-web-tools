@@ -1,0 +1,30 @@
+{
+ "base": {"spec": "1P0001", "customer": "テスト商事", "ex": "", "material": "A5052", "temper": "H32", "yoto": "K100", "thickness": 3.0, "width": 1000.0, "length": 2000.0, "order_thickness": 3.0, "course": "HOT PSW KEN"},
+ "fields": [
+  ["spec", "包装仕様NO"],
+  ["customer", "取引先名称"],
+  ["ex", "EX_輸出区分"],
+  ["material", "製造材質"],
+  ["temper", "製造調質"],
+  ["yoto", "用途コード"],
+  ["thickness", "製造板厚"],
+  ["width", "製造板幅"],
+  ["length", "製造板丈"],
+  ["order_thickness", "オーダー板厚"],
+  ["course", "設計_設備コース"]
+ ],
+ "numbers": ["length", "order_thickness", "thickness", "width"],
+ "expect_label": {"": "モードなし", "1p0113": "1P0113 裸梱包", "protec": "プロテック", "1p1185": "1P1185 パレット限定", "ex": "EX", "shared": "上下共用", "shared_ex": "上下共用(EX)"},
+ "presets": [
+  {"key": "normal", "label": "普通(比べる基準)", "expect": "", "note": "どの特殊モードにも入らない", "values": {}},
+  {"key": "bare", "label": "1P0113 裸梱包(包装仕様NO)", "expect": "1p0113", "note": "受注の包装仕様NOが 1P0113", "values": {"spec": "1P0113", "width": 1000.0, "length": 1800.0}},
+  {"key": "protec_1216", "label": "プロテック 1P1216", "expect": "protec", "note": "プロテック条件(包装仕様NOだけ)", "values": {"spec": "1P1216", "customer": "ｺｰﾐ金属"}},
+  {"key": "protec_1125_in", "label": "プロテック 1P1125(ｵｰﾀﾞｰ厚 10 = 範囲内)", "expect": "protec", "note": "プロテック条件 ｵｰﾀﾞｰ厚 3〜15", "values": {"spec": "1P1125", "thickness": 10.0, "order_thickness": 10.0}},
+  {"key": "protec_1125_out", "label": "1P1125(ｵｰﾀﾞｰ厚 35 = 範囲外)", "expect": "", "note": "プロテック条件の厚の範囲外なので入らない", "values": {"spec": "1P1125", "thickness": 35.0, "order_thickness": 35.0}},
+  {"key": "limit_1185", "label": "1P1185 パレット限定", "expect": "1p1185", "note": "パレット限定条件(ﾅﾒｶﾜｱﾙﾐ・製造 1242〜1249)", "values": {"spec": "1P1185", "customer": "ﾅﾒｶﾜｱﾙﾐ", "thickness": 40.0, "order_thickness": 40.0, "width": 1247.0, "length": 1247.0}},
+  {"key": "ex", "label": "EX(輸出)", "expect": "ex", "note": "受注の EX_輸出区分 が入っている", "values": {"ex": "EX"}},
+  {"key": "shared", "label": "上下共用(板厚 1mm 以下)", "expect": "shared", "note": "梱包保護材の「上蓋」の行(板厚1mm以下 など)", "values": {"thickness": 0.8, "order_thickness": 0.8, "width": 1250.0, "length": 2500.0}},
+  {"key": "outsource_52s", "label": "外注条件 52S裸 → 1P0113", "expect": "1p0113", "note": "外注条件「外注梱包_52S裸」(H197・厚100以上・GFS)", "values": {"spec": "", "material": "F52S", "temper": "R", "yoto": "H197", "thickness": 100.0, "order_thickness": 100.0, "width": 1544.0, "length": 1544.0, "course": "HOT PSW GFS KEN"}},
+  {"key": "outsource_75s", "label": "外注条件 75S系 → 1P0122(モードなし)", "expect": "", "note": "外注条件「外注梱包_75S系」。1P0122 はパレットで組む", "values": {"spec": "1P0001", "material": "A7075S", "temper": "T6511", "yoto": "K434", "thickness": 6.75, "order_thickness": 6.75, "course": "HOT PSW GFS KEN"}}
+ ]
+}

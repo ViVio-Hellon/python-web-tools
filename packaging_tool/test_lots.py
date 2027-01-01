@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from . import app_config
 from .logging_utils import get_logger
 
 log = get_logger("test_lots")
@@ -27,19 +28,13 @@ PREFIX = "TST"
 MAX_LOTS = 50
 _LOT_RE = re.compile(rf"^{PREFIX}\d{{4}}$")
 
+# 種類・欄・土台の値は `config/test_lots.json`(外枠の Rust も同じ物を読む)。
+# 土台は**どの特殊モードにも当たらない値**にする(1219×2438 は梱包保護材の「上蓋」に当たって上下共用になる)
+_DATA = json.loads((app_config.APP_ROOT / "config" / "test_lots.json").read_text(encoding="utf-8"))
 # 画面で打てる欄(キー → 見出し)。数の欄は `NUMBER_FIELDS`
-FIELDS: tuple[tuple[str, str], ...] = (
-    ("spec", "包装仕様NO"), ("customer", "取引先名称"), ("ex", "EX_輸出区分"),
-    ("material", "製造材質"), ("temper", "製造調質"), ("yoto", "用途コード"),
-    ("thickness", "製造板厚"), ("width", "製造板幅"), ("length", "製造板丈"),
-    ("order_thickness", "オーダー板厚"), ("course", "設計_設備コース"),
-)
-NUMBER_FIELDS = frozenset({"thickness", "width", "length", "order_thickness"})
-
-# 土台の値。**どの特殊モードにも当たらない値**にする(1219×2438 は梱包保護材の「上蓋」に当たって上下共用になる)
-_BASE = {"spec": "1P0001", "customer": "テスト商事", "ex": "", "material": "A5052", "temper": "H32",
-         "yoto": "K100", "thickness": 3.0, "width": 1000.0, "length": 2000.0, "order_thickness": 3.0,
-         "course": "HOT PSW KEN"}
+FIELDS: tuple[tuple[str, str], ...] = tuple((k, label) for k, label in _DATA["fields"])
+NUMBER_FIELDS = frozenset(_DATA["numbers"])
+_BASE: dict = _DATA["base"]
 
 
 @dataclass(frozen=True)
@@ -52,32 +47,9 @@ class Preset:
 
 
 # 帯の種類 → 画面の言葉
-EXPECT_LABEL = {"": "モードなし", "1p0113": "1P0113 裸梱包", "protec": "プロテック", "1p1185": "1P1185 パレット限定",
-                "ex": "EX", "shared": "上下共用", "shared_ex": "上下共用(EX)"}
+EXPECT_LABEL: dict[str, str] = _DATA["expect_label"]
 
-PRESETS: tuple[Preset, ...] = (
-    Preset("normal", "普通(比べる基準)", "", "どの特殊モードにも入らない", {}),
-    Preset("bare", "1P0113 裸梱包(包装仕様NO)", "1p0113", "受注の包装仕様NOが 1P0113",
-           {"spec": "1P0113", "width": 1000.0, "length": 1800.0}),
-    Preset("protec_1216", "プロテック 1P1216", "protec", "プロテック条件(包装仕様NOだけ)",
-           {"spec": "1P1216", "customer": "ｺｰﾐ金属"}),
-    Preset("protec_1125_in", "プロテック 1P1125(ｵｰﾀﾞｰ厚 10 = 範囲内)", "protec", "プロテック条件 ｵｰﾀﾞｰ厚 3〜15",
-           {"spec": "1P1125", "thickness": 10.0, "order_thickness": 10.0}),
-    Preset("protec_1125_out", "1P1125(ｵｰﾀﾞｰ厚 35 = 範囲外)", "", "プロテック条件の厚の範囲外なので入らない",
-           {"spec": "1P1125", "thickness": 35.0, "order_thickness": 35.0}),
-    Preset("limit_1185", "1P1185 パレット限定", "1p1185", "パレット限定条件(ﾅﾒｶﾜｱﾙﾐ・製造 1242〜1249)",
-           {"spec": "1P1185", "customer": "ﾅﾒｶﾜｱﾙﾐ", "thickness": 40.0, "order_thickness": 40.0,
-            "width": 1247.0, "length": 1247.0}),
-    Preset("ex", "EX(輸出)", "ex", "受注の EX_輸出区分 が入っている", {"ex": "EX"}),
-    Preset("shared", "上下共用(板厚 1mm 以下)", "shared", "梱包保護材の「上蓋」の行(板厚1mm以下 など)",
-           {"thickness": 0.8, "order_thickness": 0.8, "width": 1250.0, "length": 2500.0}),
-    Preset("outsource_52s", "外注条件 52S裸 → 1P0113", "1p0113", "外注条件「外注梱包_52S裸」(H197・厚100以上・GFS)",
-           {"spec": "", "material": "F52S", "temper": "R", "yoto": "H197", "thickness": 100.0,
-            "order_thickness": 100.0, "width": 1544.0, "length": 1544.0, "course": "HOT PSW GFS KEN"}),
-    Preset("outsource_75s", "外注条件 75S系 → 1P0122(モードなし)", "", "外注条件「外注梱包_75S系」。1P0122 はパレットで組む",
-           {"spec": "1P0001", "material": "A7075S", "temper": "T6511", "yoto": "K434", "thickness": 6.75,
-            "order_thickness": 6.75, "course": "HOT PSW GFS KEN"}),
-)
+PRESETS: tuple[Preset, ...] = tuple(Preset(**p) for p in _DATA["presets"])
 BY_KEY = {p.key: p for p in PRESETS}
 
 

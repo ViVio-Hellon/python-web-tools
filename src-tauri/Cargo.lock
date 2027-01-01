@@ -2937,12 +2937,14 @@ dependencies = [
 name = "pt-app"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "chrono",
  "minijinja",
  "minijinja-contrib",
  "pt-biz",
  "rusqlite",
  "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]

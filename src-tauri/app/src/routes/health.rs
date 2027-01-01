@@ -68,11 +68,15 @@ fn health(c: &Ctx) -> J {
     let screen = c.req.header(HEADER);
     let (known, beat) = (!screen.is_empty(), c.req.arg("beat").as_deref() == Some("1"));
     let revs = &app.hub.revs;
+    if live.ready && beat {
+        // 心拍のついでに、送れていない発注・受払・印を送り直す
+        app.hub.world.retry_unsent();
+    }
     let only = |on: bool, v: &dyn Fn() -> J| if on { v() } else { J::Null };
     json!({
         "app_id": conf.app_id, "display_name": conf.display_name, "version": conf.version, "app_root": conf.root.display().to_string(), "mode": live.mode, "port": conf.port, "pid": std::process::id(),
         "ready": live.ready, "stage": live.stage, "stage_key": live.stage_key, "startup_error": live.startup_error, "uptime_sec": (app.started.elapsed().as_secs_f64() * 10.0).round() / 10.0,
-        "screen_ok": app.screens.is_active(screen), "modes": only(known && live.ready, &|| json!(c.grant().allowed_modes())), "unsaved": only(known, &|| json!({})), "busy": [],
+        "screen_ok": app.screens.is_active(screen), "modes": only(known && live.ready, &|| json!(c.grant().allowed_modes())), "unsaved": only(known, &|| app.unsaved()), "busy": app.hub.world.sync.works.snapshot(),
         "auth": only(known, &|| json!({"admin": revs.admin.load(Ordering::SeqCst), "epoch": revs.auth.load(Ordering::SeqCst)})), "data_epoch": only(known, &|| json!(revs.data.load(Ordering::SeqCst))),
         "lot_plans_unseen": only(known && beat && live.ready, &|| json!(c.unseen_plans())), "lot_plans_rev": only(known, &|| json!(revs.table("予定ロット"))), "stop_request": J::Null, "notes": [], "job": J::Null,
     })

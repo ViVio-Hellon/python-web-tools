@@ -7,6 +7,7 @@ use pt_biz::{cut_requests, log, pyjson, writeback};
 use serde_json::{json, Map, Value as J};
 
 use super::Answer;
+use crate::world::ACTION;
 use crate::frame::Ctx;
 use crate::sel::{self, outputs, view, Desk, Op};
 use crate::web::{to_int, Body, Reply};
@@ -365,7 +366,7 @@ fn send_cut(c: &Ctx) -> Answer {
         (built, lot_no, d.cut_summary())
     };
     let world = &c.app.hub.world;
-    world.catch_up(&c.conn, 5.0, false);
+    world.catch_up_or_go_on(ACTION, false, "切断依頼を送る前");
     let me = &c.app.hub.who.pc_name;
     let r = cut_requests::send(&c.conn, &built.to_send(), &lot_no, &summary, me, b.yes("replace"), b.yes("again"), &now_db_string(), &mut writeback::new_op_id)?;
     if !r.ok {

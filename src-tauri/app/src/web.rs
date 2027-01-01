@@ -69,6 +69,24 @@ pub fn truthy(v: &J) -> bool {
         J::Object(o) => !o.is_empty(),
     }
 }
+/// `float(値)`。数・真偽・数の字だけ
+pub fn to_float(v: Option<&J>) -> Option<f64> {
+    match v? {
+        J::Number(n) => n.as_f64(),
+        J::Bool(b) => Some(*b as i64 as f64),
+        J::String(s) => py_float(s),
+        _ => None,
+    }
+}
+/// `int(値)`。小数は切り捨て、小数の字は読まない
+pub fn as_int(v: Option<&J>) -> Option<i64> {
+    match v? {
+        J::Number(n) => n.as_i64().or_else(|| n.as_f64().filter(|f| f.is_finite()).map(|f| f.trunc() as i64)),
+        J::Bool(b) => Some(*b as i64),
+        J::String(s) => parse_int(s),
+        _ => None,
+    }
+}
 /// `int(文字)`。読めなければ None
 pub fn parse_int(text: &str) -> Option<i64> {
     let t = strip(text);

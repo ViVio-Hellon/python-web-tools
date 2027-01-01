@@ -146,6 +146,83 @@ impl Outcome {
     fn count(&self, table: &str) -> i64 {
         self.imported.iter().find(|x| x.0 == table).map_or(0, |x| x.1)
     }
+    pub fn has(&self, table: &str) -> bool {
+        self.imported.iter().any(|x| x.0 == table)
+    }
+    /// その表の件数を抜き取る
+    pub fn take(&mut self, table: &str) -> Option<i64> {
+        let at = self.imported.iter().position(|x| x.0 == table)?;
+        Some(self.imported.remove(at).1)
+    }
+    pub fn set(&mut self, table: &str, n: i64) {
+        put(&mut self.imported, table, n);
+    }
+    pub fn total(&self) -> i64 {
+        self.imported.iter().map(|x| x.1).sum()
+    }
+    pub fn ok(&self) -> bool {
+        self.errors.is_empty()
+    }
+    pub fn merge(&mut self, o: Outcome) {
+        o.imported.iter().for_each(|(k, n)| put(&mut self.imported, k, *n));
+        o.skipped.iter().for_each(|(k, n)| put(&mut self.skipped, k, *n));
+        self.errors.extend(o.errors);
+        self.notes.extend(o.notes);
+        self.warnings.extend(o.warnings);
+        self.missing_optional.extend(o.missing_optional);
+        self.unreadable.extend(o.unreadable);
+        self.parts.extend(o.parts);
+    }
+    /// 画面に出す文
+    pub fn summary(&self) -> String {
+        if self.imported.is_empty() && !self.errors.is_empty() {
+            return format!("取り込めませんでした:\n{}", self.errors.join("\n"));
+        }
+        let mut l = vec![format!("{}テーブル / 合計{}件を取り込みました。", self.imported.len(), self.total())];
+        for (t, n) in &self.imported {
+            let skip = self.skipped.iter().find(|x| x.0 == *t && x.1 != 0).map(|x| format!("({}件スキップ)", x.1)).unwrap_or_default();
+            l.push(format!("  {t}: {n}件{skip}"));
+        }
+        let mut block = |head: &str, list: &[String]| {
+            if !list.is_empty() {
+                l.push(String::new());
+                if !head.is_empty() {
+                    l.push(head.into());
+                }
+                l.extend(list.iter().map(|x| format!("  {x}")));
+            }
+        };
+        block("次のテーブルは取り込めませんでした:", &self.errors);
+        block("取り込みましたが、元のファイルに無い列は空のままです(取り込み元の変換で列が変わったのかもしれません):", &self.warnings);
+        if !self.missing_optional.is_empty() {
+            block("", &[format!("取り込み元に無かった表({}件、無くても動きます): {}", self.missing_optional.len(), self.missing_optional.join(", "))]);
+        }
+        block("", &self.notes);
+        l.join("\n")
+    }
+}
+
+/// 取り込む表の名前。`kind` は `tables`(ぜんぶ)・`kanban`・`threshold`・`lots`
+pub fn table_list(kind: &str) -> Vec<String> {
+    match &DATA[kind] {
+        J::Object(m) => m.keys().cloned().collect(),
+        v => strings(v).iter().map(|s| s.to_string()).collect(),
+    }
+}
+/// 仕掛台帳の表とファイル名
+pub fn lot_files() -> Vec<(String, String)> {
+    DATA["lot_files"].as_object().into_iter().flatten().map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string())).collect()
+}
+/// 重複を見分ける中身(列の名前・取り込むときと同じ直し方をした値)。`shared` は共有の列名で読む
+pub fn contents(table: &str, row: &Row, shared: bool, skip: &[&str], now: &str) -> Vec<(String, Value)> {
+    let cols = columns_of("tables", table);
+    if cols.is_empty() {
+        return row.as_dict().into_iter().filter(|(n, _)| !skip.contains(&n.as_str()) && n != crate::dedupe::ROW).collect();
+    }
+    cols.into_iter().filter(|c| !skip.contains(&c.col.as_str())).map(|c| {
+        let v = convert(&c.conv, row.get(if shared { &c.src } else { &c.col }), now);
+        (c.col, if matches!(v, Value::Null) { c.fallback } else { v })
+    }).collect()
 }
 
 /// 診断の記録(`取り込み診断`。1行ずつ「時刻 中身」)。置き場所が無ければ書かない

@@ -135,6 +135,113 @@ fn label(r: &Row) -> String {
     format!("{} パレット{}×{} 製品{}×{} ロット{} {}", s("登録日時"), n("パレット幅"), n("パレット丈"), n("製品幅"), n("製品丈"), s("LotNo"), s("配置方式"))
 }
 
+// ------------------------------------------------------------------ 写し(同じ実績)を探して消す
+pub struct CopyGroup {
+    pub keep: i64,
+    pub copies: Vec<i64>,
+    pub label: String,
+    pub usage: i64,
+}
+#[derive(Default)]
+pub struct Copies {
+    pub total: usize,
+    pub groups: Vec<CopyGroup>,
+}
+impl Copies {
+    pub fn drop(&self) -> Vec<i64> {
+        let mut v: Vec<i64> = self.groups.iter().flat_map(|g| g.copies.iter().copied()).collect();
+        v.sort();
+        v
+    }
+    pub fn describe(&self) -> Vec<String> {
+        self.groups.iter().map(|g| format!("{}: 写し {}件(実績ID {} を残す)", g.label, g.copies.len(), g.keep)).collect()
+    }
+}
+type Query<'a> = &'a dyn Fn(&str, &[Value]) -> Result<Vec<Row>, String>;
+fn no_table(m: &str) -> bool {
+    m.to_lowercase().contains("no such table")
+}
+
+/// ヘッダと明細の中身が同じ実績。いちばん小さい番号を残す
+pub fn find_copies(query: Query<'_>) -> Result<Copies, String> {
+    let rows = match query(&format!("SELECT * FROM {}", q(HEADER)), &[]) {
+        Ok(r) => r,
+        Err(m) if no_table(&m) => return Ok(Copies::default()),
+        Err(m) => return Err(m),
+    };
+    let mut out = Copies::default();
+    let mut groups: Vec<Vec<(i64, i64, &Row)>> = vec![];
+    let mut at: HashMap<Vec<String>, usize> = HashMap::new();
+    for r in &rows {
+        let pid = pt_long(r.get("実績ID"));
+        if pid <= 0 {
+            continue;
+        }
+        out.total += 1;
+        let n = *at.entry(header_key(r)).or_insert_with(|| {
+            groups.push(vec![]);
+            groups.len() - 1
+        });
+        groups[n].push((pid, pt_long(r.get("使用回数")), r));
+    }
+    for members in groups.iter().filter(|g| g.len() > 1) {
+        let mut signs: Vec<(Vec<String>, Vec<&(i64, i64, &Row)>)> = vec![];
+        for m in members {
+            let sign = details_sign(query, m.0)?;
+            match signs.iter_mut().find(|x| x.0 == sign) {
+                Some(x) => x.1.push(m),
+                None => signs.push((sign, vec![m])),
+            }
+        }
+        for (_, mut same) in signs.into_iter().filter(|x| x.1.len() > 1) {
+            same.sort_by_key(|m| m.0);
+            out.groups.push(CopyGroup { keep: same[0].0, copies: same[1..].iter().map(|m| m.0).collect(), label: label(same[0].2), usage: same.iter().map(|m| m.1).max().unwrap_or(0) });
+        }
+    }
+    out.groups.sort_by_key(|g| g.keep);
+    Ok(out)
+}
+
+/// 写しを消す(書き込みの取引の中で)。(表, 消した行数)
+pub fn remove_copies(tx: &SourceTransaction<'_>, copies: &Copies) -> Result<Vec<(String, i64)>, String> {
+    let (drop, mut removed) = (copies.drop(), vec![]);
+    if drop.is_empty() {
+        return Ok(removed);
+    }
+    tx.execute("CREATE TEMP TABLE IF NOT EXISTS __pt_drop (id INTEGER PRIMARY KEY)", &[])?;
+    tx.execute("DELETE FROM temp.__pt_drop", &[])?;
+    for pid in &drop {
+        tx.execute("INSERT OR IGNORE INTO temp.__pt_drop (id) VALUES (?)", &[Value::Int(*pid)])?;
+    }
+    const WHICH: &str = "WHERE CAST(実績ID AS INTEGER) IN (SELECT id FROM temp.__pt_drop)";
+    for (table, _, _) in DETAIL_TABLES {
+        match tx.execute(&format!("DELETE FROM {} {WHICH}", q(table)), &[]) {
+            Ok(0) => {}
+            Ok(n) => removed.push((table.to_string(), n)),
+            Err(m) if no_table(&m) => {}
+            Err(m) => return Err(m),
+        }
+    }
+    removed.push((HEADER.into(), tx.execute(&format!("DELETE FROM {} {WHICH}", q(HEADER)), &[])?));
+    for g in &copies.groups {
+        let usage = Value::Int(g.usage);
+        tx.execute(&format!("UPDATE {} SET 使用回数 = ? WHERE 実績ID IN (?, ?) AND COALESCE(CAST(使用回数 AS INTEGER), 0) < ?", q(HEADER)), &[usage.clone(), Value::Int(g.keep), Value::Text(g.keep.to_string()), usage])?;
+    }
+    tx.execute("DROP TABLE IF EXISTS temp.__pt_drop", &[])?;
+    Ok(removed)
+}
+pub fn local_query(conn: &Connection) -> impl Fn(&str, &[Value]) -> Result<Vec<Row>, String> + '_ {
+    move |sql, args| select(conn, sql, args, &utf8).map_err(e)
+}
+/// 手元にある写しの数
+pub fn local_copies(conn: &Connection) -> usize {
+    find_copies(&local_query(conn)).map_or(0, |c| c.drop().len())
+}
+/// 「守りが付いているか」の覚えを捨てる(片付けたあとに付け直すため)
+pub fn forget_guard() {
+    GUARD_CACHE.lock().unwrap_or_else(|x| x.into_inner()).clear();
+}
+
 /// 共有(書き込みの鍵の中)で、ヘッダの中身が同じ実績の番号(小さい順)
 fn twins(tx: &SourceTransaction<'_>, header: &Row) -> Result<Vec<i64>, String> {
     let when = header.get("登録日時");

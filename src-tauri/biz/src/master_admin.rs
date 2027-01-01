@@ -767,7 +767,7 @@ fn allowed(at: &Places) -> Done<()> {
 }
 
 /// 書く前に通す関門。**権限 → 表 → 届くか → 表が本当にあるか**
-fn ready<'a>(table: &str, at: &'a Places) -> Done<(&'a Path, Vec<String>)> {
+pub fn ready<'a>(table: &str, at: &'a Places) -> Done<(&'a Path, Vec<String>)> {
     allowed(at)?;
     if fit_locked(table) {
         return no(s(&DATA["fit_page_why"]), NOT_EDITABLE);

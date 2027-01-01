@@ -75,8 +75,11 @@ pub mod pallets;
 pub mod special;
 pub mod user_log;
 pub mod cut_requests;
+pub mod dedupe;
 pub mod order_export;
 pub mod stock_reserve;
 pub mod warehouse;
 // 業8 の道(倉庫連携の API)と、Python からの頼みを受ける所
 pub mod warehouse_api;
+pub mod stock;
+pub mod test_lots;

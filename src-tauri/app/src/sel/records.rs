@@ -162,6 +162,10 @@ impl Desk {
 
     /// いまのパレットの実績(新しい順)と、全部の件数
     pub fn patterns(&self, e: Env) -> (Vec<Summary>, i64) {
+        // ほかの端末が保存した実績も出す
+        if self.palette.width > 0 && self.palette.length > 0 {
+            e.hub.world.refresh_patterns();
+        }
         let size = Some((self.palette.width, self.palette.length));
         let rows = store::list(e.conn, size, Some(LIST_LIMIT), None).unwrap_or_default();
         let n = rows.len() as i64;

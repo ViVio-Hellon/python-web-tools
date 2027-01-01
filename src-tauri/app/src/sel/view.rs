@@ -330,6 +330,7 @@ impl Desk {
     }
     fn admin_json(&self, e: Env) -> J {
         let why = self.save_refusal();
+        e.hub.world.refresh_usage();
         let usage: J = board_usage::list(e.conn).into_iter().map(|(w, l, t, n, at)| json!({"width": w, "length": l, "board_type": t, "usage_count": n, "last_used_at": at})).collect();
         let (mut list, mut note) = (json!([]), "パレットサイズを適用すると実績を探せます".to_string());
         if is_set(&self.palette) {

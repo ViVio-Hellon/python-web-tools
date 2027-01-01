@@ -1,8 +1,13 @@
 //! 画面の受け口に、標準入力の要求を1行ずつ流して答えを1行ずつ返す(Python と答えを並べる試験用。`tools/screen_compare.py`)
 use std::io::{BufRead, Write};
+use std::path::PathBuf;
+use std::sync::{Arc, RwLock};
 
 use pt_app::frame::{App, Conf};
-use pt_app::hub::{Alone, Hub};
+use pt_app::hub::{Hub, Revs};
+use pt_app::sites::{Defaults, Sites};
+use pt_app::sync::Sync;
+use pt_app::world::World;
 use pt_app::web::Req;
 use pt_biz::access::Identity;
 use pt_biz::settings::UserSettings;
@@ -14,7 +19,13 @@ fn main() {
     let n = |k: &str| c[k].as_i64().unwrap_or(0);
     let conf = Conf { root: s("root").into(), db: s("db").into(), shared: s("shared").into(), local: s("local").into(), app_id: s("app_id"), version: s("version"), display_name: s("display_name"), token: s("token"),
                       port: n("port") as u16, health_poll_sec: n("health_poll_sec"), job_poll_ms: n("job_poll_ms"), bridge: false };
-    let hub = Hub { settings: UserSettings::new(s("settings").as_ref()), floor_plan: s("floor_plan").into(), who: Identity { login_id: s("login_id"), pc_name: s("pc_name") }, revs: Default::default(), admin_default: s("admin_default"), world: Box::new(Alone) };
+    let (settings, revs) = (Arc::new(UserSettings::new(s("settings").as_ref())), Arc::new(Revs::default()));
+    let who = Identity { login_id: s("login_id"), pc_name: s("pc_name") };
+    let shared = PathBuf::from(s("shared"));
+    let defaults = Defaults { master: shared.clone(), kanban: shared.clone(), threshold: shared, lot: s("lot_dir").into(), export: s("export").into(), names: Default::default() };
+    let sites = Arc::new(Sites { settings: settings.clone(), base: s("root").into(), local: s("local").into(), defaults, log_dir: RwLock::new(s("log_dir").into()), pc: who.pc_name.clone(), version: s("version") });
+    let world = World::new(Arc::new(Sync::new(sites, revs.clone())), s("db").into(), who.clone(), None, true);
+    let hub = Hub { settings, floor_plan: s("floor_plan").into(), who, revs, admin_default: s("admin_default"), world };
     if c["log"] == json!(true) {
         pt_biz::log::set_sink(Some(Box::new(|name, level, text| eprintln!("{} {name} {text}", level.name()))));
     }

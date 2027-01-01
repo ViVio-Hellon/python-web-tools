@@ -17,7 +17,7 @@ use crate::sqlite_toolkit::{error_text, fetch_all, select, utf8, Retry, Row};
 use crate::{log, say};
 
 const NAME: &str = "packaging_tool.location_service";
-const BASE_PREFIX: &str = "拠点";
+pub const BASE_PREFIX: &str = "拠点";
 
 /// 距離を測る原点
 #[derive(Debug, Clone, PartialEq)]
@@ -42,10 +42,10 @@ impl BasePoint {
     }
 }
 
-fn tokens(label: &Value) -> Vec<String> {
+pub fn tokens(label: &Value) -> Vec<String> {
     label.text_or_empty().split(',').map(strip).filter(|t| !t.is_empty()).map(str::to_string).collect()
 }
-fn base_name(token: &str) -> Option<String> {
+pub fn base_name(token: &str) -> Option<String> {
     let t: String = token.nfkc().collect();
     let name = strip(strip(&t).strip_prefix(BASE_PREFIX)?).to_string();
     (!name.is_empty()).then_some(name)

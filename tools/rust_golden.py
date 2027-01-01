@@ -1734,6 +1734,10 @@ def floor_plan_data() -> dict:
     return json.loads((ROOT / "packaging_tool" / "floor_plan_default.json").read_text(encoding="utf-8"))
 
 
+def pallet_map_data() -> dict:
+    return json.loads((ROOT / "packaging_tool" / "pallet_map_default.json").read_text(encoding="utf-8"))
+
+
 def print_parts_data() -> dict:
     """帳票の決まった文(体裁・画面の動き)。Rust の側はこれに中身を差し込む。"""
     from packaging_tool import printing as p, reports as r
@@ -1745,7 +1749,7 @@ def print_parts_data() -> dict:
 
 
 DATA_FILES = {"print_parts.json": print_parts_data, "local_schema.json": local_schema_data, "import_specs.json": import_specs_data, "warehouse_view.json": warehouse_view_data,
-              "master_admin.json": master_admin_data, "floor_plan_default.json": floor_plan_data}
+              "master_admin.json": master_admin_data, "floor_plan_default.json": floor_plan_data, "pallet_map_default.json": pallet_map_data}
 
 # 業2 取り込み(表の総入れ替え・仕掛台帳・実績)
 def import_files(rnd) -> dict:

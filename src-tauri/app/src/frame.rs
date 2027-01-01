@@ -2,6 +2,7 @@
 use std::cell::RefCell;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, RwLock};
 use std::time::{Duration, Instant};
 
@@ -13,11 +14,14 @@ use pt_biz::{client_store, log, lot_plans};
 use rusqlite::Connection;
 use serde_json::{json, Map, Value as J};
 
+use crate::world::{ACTION, PAGE};
+use crate::drawing::{Drawing, PALLETS, SHELVES};
 use crate::hub::Hub;
 use crate::page::{static_url, Pages};
 use crate::routes;
 use crate::screens::{hex, Idle, Screens, HEADER};
 use crate::sel::{Desk, Env};
+use crate::shelf::Shelf;
 use crate::web::{unquote, Reply, Req, HTML};
 
 const NAME: &str = "app";
@@ -70,6 +74,9 @@ pub struct App {
     pub hub: Hub,
     pub live: RwLock<Live>,
     pub desk: Mutex<Desk>,
+    pub maps: Mutex<Maps>,
+    /// 保存していない図(棚検索・簡易在庫)。見張りが錠を待たずに見る
+    unsaved: [AtomicBool; 2],
     pub screens: Screens,
     pub idle: Idle,
     pub resolver: Resolver,
@@ -83,6 +90,13 @@ pub struct App {
 
 pub fn ok<T>(r: std::sync::LockResult<T>) -> T {
     r.unwrap_or_else(|e| e.into_inner())
+}
+
+/// 図の画面の状態(開いたときに作る)
+#[derive(Default)]
+pub struct Maps {
+    pub shelf: Option<Shelf>,
+    pub pallets: Option<Drawing>,
 }
 
 /// 1件の要求の間だけ持つ物
@@ -110,7 +124,17 @@ impl App {
             live.note_mode = std::mem::replace(&mut live.mode, FIELD.into());
         }
         log::info(NAME, &format!("create_app: mode={} port={} 権限={:?} ({})", live.mode, conf.port, startup.codes, startup.identity.label()));
-        Ok(App { conf, hub, live: RwLock::new(live), desk: Mutex::new(Desk::new()), screens: Screens::default(), idle: Idle::default(), resolver, startup, started: Instant::now(), refs: RefMaker::default(), pages, writing: Mutex::new(()), writer: Mutex::new(String::new()) })
+        Ok(App { conf, hub, live: RwLock::new(live), desk: Mutex::new(Desk::new()), maps: Mutex::default(), unsaved: Default::default(), screens: Screens::default(), idle: Idle::default(), resolver, startup, started: Instant::now(), refs: RefMaker::default(), pages, writing: Mutex::new(()), writer: Mutex::new(String::new()) })
+    }
+    pub fn note_unsaved(&self, m: &Maps) {
+        for (flag, on) in self.unsaved.iter().zip([m.shelf.as_ref().is_some_and(|s| s.map.dirty), m.pallets.as_ref().is_some_and(|p| p.dirty)]) {
+            flag.store(on, Ordering::SeqCst);
+        }
+    }
+    /// 保存していない図 {鍵: 呼び名}
+    pub fn unsaved(&self) -> J {
+        let names = [("layout", SHELVES.unsaved), ("inventory", PALLETS.unsaved)];
+        J::Object(names.iter().zip(&self.unsaved).filter(|(_, f)| f.load(Ordering::SeqCst)).map(|((k, n), _)| (k.to_string(), json!(n))).collect())
     }
     pub fn live(&self) -> Live {
         ok(self.live.read()).clone()
@@ -270,19 +294,28 @@ impl<'a> Ctx<'a> {
 
     // -------------------------------------------------------------- 権限とモード
     pub fn grant(&self) -> Grant {
-        self.grant.borrow_mut().get_or_insert_with(|| self.app.resolver.resolve(&self.conn, &self.app.hub.who)).clone()
+        if let Some(g) = self.grant.borrow().as_ref() {
+            return g.clone();
+        }
+        let first = self.app.resolver.resolve(&self.conn, &self.app.hub.who);
+        // 使えないモードがある端末は、共有で権限が足されていないかを見に行く(足りていれば行かない)
+        let got = if first.allowed_modes().len() < MODES.len() && self.app.hub.world.watch_access() { self.app.resolver.resolve(&self.conn, &self.app.hub.who) } else { first };
+        self.grant.borrow_mut().insert(got).clone()
     }
     /// このモードを使えるか(無ければ、共有を読み直してもう一度)
     pub fn allows(&self, mode: &str) -> bool {
+        self.allows_within(mode, PAGE)
+    }
+    fn allows_within(&self, mode: &str, wait: f64) -> bool {
         self.grant().allows_mode(mode) || {
-            self.app.hub.world.resync_access(&self.conn) && {
+            self.app.hub.world.resync_access(wait) && {
                 *self.grant.borrow_mut() = None;
                 self.grant().allows_mode(mode)
             }
         }
     }
     pub fn set_mode(&self, mode: &str) -> bool {
-        if !self.allows(mode) {
+        if !self.allows_within(mode, ACTION) {
             return false;
         }
         ok(self.app.live.write()).mode = mode.into();
@@ -304,12 +337,29 @@ impl<'a> Ctx<'a> {
         }
         self.left_field(new);
     }
-    /// 現場モードを離れたら、配置図の手直しをやめる
-    fn left_field(&self, _mode: &str) {}
+    /// 現場モードを離れたら、保管位置マップの手直しをやめる(直したままなら保存し、できなければ中身は残す)
+    fn left_field(&self, mode: &str) {
+        if mode == FIELD {
+            return;
+        }
+        let mut maps = self.maps();
+        let Some(map) = maps.pallets.as_mut().filter(|m| m.editing) else { return };
+        let said = map.set_editing(false);
+        if !said.ok {
+            map.editing = false;
+            log::warn("packaging_tool.pallet_map_session", &format!("資材モードへ移るときに保管位置マップを保存できませんでした(中身は残しています): {}", said.message));
+        }
+        log::info("packaging_tool.pallet_map_session", &format!("資材モードへ移ったため、保管位置マップの配置編集を切りました: {}", said.message));
+        self.app.note_unsaved(&maps);
+    }
 
     // -------------------------------------------------------------- 答えの組み立て
     pub fn desk(&self) -> MutexGuard<'a, Desk> {
         ok(self.app.desk.lock())
+    }
+    /// 図の画面の状態。`desk` より先に取る
+    pub fn maps(&self) -> MutexGuard<'a, Maps> {
+        ok(self.app.maps.lock())
     }
     pub fn env(&self) -> Env<'_> {
         Env { conn: &self.conn, hub: &self.app.hub }

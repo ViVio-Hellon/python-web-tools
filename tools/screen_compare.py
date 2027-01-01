@@ -2,7 +2,7 @@
 
     python tools/screen_compare.py --seeds 0-40 [--steps 60] [--jobs 4] [--exe …/pt_answers]
 
-共有は無い端末として動かす(試験用の場所だけを使い、実データには触らない)。種ごとに別のプロセスで、
+共有フォルダ役を Python 用と Rust 用に1つずつ作り(無い端末・途中で切れる端末・ほかの端末が書く場合も混ぜる)、実データには触らない。種ごとに別のプロセスで、
 手元のDB・設定・要求の並びを作る。要求は直前の(Python の)答えを見て決めるので、行を選ぶ・外すが実際に効く。
 時刻・乱数の番号だけは伏せて比べる。食い違ったら、その種・要求・違う所を出して 1 で終わる。
 """
@@ -19,6 +19,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
@@ -57,7 +58,7 @@ def fill(conn: sqlite3.Connection, rnd: random.Random, me: tuple[str, str]) -> N
     for _ in range(pick([0, 12, 40, 60, 60])):
         w, l = pick(DIMS)
         a, b = rnd.randrange(40, 130), rnd.randrange(60, 170)
-        add("PalletMaster", 幅=w, 丈=l, 業界=pick(["一般", "一般", "一般", "", "5×10", "4×8", "タイト", "スカシ"]), 記号=pick(["", "", "C1", "強度UP", "強度UP ﾊﾟﾚｯﾄ台 薄板用", "EX2"]), 位置=pick(["", "", "A1", "L-1"]), 在庫数=pick([0, 3, 10]),
+        add("PalletMaster", 幅=w, 丈=l, 業界=pick(["一般", "一般", "一般", "", "5×10", "4×8", "タイト", "スカシ"]), 記号=pick(["", "", "C1", "強度UP", "強度UP ﾊﾟﾚｯﾄ台 薄板用", "EX2"]), 位置=pick(["", "", "A1", "L-1", "A1", "B2", "a1"]), 在庫数=pick([0, 3, 10]),
             リスト管理=pick(["", "〇"]), 桁数=pick([0, 2, 3, 5]), 脚数=pick([0, 2, 3, 4]), コード=pick(["", "単価表のマトリックス", pick(codes), pick(codes), pick(codes)]), 単位=pick(["台", "台", "台", "枚", ""]), 備考=pick(["", "C1", "薄板用"]), 更新日時="",
             巾適合min=w - a, 巾適合max=w - 5, 丈適合min=l - b, 丈適合max=l - 5)
     for _ in range(pick([0, 20, 40, 60])):
@@ -113,6 +114,75 @@ def fill(conn: sqlite3.Connection, rnd: random.Random, me: tuple[str, str]) -> N
             add("資材パレット注文管理", 登録日時=now_db_string(), LotNo=no, 品名=hin, 発注コード=pick([m[4], "", "---"]), 単位=pick([m[5], "台", "枚"]), 幅=m[2], 丈=m[3], 発注数=2, 取り消し済=pick(["", "", "1"]), 発注キー=f"key-{n}")
 
 
+# ------------------------------------------------------------------ 共有フォルダ役
+SHARE = "梱包資材マスタ.sqlite3"
+
+
+def make_share(path: Path, rnd: random.Random, me: tuple[str, str]) -> None:
+    """取り込み元のファイル。表の形は手元と同じ物で足りる(読むのは名前の合う列だけ)。表が無い・空の端末も混ぜる"""
+    from packaging_tool import db
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    db.apply_schema(conn)
+    fill(conn, rnd, me)
+    for table in rnd.sample(["ボード使用実績", "予定ロット", "切断依頼", "発注コメント", "パレット在庫引当", "看板置き場", "外注条件", "松板角材", "プロテック条件"], rnd.choice([0, 0, 1, 2])):
+        conn.execute(f'DROP TABLE "{table}"')
+    conn.commit()
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    conn.execute("PRAGMA journal_mode = DELETE")
+    conn.close()
+
+
+def elsewhere(home: Path, rnd: random.Random) -> str:
+    """ほかの端末がしたこと・通信の切れ目を、両方の共有に同じように起こす。何をしたか"""
+    dirs = [home / who / "共有" for who in ("py", "rs")]
+    away = [d.with_name("切断中") for d in dirs]
+    if away[0].exists():
+        for a, d in zip(away, dirs):
+            a.rename(d)
+        return "つながった"
+    if not (dirs[0] / SHARE).exists():
+        return "共有なし"
+    if rnd.random() < 0.25:
+        for a, d in zip(away, dirs):
+            d.rename(a)
+        return "切れた"
+    what, n, at = rnd.choice(["発注", "確認", "予定", "消す", "権限", "実績", "在庫"]), rnd.randrange(10**6), "2027-01-01 08:00:00"
+    size, code, failed = rnd.choice(DIMS), str(rnd.randrange(11111, 11171)), ""
+    for d in dirs:
+        conn = sqlite3.connect(d / SHARE)
+        try:
+            if what == "発注":
+                conn.execute("INSERT INTO 資材パレット注文管理 (登録日時, LotNo, 品名, 発注コード, 単位, 幅, 丈, 発注数, 送信端末) VALUES (?, ?, ?, ?, '台', ?, ?, 1, 'PC-9')", (at, f"R{4000 + n % 30}Q{n % 10}", "一般", code, *size))
+            elif what == "確認":
+                conn.execute("UPDATE 資材パレット注文管理 SET 確認済み = 1, 確認日時 = ? WHERE 管理番号 IN (SELECT 管理番号 FROM 資材パレット注文管理 ORDER BY 管理番号 LIMIT 1 OFFSET ?)", (at, n % 5))
+            elif what == "予定":
+                conn.execute("INSERT INTO 予定ロット (予定ID, LotNo, ライン, 状態, 送った端末, 送った人, 送った日時, 要約) VALUES (?, ?, 'L-1', '予定', 'PC-9', '送り手', datetime('now', 'localtime'), '')", (f"ext-{n}", f"R{4000 + n % 30}Q{n % 10}"))
+            elif what == "消す":
+                conn.execute("DELETE FROM PalletMaster WHERE 管理番号 % 7 = ?", (n % 7,))
+            elif what == "権限":
+                conn.execute("UPDATE アクセス権限 SET 有効 = 1 - 有効")
+            elif what == "実績":
+                conn.execute("UPDATE ボード使用実績 SET 枚数 = 枚数 + 1")
+            else:
+                conn.execute("UPDATE PalletMaster SET 在庫数 = ? WHERE 管理番号 % 3 = ?", (n % 20, n % 3))
+        except sqlite3.Error as exc:
+            failed = f"(できず: {exc})"
+        conn.commit()
+        conn.close()
+    return what + failed
+
+
+class Now:
+    """背景の仕事を、その場で済ませるスレッド(順を決めて比べるため)"""
+
+    def __init__(self, target=None, args=(), kwargs=None, **_k):
+        self.go = lambda: target(*args, **(kwargs or {}))
+
+    def start(self):
+        self.go()
+
+
 # ------------------------------------------------------------------ 2つの相手
 class Flask:
     def __init__(self, mode: str):
@@ -122,6 +192,9 @@ class Flask:
             def __getattr__(self, _name):
                 return lambda *_a, **_k: None
         spec_sheet.get_fetcher = lambda: Quiet()
+        from types import SimpleNamespace
+        from packaging_tool import nippou_done, sync_writeback
+        sync_writeback.threading = nippou_done.threading = SimpleNamespace(Thread=Now, Lock=__import__("threading").Lock)
         from app import create_app
         self.app = create_app(mode, token=TOKEN, port=8713)
         self.app.config.update(TESTING=False, PROPAGATE_EXCEPTIONS=False, READY=True)
@@ -131,7 +204,7 @@ class Flask:
         headers = {"X-Tool-Token": TOKEN}
         kw = {} if body is None else {"data": json.dumps(body), "content_type": "application/json"}
         r = self.client.open(quote(path) + ("?" + query if query else ""), method=method, headers=headers, base_url="http://127.0.0.1:8713", **kw)
-        return r.status_code, r.headers.get("Content-Type", ""), r.get_data(as_text=True)
+        return r.status_code, r.headers.get("Content-Type", ""), r.get_data().decode("utf-8", "replace")
 
 
 class Rust:
@@ -165,6 +238,8 @@ class Player:
         self.masters = conn.execute("SELECT 管理番号, 幅, 丈, 記号, コード, 単位 FROM PalletMaster").fetchall()
         self.boards = conn.execute("SELECT DISTINCT ボード幅, ボード丈, ボードタイプ FROM BoardMaster WHERE ボードタイプ <> '拠点'").fetchall()
         self.queue: list = []
+        self.maps: dict = {}
+        self.bases = q("SELECT DISTINCT データラベル FROM BoardMaster WHERE データラベル LIKE '拠点%'")
 
     def saw(self, path: str, text: str) -> None:
         try:
@@ -175,6 +250,11 @@ class Player:
             self.state = v
         if isinstance(v, dict) and "headers" in v:
             self.list = v
+        if isinstance(v, dict) and "shelves" in v:
+            self.maps["layout"] = v
+        if isinstance(v, dict) and isinstance(v.get("map"), dict):
+            self.maps["inventory"] = v["map"]
+            self.found = v.get("rows") or []
 
     def size(self) -> tuple:
         p = self.rnd.choice
@@ -199,7 +279,57 @@ class Player:
             q = self.queue.pop(0)
             return q() if callable(q) else q
         r, p = self.rnd.random(), self.rnd.choice
-        return self.lot(p) if r < .3 else self.select(p)
+        if r > .55:
+            return self.shelves(p) if r < .78 else self.stock(p)
+        return self.lot(p) if r < .17 else self.select(p)
+
+    def figure(self, p, root: str, names: list) -> list:
+        """図の手直し(棚検索・簡易在庫に共通)。root は「…/」まで"""
+        post = lambda path, **b: ("POST", root + path, "", b)                                   # noqa: E731
+        name, near = p(names + ["無い棚"]), lambda: p([0, 12.34, 100, 250.55, 399, -50, 9999, "77", None, "x", True])   # noqa: E731
+        some = [p(names) for _ in range(p([1, 2, 3, 4]))]
+        picture = p(["data:image/png;base64,aGVsbG8=", "", "data:image/webp;base64,@@@", "data:text/html;base64,aGVsbG8=", None])
+        return [lambda: post("edit", on=p([True, True, False])), lambda: post("edit", on=p([True, True, False])), lambda: post("move", name=name, x=near(), y=near()), lambda: post("move", name=name, x=p([5, 130.5, 260]), y=p([5, 130.5, 260])),
+                lambda: post("resize", name=name, w=p([18, 30.5, 4, 900, None]), h=p([18, 40, "22", 0])), lambda: post("arrange", names=p([some, some, some, some[:1], "x", [1, 2]]), op=p(["left", "right", "top", "bottom", "hcenter", "vcenter", "hspace", "vspace", "same_size", "same_w", "same_h", "x"])),
+                lambda: post("background", image=picture), lambda: post("background/place", x=near(), y=near(), scale=p([1, 0.5, 2.34567, 99, 0, "1.5", None])), lambda: post("add", name=p(["新しい棚", " 棚X ", "", name])), lambda: post("remove", name=p([name, "新しい棚", "棚X"])),
+                lambda: post("save"), lambda: post("save"), lambda: post("reset")]
+
+    def drawing(self, p, root: str, names: list) -> tuple:
+        """続けて手直しして、保存・終わり・モードの切り替えのどれかで締める"""
+        acts = self.figure(p, root, names)
+        if self.rnd.random() < .4:
+            return p(acts)()
+        end = p([[("POST", root + "save", "", {})], [("POST", root + "edit", "", {"on": False})], [("POST", "/api/mode", "", {"mode": "material"}), ("GET", "/inventory", "", None), ("POST", "/api/mode", "", {"mode": "field"})], []])
+        self.queue = [p(acts[2:])() for _ in range(p([2, 4, 7]))] + end + [("GET", "/layout" if "layout" in root else "/inventory", "", None)]
+        return ("POST", root + "edit", "", {"on": True})
+
+    def shelves(self, p) -> tuple:
+        v, (w, l) = self.maps.get("layout", {}), self.size()
+        names = [s["name"] for s in v.get("shelves", [])] or ["lblItem1", "lblItem2"]
+        bases = [b["name"] for b in v.get("bases", [])] + list(v.get("base_points", [])) + ["L-1", "HVC", "LVC", "無い拠点"]
+        post = lambda path, **b: ("POST", "/api/layout/" + path, "", b)                         # noqa: E731
+        see = [lambda: ("GET", "/layout", "", None), lambda: ("GET", "/api/layout/state", "", None), lambda: ("GET", "/api/layout/map/background", "", None), lambda: post("search", width=w, length=l), lambda: post("search", width=p([str(b[0]) for b in self.boards] or ["1000"]), length=""),
+               lambda: post("search", width="", length=p(["1000", "500", "3050"])), lambda: post("from-selection"), lambda: post("select", name=p(names + ["無い棚"])), lambda: post("base-point", name=p(bases))]
+        if self.rnd.random() < .12:
+            base = p(["大板", "拠点 大板", "ＳＨ", "L-1", "", "あ,い", "L1", "L2"])
+            self.queue = [post("base/add", name=base), post("save"), ("GET", "/layout", "", None), post("base-point", name=p(["大板", base])), post("search", width="1000", length=""), post("remove", name=p(["大板", base, p(bases)])), post("base-point", name="L-1"), post("remove", name=p(["大板", base, p(bases)])), post("edit", on=False)]
+            if self.rnd.random() < .8:
+                self.queue.insert(0, post("edit", on=True))
+            return ("POST", "/api/selection/auth", "", {"password": os.environ["PACKAGING_TOOL_ADMIN_PASSWORD"]})
+        return p(see if self.rnd.random() < .5 else [lambda: self.drawing(p, "/api/layout/", names)])()
+
+    def stock(self, p) -> tuple:
+        v, (w, l) = self.maps.get("inventory", {}), self.size()
+        names = [s["name"] for s in v.get("positions", [])] or ["A1", "A2"]
+        get = lambda path, **q: ("GET", path, urlencode(q), None)                               # noqa: E731
+        row = p(self.found) if getattr(self, "found", None) else None
+        m = p(self.masters) if self.masters else (1, 1000, 2000, "", "", "")
+        size = {"width": row["幅"], "length": row["丈"], "position": row["位置"]} if row and self.rnd.random() < .8 else {"width": p([m[1], w]), "length": p([m[2], l]), "position": p(["A1", "L-1", " A1 ", "B2", "", "a1"])}
+        qty = p([1, 1, 2, 3, 10, "2", 0, -1, "x", None, 1.7])
+        see = [lambda: get("/inventory"), lambda: get("/api/inventory/search", w=m[1], l=m[2], mode=p(["exact", "range"])), lambda: get("/api/inventory/search", w=m[1], l=m[2], mode="range"), lambda: get("/api/inventory/search", w=w, l=l), lambda: get("/api/inventory/position/" + p(["A1", "L-1", "l-1", "無い"])),
+               lambda: get("/api/inventory/position/" + p(["A1", "L-1"])), lambda: get("/api/inventory/choices"), lambda: get("/api/inventory/map/background"),
+               lambda: ("POST", "/api/inventory/receive", "", {**size, "qty": qty, "symbol": p(["", "C1", "新記号"]), "industry": p(["", "一般", "5×10"]), "unit": p(["", "台"]), "note": p(["", "覚え", "改\n行"])}), lambda: ("POST", "/api/inventory/issue", "", {**size, "qty": qty}), lambda: ("POST", "/api/inventory/issue", "", {**size, "qty": 1})]
+        return p(see if self.rnd.random() < .65 else [lambda: self.drawing(p, "/api/inventory/map/", names)])()
 
     def lot(self, p) -> tuple:
         no = p(self.lots)
@@ -298,13 +428,13 @@ def dump(path: Path) -> list[str]:
 def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
     rnd = random.Random(seed)
     home = Path(tempfile.mkdtemp(prefix=f"screen{seed}_"))
-    os.environ.update({"PACKAGING_TOOL_DB_PATH": str(home / "py" / "手元.db"), "PACKAGING_TOOL_LOG_DIR": str(home / "log"), "PACKAGING_TOOL_CONFIG_PATH": str(home / "py" / "user_config.json"), "PACKAGING_TOOL_MASTER_DB_DIR": str(home / "共有"),
+    os.environ.update({"PACKAGING_TOOL_DB_PATH": str(home / "py" / "手元.db"), "PACKAGING_TOOL_LOG_DIR": str(home / "log"), "PACKAGING_TOOL_CONFIG_PATH": str(home / "py" / "user_config.json"), "PACKAGING_TOOL_MASTER_DB_DIR": str(home / "py" / "共有"), "PACKAGING_TOOL_WAIT_SEC": "60",
                        "PACKAGING_TOOL_LOT_DB_DIR": str(home / "仕掛"), "PACKAGING_TOOL_ADMIN_PASSWORD": "test-pass", "LOCALAPPDATA": str(home / "local"), "XDG_DATA_HOME": str(home / "local"), "USERNAME": "tester", "COMPUTERNAME": "PC-1"})
-    for d in ("py", "rs", "log"):
+    for d in ("py", "rs", "log", "py/共有", "rs/共有"):
         (home / d).mkdir()
     sys.path.insert(0, str(ROOT))
     from app import app_config
-    from packaging_tool import access_control, config, db, floor_plan
+    from packaging_tool import access_control, config, db
     me = access_control.current_identity()
     (home / "py" / "user_config.json").write_text(json.dumps(rnd.choice([{}, {"position": "HVC"}, {"position": "L-1", "theme": "dark"}])), "utf-8")
     conn = sqlite3.connect(home / "py" / "手元.db")
@@ -313,6 +443,9 @@ def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
     fill(conn, rnd, (me.login_id, me.pc_name))
     conn.commit()
     player = Player(rnd, conn)
+    if seed % 4:
+        make_share(home / "py" / "共有" / SHARE, random.Random(seed + 10**6), (me.login_id, me.pc_name))
+        shutil.copy(home / "py" / "共有" / SHARE, home / "rs" / "共有" / SHARE)
     conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     conn.close()
     for f in ("手元.db", "user_config.json"):
@@ -320,14 +453,19 @@ def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
     mode = rnd.choice(["field", "field", "field", "material"])
     py = Flask(mode)
     c = py.app.config
-    conf = {"root": str(ROOT), "db": str(home / "rs" / "手元.db"), "shared": str(config.master_db_dir()), "local": str(home / "local"), "app_id": c["APP_ID"], "version": c["VERSION"],
-            "display_name": c["DISPLAY_NAME"], "token": TOKEN, "port": 8713, "health_poll_sec": app_config.health_poll_seconds(), "job_poll_ms": app_config.job_poll_ms(), "settings": str(home / "rs" / "user_config.json"), "floor_plan": str(floor_plan.USER_PATH),
+    conf = {"root": str(ROOT), "db": str(home / "rs" / "手元.db"), "shared": str(home / "rs" / "共有"), "lot_dir": str(home / "仕掛"), "export": str(home / "local" / "export"), "log_dir": str(home / "log"), "local": str(home / "local"), "app_id": c["APP_ID"], "version": c["VERSION"],
+            "display_name": c["DISPLAY_NAME"], "token": TOKEN, "port": 8713, "health_poll_sec": app_config.health_poll_seconds(), "job_poll_ms": app_config.job_poll_ms(), "settings": str(home / "rs" / "user_config.json"), "floor_plan": str(home / "rs" / "floor_plan.json"),
             "login_id": me.login_id, "pc_name": me.pc_name, "admin_default": "test-pass", "mode": mode, "log": True}
     rs = Rust(exe, conf, home / "rust.log")
     bad, past, count = 0, [], {}
     for n in range(steps):
+        if seed % 4 and rnd.random() < 0.12:
+            past.append(("外", elsewhere(home, rnd), "", None))
         ask = player.next()
+        if ask[0] == "POST" and (late := time.time() % 1) > 0.6:                                 # 「同じ秒の同じ実績は1件」などがあるので、片方だけ秒をまたがないように
+            time.sleep(1.001 - late)
         a, b = py.send(*ask), rs.send(*ask)
+        b = (b[0], b[1], b[2].replace(f"{home}/rs/", f"{home}/py/"))
         player.saw(ask[1], a[2])
         past.append(ask)
         count[a[0]] = count.get(a[0], 0) + 1
@@ -340,11 +478,18 @@ def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
             print(f"[NG] 種 {seed} の {n + 1} 番目 {ask[0]} {ask[1]}?{ask[2]} {json.dumps(ask[3], ensure_ascii=False)}\n  答え {x[:2]} / {y[:2]}\n{differences(x[2], y[2])}")
             print("  その前: " + " → ".join(f"{q[1]} {json.dumps(q[3], ensure_ascii=False) if q[3] else q[2]}" for q in past[-5:-1]))
             break
-    if not bad:
-        gap = [d for d in difflib.unified_diff(dump(home / "py" / "手元.db"), dump(home / "rs" / "手元.db"), "Python", "Rust", lineterm="", n=0)]
+    for where in ["手元.db", f"共有/{SHARE}", f"切断中/{SHARE}"]:
+        if bad or not (home / "py" / where).exists():
+            continue
+        gap = [d for d in difflib.unified_diff(dump(home / "py" / where), [x.replace(f"{home}/rs/", f"{home}/py/") for x in dump(home / "rs" / where)], "Python", "Rust", lineterm="", n=0)]
         if gap:
             bad = 1
-            print(f"[NG] 種 {seed}: 手元のDBが違います\n" + "\n".join(gap[:20])[:3000])
+            print(f"[NG] 種 {seed}: {where} が違います\n" + "\n".join(gap[:20])[:3000])
+    for where in ["floor_plan.json", "pallet_map.json"]:
+        x, y = ((home / d / where).read_text("utf-8") if (home / d / where).exists() else "(無い)" for d in ("py", "rs"))
+        if not bad and x != y:
+            bad = 1
+            print(f"[NG] 種 {seed}: {where} が違います\n{differences(x, y)}")
     rs.p.stdin.close()
     rs.p.wait(20)
     print(f"種 {seed} ({mode}): {'食い違い' if bad else '一致'} {n + 1} 件 {count}", flush=True)

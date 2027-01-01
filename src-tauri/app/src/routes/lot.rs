@@ -9,6 +9,7 @@ use serde_json::{json, Value as J};
 
 use super::selection::bound;
 use super::Answer;
+use crate::world::ACTION;
 use crate::frame::Ctx;
 use crate::web::Reply;
 
@@ -31,7 +32,7 @@ pub fn answer(c: &Ctx, method: &str, parts: &[&str]) -> Answer {
         ("GET", ["api", "lot", "plans"]) => {
             let fresh = c.req.arg("refresh").as_deref() == Some("1");
             if fresh {
-                c.app.hub.world.check_nippou();
+                c.app.hub.world.check_nippou(false);
             }
             yes(plans(c, fresh)?)
         }
@@ -75,7 +76,7 @@ fn page(c: &Ctx) -> Answer {
 fn plans(c: &Ctx, fresh: bool) -> Result<J, String> {
     let hub = &c.app.hub;
     if fresh {
-        hub.world.refresh_plans(&c.conn);
+        hub.world.refresh_plans();
     }
     let s = access::line_state(&hub.rules(&c.conn), &hub.who);
     let lines: Vec<String> = s["lines"].as_array().into_iter().flatten().filter_map(|l| l.as_str().map(str::to_string)).collect();
@@ -126,7 +127,7 @@ fn start(c: &Ctx) -> Answer {
         }
     }
     if ["all", "orders"].contains(&step.as_str()) {
-        c.app.hub.world.catch_up(&c.conn, 5.0, true);
+        c.app.hub.world.catch_up_or_go_on(ACTION, true, "予定ロットを開く前");
         if step == "orders" {
             return yes(json!({"ok": true, "next_step": "pallet"}));
         }
