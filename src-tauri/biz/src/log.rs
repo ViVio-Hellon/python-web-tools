@@ -64,6 +64,31 @@ pub fn error(name: &str, message: &str) {
     write(name, Level::Error, message);
 }
 
+// ------------------------------------------------------------------ いまの操作(1件の要求)とエラー番号
+thread_local! {
+    static OPERATION: std::cell::RefCell<Option<serde_json::Value>> = const { std::cell::RefCell::new(None) };
+    static REF: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+/// この仕事のあいだの行に、操作の番号を付ける(`id`・`method`・`path`・`page`・`query`・`input`)
+pub fn operation<T>(info: serde_json::Value, work: impl FnOnce() -> T) -> T {
+    let before = OPERATION.with(|o| o.borrow_mut().replace(info));
+    let out = work();
+    OPERATION.with(|o| *o.borrow_mut() = before);
+    out
+}
+pub fn current_operation() -> Option<serde_json::Value> {
+    OPERATION.with(|o| o.borrow().clone())
+}
+/// エラー番号の付いた1行
+pub fn error_with_ref(name: &str, id: &str, message: &str) {
+    REF.with(|r| *r.borrow_mut() = id.into());
+    error(name, message);
+    REF.with(|r| r.borrow_mut().clear());
+}
+pub fn current_ref() -> String {
+    REF.with(|r| r.borrow().clone())
+}
+
 // ------------------------------------------------------------------ 集める(Python に頼まれた仕事の記録を、答えに添えて返す)
 thread_local! {
     static COLLECT: std::cell::RefCell<Option<Vec<serde_json::Value>>> = const { std::cell::RefCell::new(None) };

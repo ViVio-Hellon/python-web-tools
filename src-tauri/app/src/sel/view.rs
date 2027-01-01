@@ -24,6 +24,13 @@ pub fn selected_columns() -> J {
 /// テンプレートだけが使う欄(JSON の答えには出さない)
 const TEMPLATE_ONLY: [&str; 5] = ["ex_signal_only", "lid_only", "can_order", "lid_label", "search_tolerance"];
 
+pub fn public(mut v: J) -> J {
+    if let Some(m) = v.as_object_mut() {
+        m.retain(|k, _| !TEMPLATE_ONLY.contains(&k.as_str()));
+    }
+    v
+}
+
 pub fn has_data(conn: &Connection) -> bool {
     !fetch_all(conn, "SELECT 1 FROM PalletMaster LIMIT 1", &[], "selection.has_data", Retry::default()).unwrap_or_default().is_empty()
 }
@@ -41,10 +48,7 @@ fn filled(v: &J, k: &str) -> bool {
 impl Desk {
     /// JSON の答え(ribbon 込み)
     pub fn state(&mut self, e: Env) -> J {
-        let mut v = self.view(e);
-        for k in TEMPLATE_ONLY {
-            v.as_object_mut().expect("表").remove(k);
-        }
+        let mut v = public(self.view(e));
         v["ribbon"] = self.work.ribbon();
         v
     }

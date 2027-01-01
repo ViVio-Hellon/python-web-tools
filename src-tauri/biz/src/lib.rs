@@ -30,6 +30,8 @@ pub mod logs;
 pub mod settings;
 pub mod distribution;
 pub mod access;
+// 画面の覚え(元: packaging_tool/client_store.py)
+pub mod client_store;
 // 土6 共有DBへの書き込みの守り(元: packaging_tool/outbox_sync.py・sync_writeback.py・shared_link.py)
 pub mod writeback;
 // 業10 メモ(元: packaging_tool/memo_store.py・app/routes/memo.py の API)
@@ -49,6 +51,7 @@ pub mod imports;
 // 業3 予定ロット・業11 日報との突き合わせ
 pub mod lot_plans;
 // 業3 ロット検索(外注条件の読み替えも)
+pub mod lot_query;
 pub mod lots;
 pub mod outsource;
 // 業6 パレット選定の別枠(適合範囲の計算)

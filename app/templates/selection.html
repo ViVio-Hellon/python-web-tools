@@ -4,7 +4,7 @@
 {% block content %}
 {# 段はキーで引く。**並び・番号・状態・要約はサーバが決めたもの**で、
    ここでは当てはめるだけ(`presenters/selection.py` の `_apply_steps`) #}
-{% set step = {} %}{% for s in view.steps %}{% set _ = step.update({s.key: s}) %}{% endfor %}
+{% set step = {'size': view.steps[0], 'boards': view.steps[1], 'angles': view.steps[2], 'outputs': view.steps[3]} %}
 {#
   **結果は左、操作は右。** 以前は1本の列に
 

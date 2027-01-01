@@ -450,3 +450,11 @@ pub fn packages_by_order(r: &Found) -> Result<HashMap<String, i64>, &'static str
     }
     Ok(counts)
 }
+
+/// 入力欄のロット番号を、半角の大文字と数字だけにする
+pub fn narrow_no(text: &str) -> String {
+    text.chars().map(|c| match c as u32 {
+        n @ (0xFF10..=0xFF19 | 0xFF21..=0xFF3A | 0xFF41..=0xFF5A) => char::from_u32(n - 0xFEE0).unwrap_or(c),
+        _ => c,
+    }).filter(char::is_ascii_alphanumeric).map(|c| c.to_ascii_uppercase()).collect()
+}

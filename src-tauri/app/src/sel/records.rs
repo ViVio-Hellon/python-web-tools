@@ -27,6 +27,7 @@ impl Desk {
             e.hub.revs.auth_changed();
         }
         self.admin = ok;
+        e.hub.revs.admin.store(ok, std::sync::atomic::Ordering::SeqCst);
         if !ok {
             log::warn(REC, "管理者認証に失敗しました");
             return no("パスワードが正しくありません。", DENIED);
@@ -123,7 +124,7 @@ impl Desk {
             Err(m) => return no(format!("保存エラー: {m}"), FAILED),
         };
         self.ulog.strong(format!("[実績保存] ID {id}(配置方式: {} / 配置{n}枚)", or(&self.method, store::METHOD_NORMAL)));
-        (e.hub.push)();
+        e.hub.world.push();
         done(format!("実績を保存しました(ID: {id})"))
     }
 
@@ -155,7 +156,7 @@ impl Desk {
         let n = board_usage::record(e.conn, self.placed(), &used);
         self.usage_key = self.usage_now();
         self.ulog.strong(format!("[使用実績] {} {n}枚を記録しました", self.board_type));
-        (e.hub.push)();
+        e.hub.world.push();
         done(format!("使用実績に{n}枚を記録しました。"))
     }
 
@@ -190,7 +191,7 @@ impl Desk {
         }
         log::info(REC, &format!("実績を削除しました: ID {id}"));
         self.ulog.strong(format!("[実績] ID {id} を削除しました"));
-        (e.hub.push)();
+        e.hub.world.push();
         done(format!("実績 ID {id} を削除しました"))
     }
     /// 保存したときのまま戻す(計算し直さない)
@@ -261,7 +262,7 @@ impl Desk {
             self.ulog.strong(format!("  確認してください: {w}"));
         }
         log::info(REC, &format!("実績を読み込みました: ID {id} 方式={} 配置={count}枚", self.method));
-        (e.hub.push)();
+        e.hub.world.push();
         Op { notes: warn.iter().map(|w| format!("確認してください: {w}")).collect(), ..done(format!("実績を読み込みました(配置方式: {})", self.method)) }
     }
 }

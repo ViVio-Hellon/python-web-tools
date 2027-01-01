@@ -412,3 +412,87 @@ pub fn ask(conn: &Connection, what: &str, b: &J, new_id: &mut dyn FnMut() -> Str
 pub fn list_json(plans: &[Plan]) -> J {
     J::Array(plans.iter().map(Plan::to_json).collect())
 }
+
+// ------------------------------------------------------------------ 発注したパレット
+/// 「業界 記号 幅x丈」(全角の空白で区切る)
+fn split_hinmei(text: &str) -> Option<(&str, &str, i64, i64)> {
+    let mut it = text.split('\u{3000}');
+    let (industry, symbol, size) = (it.next()?, it.next()?, it.next()?);
+    let (w, l) = size.split_once('x')?;
+    let n = |t: &str| -> Option<i64> { t.chars().try_fold(0i64, |v, c| v.checked_mul(10)?.checked_add(crate::pynum::digit(c)? as i64)).filter(|_| !t.is_empty()) };
+    if it.next().is_some() {
+        return None;
+    }
+    Some((industry, symbol, n(w)?, n(l)?))
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Ordered {
+    pub width: i64,
+    pub length: i64,
+    pub symbol: String,
+    pub row_id: i64,
+    pub code: String,
+    pub hinmei: String,
+    pub sent_at: String,
+    /// 発注コードでは引けず、品名の寸法で選んだ
+    pub by_name: bool,
+    /// パレットマスタに無い寸法
+    pub size_only: bool,
+}
+
+/// このロットで発注したパレット(新しい発注から)。無ければ、その訳
+pub fn ordered_pallet(conn: &Connection, lot_no: &str) -> Result<Ordered, String> {
+    let lot = normalize_lot(lot_no);
+    if lot.is_empty() {
+        return Err("ロット番号がありません。".into());
+    }
+    let sql = "SELECT 品名, 発注コード, 単位, 登録日時 FROM 資材パレット注文管理 WHERE UPPER(TRIM(LotNo)) = ? AND (取り消し済 IS NULL OR 取り消し済 <> '1') ORDER BY 登録日時 DESC, 管理番号 DESC";
+    let rows = select(conn, sql, &[lot.as_str().into()], &utf8).map_err(|x| {
+        log::warn(NAME, &format!("発注を読めません: {}", e(x)));
+        "倉庫連携の発注を読めませんでした。".to_string()
+    })?;
+    if rows.is_empty() {
+        return Err(format!("Lot {lot} の倉庫連携の発注がありません(まだ届いていないか、取り消されています)。"));
+    }
+    let text = |r: &crate::sqlite_toolkit::Row, k: &str| strip(&r.get(k).text_or_empty()).to_string();
+    let num = |r: &crate::sqlite_toolkit::Row, k: &str| if let Value::Int(n) = r.get(k) { *n } else { 0 };
+    let masters = |by: &str, v: &[Value]| select(conn, &format!("SELECT * FROM PalletMaster WHERE {by} ORDER BY 管理番号"), v, &utf8).unwrap_or_default();
+    let mut kinds: Vec<String> = vec![];
+    for r in &rows {
+        let (hinmei, code, unit) = (text(r, "品名"), text(r, "発注コード"), text(r, "単位"));
+        let sent_at = r.get("登録日時").text_or_empty();
+        if unit == "枚" {
+            kinds.push("蓋".into());
+            continue;
+        }
+        if hinmei == "EX" {
+            kinds.push("EX".into());
+            continue;
+        }
+        let named = split_hinmei(&hinmei);
+        let mut hit = if code.is_empty() || code == "---" { None } else { masters("TRIM(コード) = ?", &[code.as_str().into()]).into_iter().next() };
+        let by_name = hit.is_none();
+        if let (true, Some((industry, symbol, w, l))) = (by_name, named) {
+            let mut same: Vec<_> = masters("幅 = ? AND 丈 = ?", &[w.into(), l.into()]).into_iter()
+                .filter(|m| text(m, "業界") == strip(industry) && crate::lots::filter_symbol(&m.get("記号").text_or_empty()) == strip(symbol)).collect();
+            same.sort_by_key(|m| text(m, "単位") != unit);
+            hit = same.into_iter().next();
+        }
+        if let Some(m) = hit {
+            return Ok(Ordered { width: num(&m, "幅"), length: num(&m, "丈"), symbol: text(&m, "記号"), row_id: num(&m, "管理番号"), code: text(&m, "コード"), hinmei, sent_at, by_name, size_only: false });
+        }
+        if let Some((_, symbol, width, length)) = named {
+            let symbol = strip(symbol).to_string();
+            return Ok(Ordered { width, length, symbol, row_id: 0, code, hinmei, sent_at, by_name: true, size_only: true });
+        }
+        kinds.push([hinmei.as_str(), &code, "(空)"].into_iter().find(|s| !s.is_empty()).unwrap_or_default().into());
+    }
+    let signal = |k: &String| k == "EX" || k == "蓋";
+    if kinds.iter().all(signal) {
+        let what = crate::lots::distinct(kinds.iter().map(|k| if k == "EX" { "EX の合図(品名 EX)".to_string() } else { "蓋(枚)".into() }));
+        return Err(format!("Lot {lot} の発注は {} だけなので、パレットは決まっていません。", what.join("・")));
+    }
+    let rest: Vec<String> = kinds.into_iter().filter(|k| !signal(k)).collect();
+    Err(format!("Lot {lot} の発注({})のパレットが、パレットマスタに見つかりません。", rest.join("・")))
+}

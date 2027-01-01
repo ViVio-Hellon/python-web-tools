@@ -33,6 +33,7 @@ pub const MODES: [Mode; 2] = [
     Mode { key: "field", label: "現場", detail: "ロットを引いて資材を選び、発注を出す" },
     Mode { key: "material", label: "資材", detail: "受け取った発注を確認する。取り消しもできる" },
 ];
+pub const MATERIAL: &str = "material";
 pub const FIELD: &str = "field";
 pub const DEFAULT_MODE: &str = "field";
 
@@ -128,7 +129,7 @@ impl Identity {
     }
 }
 
-fn same_id(a: &str, b: &str) -> bool {
+pub fn same_id(a: &str, b: &str) -> bool {
     casefold(a) == casefold(b)
 }
 

@@ -16,6 +16,8 @@ pub struct Revs {
     tables: Mutex<HashMap<String, u64>>,
     pub data: AtomicU64,
     pub auth: AtomicU64,
+    /// 管理者として入っているか(見張りが画面の錠を待たずに見る)
+    pub admin: std::sync::atomic::AtomicBool,
 }
 impl Revs {
     pub fn table(&self, name: &str) -> u64 {
@@ -38,6 +40,30 @@ impl Revs {
     }
 }
 
+/// 共有フォルダ・背景の仕事・外枠とのやりとり。既定は「共有がまだ無い端末」
+pub trait World: Send + Sync {
+    /// 手元の記録を共有へ送る(背景で)
+    fn push(&self) {}
+    /// アクセス権限を共有から読み直す(待つ上限つき)。読み直せたら true
+    fn resync_access(&self, _conn: &Connection) -> bool {
+        false
+    }
+    /// 発注まわりを取り込み直す(待つ上限つき)。`force` は、変わっていなくても読む
+    fn catch_up(&self, _conn: &Connection, _wait: f64, _force: bool) {}
+    /// 予定ロットだけを取り込み直す(待つ上限つき)
+    fn refresh_plans(&self, _conn: &Connection) {}
+    /// 日報から作業済みを拾う(間隔が来ていれば)
+    fn check_nippou(&self) {}
+    /// 包装仕様書を先に取り始める
+    fn prefetch_spec(&self, _no: &str) {}
+    fn shared_reachable(&self) -> bool {
+        false
+    }
+}
+/// 何もつながっていない(試験用)
+pub struct Alone;
+impl World for Alone {}
+
 pub struct Hub {
     pub settings: UserSettings,
     /// 利用者が直した配置図の場所
@@ -46,8 +72,8 @@ pub struct Hub {
     pub revs: Revs,
     /// 初めの管理者パスワード(config の値)
     pub admin_default: String,
-    /// 手元の記録を共有へ送る合図
-    pub push: Box<dyn Fn() + Send + Sync>,
+    /// 共有フォルダ・背景の仕事・外枠
+    pub world: Box<dyn World>,
 }
 impl Hub {
     pub fn plan(&self) -> Plan {

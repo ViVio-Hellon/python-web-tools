@@ -39,6 +39,13 @@ pub struct Report {
     cut: bool,
 }
 
+impl Report {
+    /// 倉庫へ送る形(切断依頼書)
+    pub fn to_send(&self) -> crate::cut_requests::Report {
+        crate::cut_requests::Report { title: self.title.clone(), sheets: vec![self.sheet.clone()], paper: "A4".into(), orientation: "portrait".into(), margin_mm: serde_json::json!(10.0), extra_css: part("cut_css").into() }
+    }
+}
+
 /// 上の帯(印刷する・閉じる・倉庫へ送る)
 pub fn print_bar(note: &str, send_url: &str) -> String {
     let note = escape(if note.is_empty() { part("note") } else { note });

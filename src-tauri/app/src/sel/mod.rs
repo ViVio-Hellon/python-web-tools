@@ -79,6 +79,8 @@ pub type Edits = BTreeMap<String, String>;
 
 #[derive(Default)]
 pub struct Desk {
+    /// ロット一覧の絞り込み
+    pub lots: pt_biz::lot_query::Browse,
     pub work: Work,
     pub ulog: UserLog,
     // ロットから決まること
@@ -615,6 +617,69 @@ impl Desk {
             None => (p.width, p.length),
         }
     }
+    // -------------------------------------------------------------- 一度に決める(一覧の行 → パレット・製品・下書き)
+    /// 送れる形になっていれば、倉庫連携の下書きにしておく
+    pub fn prepare_draft(&mut self, e: Env) {
+        if self.send_refusal(e).is_none() {
+            let orders = self.build_orders();
+            self.work.set_orders(orders);
+        }
+    }
+    /// 製品を決める(打った値。空なら、いまのロットの値)。返すのは文に足す分
+    pub fn settle_product(&mut self, typed: (String, String), searched_rotated: bool) -> String {
+        let (w, l) = self.product_texts(typed);
+        if w.is_empty() || l.is_empty() {
+            return String::new();
+        }
+        let Ok((_, rotated)) = self.apply_product(&w, &l, searched_rotated) else { return String::new() };
+        self.work.product = self.product_single();
+        format!(" / 製品 {}×{} を確定{}{}", self.product.width, self.product.length, if rotated { "(回転)" } else { "" }, self.stack_note)
+    }
+    pub fn product_texts(&self, typed: (String, String)) -> (String, String) {
+        let (w, l) = (strip(&typed.0), strip(&typed.1));
+        if !w.is_empty() && !l.is_empty() {
+            return (w.into(), l.into());
+        }
+        let text = |v: i64| if v == 0 { String::new() } else { v.to_string() };
+        (text(self.work.product.0), text(self.work.product.1))
+    }
+    /// 一覧の行で決める。断りは Op のまま返す(`bad_size` は寸法の断り)。2つ目は、製品の寸法も決まったか
+    pub fn decide(&mut self, e: Env, size: (i64, i64), symbol: &str, id: Option<i64>, typed: (String, String)) -> (Op, bool) {
+        if let Some(r) = self.lid_refusal(e, size, symbol, id) {
+            return (r, false);
+        }
+        let message = match self.apply_pallet(&size.0.to_string(), &size.1.to_string()) {
+            Ok(m) => m,
+            Err((m, _)) => return (no(m, "bad_size"), false),
+        };
+        let picked = self.pick_row(e, size, symbol, id);
+        if !picked.ok {
+            return (picked, false);
+        }
+        let (w, l) = self.product_texts(typed.clone());
+        let rotated = self.decide_stack(e, size, symbol, (crate::web::to_int(&w), crate::web::to_int(&l)));
+        let note = self.settle_product(typed, rotated);
+        self.prepare_draft(e);
+        (done(format!("{message}{note}")), !note.is_empty())
+    }
+    /// パレットマスタに無い寸法で決める(寸法だけ)
+    pub fn decide_size(&mut self, size: (i64, i64)) -> (Op, bool) {
+        match self.apply_pallet(&size.0.to_string(), &size.1.to_string()) {
+            Err((m, _)) => (no(m, "bad_size"), false),
+            Ok(m) => {
+                let note = self.settle_product(Default::default(), false);
+                (done(format!("{m}{note}")), !note.is_empty())
+            }
+        }
+    }
+    /// 製品に合うパレットを自動で選ぶ(検索ボタン)
+    pub fn auto_pallet(&mut self, e: Env, product: (&str, &str)) -> pallets::Auto {
+        let mut log = std::mem::take(&mut self.ulog);
+        let got = self.with_flags(self.two_stack, |f| pallets::auto_select(e.conn, product.0, product.1, f, &mut log));
+        self.ulog = log;
+        got
+    }
+
     fn sync_ribbon(&mut self) {
         self.work.pallet_label = if is_set(&self.palette) { format!("{}×{}", self.palette.width, self.palette.length) } else { String::new() };
         if product_set(&self.product) {

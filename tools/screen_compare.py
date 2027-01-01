@@ -1,0 +1,384 @@
+"""同じ要求を Flask と Rust の画面の受け口(`pt_answers`)に順に送り、答えと手元のDBを突き合わせる
+
+    python tools/screen_compare.py --seeds 0-40 [--steps 60] [--jobs 4] [--exe …/pt_answers]
+
+共有は無い端末として動かす(試験用の場所だけを使い、実データには触らない)。種ごとに別のプロセスで、
+手元のDB・設定・要求の並びを作る。要求は直前の(Python の)答えを見て決めるので、行を選ぶ・外すが実際に効く。
+時刻・乱数の番号だけは伏せて比べる。食い違ったら、その種・要求・違う所を出して 1 で終わる。
+"""
+from __future__ import annotations
+
+import argparse
+import difflib
+import json
+import os
+import random
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import quote, urlencode
+
+ROOT = Path(__file__).resolve().parent.parent
+TOKEN = "test-token-abc123"
+HIDE = [(re.compile(p), r) for p, r in (
+    (r"\d{4}[-/]\d\d[-/]\d\d[ T]\d\d:\d\d(:\d\d)?(\.\d+)?", "<日時>"), (r"\b\d\d?/\d\d? \d\d:\d\d\b", "<日時>"), (r"\b\d\d:\d\d:\d\d\b", "<時刻>"),
+    (r"(?<![0-9a-zA-Z])[0-9a-f]{12,}(?![0-9a-zA-Z])", "<番号>"), (r"エラー番号 [0-9A-Za-z-]+", "<エラー番号>"))]
+
+
+def hide(text: str) -> str:
+    for pattern, mark in HIDE:
+        text = pattern.sub(mark, text)
+    return text
+
+
+# ------------------------------------------------------------------ 手元のDB
+DIMS = [(600, 900), (1000, 2000), (1219, 2438), (1525, 3050), (1250, 2500), (1300, 1300), (914, 1829), (1550, 3080), (750, 1050), (1000, 1000)]
+SPEC = ["1P1216", "1P1211", "1P1125", "1P1255", "1P1185", "1P0113", "1P0113", "1P0001", "", "1P9999"]
+LABELS = ["lblItem1", "lblItem2", "lblItem3", "lblItem4", "lblItem14", "lblItem15", "lblItem17", "lblItem23", "lblItem31", "lblItem99", "拠点L1", "拠点", ""]
+
+
+def fill(conn: sqlite3.Connection, rnd: random.Random, me: tuple[str, str]) -> None:
+    pick = rnd.choice
+
+    def add(table: str, **row) -> None:
+        must = {r[1]: r for r in conn.execute(f'PRAGMA table_info("{table}")') if r[3]}
+        row = {k: v for k, v in row.items() if v is not None or k not in must}
+        row.update({k: "" if r[2] == "TEXT" else 0 for k, r in must.items() if k not in row and r[4] is None and not r[5]})
+        conn.execute(f'INSERT INTO "{table}" ({", ".join(chr(34) + k + chr(34) for k in row)}) VALUES ({", ".join("?" * len(row))})', list(row.values()))
+
+    def near(w: int, l: int) -> tuple[int, int]:
+        return w - rnd.randrange(8, 60), l - rnd.randrange(8, 90)
+    label = lambda: ",".join(pick(LABELS) for _ in range(pick([0, 1, 1, 2])))                   # noqa: E731
+    codes = [str(n) for n in range(11111, 11171)]
+    for _ in range(pick([0, 12, 40, 60, 60])):
+        w, l = pick(DIMS)
+        a, b = rnd.randrange(40, 130), rnd.randrange(60, 170)
+        add("PalletMaster", 幅=w, 丈=l, 業界=pick(["一般", "一般", "一般", "", "5×10", "4×8", "タイト", "スカシ"]), 記号=pick(["", "", "C1", "強度UP", "強度UP ﾊﾟﾚｯﾄ台 薄板用", "EX2"]), 位置=pick(["", "", "A1", "L-1"]), 在庫数=pick([0, 3, 10]),
+            リスト管理=pick(["", "〇"]), 桁数=pick([0, 2, 3, 5]), 脚数=pick([0, 2, 3, 4]), コード=pick(["", "単価表のマトリックス", pick(codes), pick(codes), pick(codes)]), 単位=pick(["台", "台", "台", "枚", ""]), 備考=pick(["", "C1", "薄板用"]), 更新日時="",
+            巾適合min=w - a, 巾適合max=w - 5, 丈適合min=l - b, 丈適合max=l - 5)
+    for _ in range(pick([0, 20, 40, 60])):
+        w, l = pick(DIMS + [(300, 900), (200, 1000), (450, 1200), (100, 2000), (910, 1820), (1000, 1000)])
+        add("BoardMaster", ボード幅=w, ボード丈=l, ボードタイプ=pick(["ハードボード", "ハードボード", "ハードボード", "IKボード", "プロテックボード", "拠点"]), データラベル=label())
+    for _ in range(pick([0, 6, 12])):
+        add("CornerboardMaster", アングル丈=pick([0, 300, 500, 800, 1000, 1050, 1219, 1500, 2000, 2500, 3050]), データラベル=label())
+    for table in ("看板_L1", "看板_LVC", "看板_HVC", "看板_大板小板"):
+        for _ in range(pick([0, 2, 5])):
+            w, l = pick(DIMS)
+            add(table, 資材=pick(["ハードボード", "ハードボード", "IKボード", "ハードボード(大板棚)"]), サイズ=pick([f"{w}×{l}", f"{l}x{w}:10枚"]), 欲=pick(["", "〇"]), 不=pick(["", "〇"]))
+    for _ in range(pick([0, 2, 5])):
+        add("梱包保護材", 材質=pick([None, "", "5052", "1*,≠1100"]), 調質=pick([None, "", "H*", "≠O"]), 用途コード=pick([None, "", "A,B"]), 板厚下=pick([None, 0, 1.5]), 板厚上=pick([None, 0, 6.0]), 板幅下=pick([None, 900]), 板幅上=pick([None, 1300]), 使用保護材=pick(["松板", "アングル", "ラワン", ""]))
+    for _ in range(pick([0, 4, 12])):
+        add("松板角材", 品名=pick(["溝切角材", "松板"]), 厚=pick([75, 24]), 幅=pick([75, 120]), 丈min=pick([0, 500, 940]), 丈max=pick([1000, 1700, 3000]), コード=pick([None, "", "K1", "K2"]), 単位=pick([None, "本", "枚"]), 備考=pick([None, "", " 長い "]))
+    conn.execute("UPDATE パレット限定条件 SET 取引先名称 = '取引先A'")
+    for _ in range(pick([0, 1, 2])):
+        w, l = pick(DIMS)
+        add("パレット限定条件", 包装仕様NO=pick(SPEC[:5]), 取引先名称=pick(["", "取引先A"]), 納入先名称="", 業界=pick(["", "タイト", "一般"]), パレット幅=pick([w, 0]), パレット丈=l, 有効=1, 並び順=rnd.randrange(50))
+    for n in range(pick([1, 12, 30, 60])):
+        no, (w, l) = f"R{4000 + n}Q{n % 10}", near(*pick(DIMS))
+        box, hot = pick(["", "", "GFS", "GCT,A", "GSS"]), pick(["HOT", "L1", ""])
+        size = {"オーダー板厚": pick([1.5, 2.5, 3.0, 9.25, 12.0]), "オーダー板幅": float(w), "オーダー板丈": pick([float(l), 0.0])}
+        final = pick([(None, None, None), (1.5, w - 1.0, l + 2.0), (2.0, float(l), float(w))])
+        row = dict(ロット番号=pick([no] * 12 + [f"TST{n:04d}"]), 用途コード=pick(["D1A", "T01", "K01", "", "A"]), 用途名=pick(["厚板", "印刷板", ""]), 製造材質=pick(["5052", "1100", "A50", ""]), 製造調質=pick(["H112", "O", "H24", ""]), 製造板厚=pick([1.5, 3.0, 12.0, 0.8123]),
+                   製造板幅=pick([float(w), w + 0.5, 0.0]) if n % 9 == 0 else float(w), 製造板丈=float(l), 設計_設備コース=box or pick(["L1,K2", "", "HVC"]), 実績_設備コース=pick(["L1", ""]), BOX最終実績_設備名=hot, BOX最終実績_板厚=final[0], BOX最終実績_板幅=final[1],
+                   BOX最終実績_板丈=final[2], BOX最終実績_枚本数=pick([None, 0, 12, 1200]), BOX実績_板厚=final[0], BOX実績_板幅=final[1], BOX実績_板丈=final[2], 品質グレード_表面処理=pick(["S", "T", "A", ""]), 検査番号=pick(["", "K123"]), **size)
+        have = {r[1] for r in conn.execute("PRAGMA table_info(仕掛ロット)")}
+        add("仕掛ロット", **{k: v for k, v in row.items() if k in have})
+        if n % 17 == 3:
+            add("仕掛ロット", **{k: v for k, v in row.items() if k in have})
+        if box:
+            for b in range(pick([0, 1, 3])):
+                add("仕掛ロット_2つ目", ロット番号=row["ロット番号"], BOX番号=str(b + 1), BOX設計_設備名=pick(["L1", "GFS", ""]), 板厚=1.5, 板幅=float(w - b), 板丈=float(l), 出どころ=pick(["設計", "実績"]))
+        for h in range(pick([0, 1, 1, 2, 4])):
+            order = f"J{1000 + n * 3 + h % 3}"
+            add("仕掛引当", ロット番号=row["ロット番号"], 受注番号=order, 引当数量=pick([0.0, 100.0, 2500.5, 12.0]), 引当調整NO=pick(["", "0", "3"]), 引当番号=f"{h + 1:02d}", 検査番号=pick(["", "H77"]))
+            if not conn.execute("SELECT 1 FROM 仕掛受注 WHERE 受注番号 = ?", (order,)).fetchone():
+                add("仕掛受注", 受注番号=order, 納入先名称=pick(["倉庫A", "納入先B", ""]), 包装仕様NO=pick(SPEC), 取引先名称=pick(["取引先A", "取引先B", ""]), 送り先名称=pick(["送り先C", ""]), 納送用コメント=pick(["至急", "", "積み&降ろし<注意>"]), 工場用コメント=pick(["", "工場\n2行"]),
+                    VC_表=pick(["", "VC1"]), VC_裏=pick(["", "VC2"]), EX_輸出区分=pick(["", "", "1", "EX"]), 材質_比重=pick([2.68, 2.7, 0.0, None]), 梱包単位_重量=pick([None, 0.0, 500.0, 2000.0]), 梱包単位_枚数=pick([None, 0.0, 20.0, 50.0]))
+    who = {"ログインID": me[0], "PC名": me[1]}
+    for right in pick([["Administrator"], ["Administrator"], ["L-1"], ["作業長", "HVC"], [], ["MODE_MATERIAL", "LVC"]]):
+        add("アクセス権限", 権限=right, 有効=1, 備考="", **who)
+    lots = [r[0] for r in conn.execute("SELECT DISTINCT ロット番号 FROM 仕掛ロット")]
+    masters = conn.execute("SELECT 業界, 記号, 幅, 丈, コード, 単位 FROM PalletMaster").fetchall()
+    from packaging_tool.sqlite_toolkit import now_db_string
+    for n, no in enumerate(lots[:12]):
+        if n % 3 == 0:
+            add("予定ロット", 予定ID=f"plan-{n}", LotNo=no, ライン=pick(["L-1", "HVC", "LVC"]), 状態=pick(["予定", "予定", "作業済み", "取り消し"]), 送った端末="PC-9", 送った人="送り手", 送った日時=now_db_string(), 要約="12枚")
+        if masters and n % 2 == 0:
+            m = pick(masters)
+            hin = pick([f"{m[0]}\u3000{m[1]}\u3000{m[2]}x{m[3]}", f"一般\u3000\u3000{m[2]}x{m[3]}", "一般\u3000\u3000777x1555", "EX", "蓋"])
+            add("資材パレット注文管理", 登録日時=now_db_string(), LotNo=no, 品名=hin, 発注コード=pick([m[4], "", "---"]), 単位=pick([m[5], "台", "枚"]), 幅=m[2], 丈=m[3], 発注数=2, 取り消し済=pick(["", "", "1"]), 発注キー=f"key-{n}")
+
+
+# ------------------------------------------------------------------ 2つの相手
+class Flask:
+    def __init__(self, mode: str):
+        from packaging_tool import spec_sheet
+
+        class Quiet:
+            def __getattr__(self, _name):
+                return lambda *_a, **_k: None
+        spec_sheet.get_fetcher = lambda: Quiet()
+        from app import create_app
+        self.app = create_app(mode, token=TOKEN, port=8713)
+        self.app.config.update(TESTING=False, PROPAGATE_EXCEPTIONS=False, READY=True)
+        self.client = self.app.test_client()
+
+    def send(self, method: str, path: str, query: str, body):
+        headers = {"X-Tool-Token": TOKEN}
+        kw = {} if body is None else {"data": json.dumps(body), "content_type": "application/json"}
+        r = self.client.open(quote(path) + ("?" + query if query else ""), method=method, headers=headers, base_url="http://127.0.0.1:8713", **kw)
+        return r.status_code, r.headers.get("Content-Type", ""), r.get_data(as_text=True)
+
+
+class Rust:
+    def __init__(self, exe: Path, conf: dict, log: Path):
+        self.log = open(log, "w", encoding="utf-8")                                             # noqa: SIM115
+        self.p = subprocess.Popen([str(exe), json.dumps(conf)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, text=True, encoding="utf-8")
+
+    def send(self, method: str, path: str, query: str, body):
+        headers = {"Host": "127.0.0.1:8713", "X-Tool-Token": TOKEN}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        self.p.stdin.write(json.dumps({"method": method, "path": path, "query": query, "headers": headers, "body": "" if body is None else json.dumps(body)}) + "\n")
+        self.p.stdin.flush()
+        line = self.p.stdout.readline()
+        if not line:
+            raise RuntimeError("Rust の側が止まりました: " + Path(self.log.name).read_text("utf-8")[-2000:])
+        r = json.loads(line)
+        kind = next((v for k, v in r["headers"] if k.lower() == "content-type"), "")
+        return r["status"], kind, r["body"]
+
+
+# ------------------------------------------------------------------ 要求を作る
+class Player:
+    """直前の答えを見て、次の要求を決める"""
+
+    def __init__(self, rnd: random.Random, conn: sqlite3.Connection):
+        self.rnd, self.state, self.list = rnd, {}, {}
+        q = lambda s: [r[0] for r in conn.execute(s)]                                           # noqa: E731
+        self.lots = q("SELECT DISTINCT ロット番号 FROM 仕掛ロット") or ["R4000Q0"]
+        self.plans = q("SELECT 予定ID FROM 予定ロット") + ["無い予定"]
+        self.masters = conn.execute("SELECT 管理番号, 幅, 丈, 記号, コード, 単位 FROM PalletMaster").fetchall()
+        self.boards = conn.execute("SELECT DISTINCT ボード幅, ボード丈, ボードタイプ FROM BoardMaster WHERE ボードタイプ <> '拠点'").fetchall()
+        self.queue: list = []
+
+    def saw(self, path: str, text: str) -> None:
+        try:
+            v = json.loads(text)
+        except ValueError:
+            return
+        if isinstance(v, dict) and "boards" in v and "rows" in v:
+            self.state = v
+        if isinstance(v, dict) and "headers" in v:
+            self.list = v
+
+    def size(self) -> tuple:
+        p = self.rnd.choice
+        w, l = p(DIMS)
+        return p([(w, l), (w - 20, l - 30), (str(w), str(l)), (f" {w} ", ""), ("", ""), ("abc", l), ("１０００", "2000"), (-5, 0), (w + 0.5, l)])
+
+    def row(self) -> dict:
+        p = self.rnd.choice
+        if self.state.get("rows") and self.rnd.random() < .7:
+            r = p(self.state["rows"])
+            return {k: r[k] for k in ("width", "length", "symbol", "id", "code", "unit")}
+        if not self.masters:
+            return {"width": 1000, "length": 2000, "symbol": "", "id": 1}
+        m = p(self.masters)
+        b = {"width": m[1], "length": m[2], "symbol": m[3] or "", "id": m[0], "code": m[4] or "", "unit": m[5]}
+        if self.rnd.random() < .15:
+            b.update(p([{"id": 99999}, {"id": None}, {"width": "x"}, {"symbol": "無い"}, {"code": ""}]))
+        return b
+
+    def next(self) -> tuple:
+        if self.queue:
+            q = self.queue.pop(0)
+            return q() if callable(q) else q
+        r, p = self.rnd.random(), self.rnd.choice
+        return self.lot(p) if r < .3 else self.select(p)
+
+    def lot(self, p) -> tuple:
+        no = p(self.lots)
+        get, post = (lambda path, **q: ("GET", path, urlencode(q), None)), (lambda path, **b: ("POST", path, "", b))
+        text = p(["R40", "5052", "1000", "A", "TST", "ロット", "製造", "1", "0", "引当", "H112", "無い", "", "Ｒ４００１Ｑ１", "板幅", "S"])
+        kinds = [
+            lambda: get(f"/api/lot/{no}"), lambda: get(f"/api/lot/{no}"), lambda: get(f"/api/lot/{no.lower()}", box_pick=p(["", "1", "2", "x"])), lambda: get(f"/api/lot/{p(['無い', 'Ｒ４００１Ｑ１', 'r-4001 q1'])}"), lambda: get(f"/api/lot/{no}/peek"),
+            lambda: get(f"/api/lot/{no}/hiki/{p(['01', '02', '03', '99'])}", pick=p(["0", "1", "1"])), lambda: post("/api/lot/expand"), lambda: post("/api/lot/expand"), lambda: get("/lot", lot=p(["", no])), lambda: get("/api/lot/plans", refresh=p(["", "1"])),
+            lambda: post(f"/api/lot/plans/{p(self.plans)}/seen", opened=p([True, False])), lambda: post(f"/api/lot/plans/{p(self.plans)}/done"), lambda: post("/api/lot/plans/start", lot_no=no, step=p(["all", "open", "orders", "pallet", "", "x"])), lambda: post("/api/lot/plans/start", lot_no=no),
+            lambda: get("/api/lot/list"), lambda: post("/api/lot/list/filter/quick", name=p(["plate", "coil", "done", "notdone", "x"])), lambda: post("/api/lot/list/filter/clear"), lambda: post("/api/lot/list/search", text=text), lambda: get("/api/lot/list/suggest", q=text),
+            lambda: post("/api/lot/list/filter/remove", index=p([0, 1, -1, "0", "x", None])), lambda: post("/api/lot/list/sort", column=p(["lot_no", "width", "hiki", "final_count", "zaishitsu", "x"])), lambda: post("/api/lot/list/page-size", size=p([50, "100", 7, "x", None])),
+            lambda: post("/api/lot/list/filter/add", column=p(["zaishitsu", "width", "hiki", "hiki_count", "final_equipment", "length", "x"]), op=p(["=", "≠", "含む", "≥", "<", "あり", "なし"]), value=p(["5052", "1000", 1, "1", "", "あ", 12.5, None, "nan"])),
+            lambda: post("/api/lot/list/saved/" + p(["save", "load", "delete", "load"]), name=p(["板だけ", "あ", "", " 板だけ ", "長" * 25])),
+        ]
+        if self.rnd.random() < .35:
+            self.queue = [post("/api/lot/expand"), get("/api/selection/state")]
+            return get(f"/api/lot/{no}")
+        return p(kinds)()
+
+    def select(self, p) -> tuple:
+        post = lambda path, **b: ("POST", "/api/selection/" + path, "", b)                      # noqa: E731
+        s, rows = self.state, self.row()
+        (w, l), n = self.size(), p([0, 1, 1, 2, 5, -1, "2", "x", None])
+        product = dict(zip(("product_width", "product_length"), p([self.size(), ("", "")])))
+        board = p(self.boards) if self.boards else (1000, 2000, "ハードボード")
+        ids = [r.get("id") for r in (s.get("admin", {}).get("patterns") or []) if isinstance(r, dict)] + [None, 999]
+        kinds = {
+            "pallet": [lambda: post("pallet/apply", width=w, length=l), lambda: post("pallet/pick", **rows, **product), lambda: post("pallet/pick", **rows, **product), lambda: post("pallet/list", product_width=w, product_length=l, pallet_width="", pallet_length=""),
+                       lambda: post("pallet/list", pallet_width=w, pallet_length=l), lambda: post("pallet/search", product_width=w, product_length=l), lambda: post("pallet/search", **product, pallet_width=w, pallet_length=l), lambda: post("lid/pick", **rows), lambda: post("lid/clear"),
+                       lambda: post("product/apply", width=w, length=l)],
+            "modes": [lambda: post("toggle/" + p(["fatigue", "show_all", "ex_only", "two_stack", "two_stack", "stock_aware", "x"])), lambda: post("1p0113/force"), lambda: post("protec/force"), lambda: post("1p0113/qty", qty=n), lambda: post("1p0113/size", width=w, length=l),
+                      lambda: post("1p0113/size", reset=True), lambda: post("board-type", board_type=p(["ハードボード", "IKボード", "プロテックボード", "無い"]))],
+            "boards": [lambda: post("boards/auto-select"), lambda: post("boards/auto-select"), lambda: post("boards/place"), lambda: post("boards/place"), lambda: post("boards/add", category=p(["upper", "lower", "上用", "下用", "x"]), width=board[0], length=board[1], count=n),
+                       lambda: post("boards/remove", category=p(["upper", "lower", "上用", "下用"]), index=n), lambda: post("boards/candidate"), lambda: post("boards/use"), lambda: post("boards/clear"), lambda: post("angles/auto"), lambda: post("angles/add", length=p([1000, 2000, "x", 300])),
+                       lambda: post("angles/remove", index=n), lambda: post("angles/draw")],
+            "records": [lambda: post("auth", password=p([os.environ["PACKAGING_TOOL_ADMIN_PASSWORD"], "ちがう"])), lambda: post("pattern/save"), lambda: post("pattern/load", id=p(ids)), lambda: post("pattern/delete", id=p(ids)), lambda: post("map"), lambda: post("stock"), lambda: post("send"),
+                        lambda: post("report/" + p(["label", "cut-request", "x"]) + "/edits", edits=p([{"lot_no": "直した", "memo": 3}, None, {}])), lambda: ("GET", "/report/" + p(["plan", "label", "cut-request", "x"]), urlencode({"t": TOKEN, "use_len_cut": p(["0", "1"])}), None),
+                        lambda: ("POST", "/api/selection/report/cut-request/send", "use_len_cut=" + p(["0", "1"]), p([{}, {"again": True}, {"replace": True}, {"edits": {"lot_no": "X1"}}]))],
+            "look": [lambda: ("GET", "/selection", "", None), lambda: ("GET", "/api/selection/state", "", None)],
+        }
+        if self.rnd.random() < .12 and s.get("rows"):
+            return self.deep(p, post)
+        if self.rnd.random() < .08:
+            self.queue = [post("boards/auto-select"), post("boards/place"), post("angles/auto"), post("angles/draw"), post("pattern/save"), post("send"), ("GET", "/report/" + p(["plan", "label", "cut-request"]), "t=" + TOKEN, None)]
+        if self.rnd.random() < .02:
+            return post("clear")
+        return p(kinds[p(["pallet", "pallet", "modes", "boards", "boards", "records", "look"])])()
+
+
+    def deep(self, p, post) -> tuple:
+        """行を選んで、置いて、実績を残して、読み直すまで"""
+        row = p(self.state["rows"])
+        product = p([{"product_width": str(row["width"] - p([10, 20, 45])), "product_length": str(row["length"] - p([10, 30, 90]))}, {}])
+        board = p(self.boards) if self.boards else (600, 900)
+        hand = [post("boards/add", category=p(["upper", "lower"]), width=board[0], length=board[1], count=p([1, 2, 3])), post("boards/remove", category=p(["upper", "lower"]), index=0)]
+        first = hand if self.rnd.random() < .3 else [post("toggle/" + p(["fatigue", "stock_aware", "two_stack"]))] if self.rnd.random() < .3 else []
+        load = lambda what: lambda: post("pattern/" + what, id=next((r.get("id") for r in self.state.get("admin", {}).get("patterns") or []), 1))   # noqa: E731
+        self.queue = first + [post("boards/auto-select")] + p([[], [], [post("boards/candidate")], hand[:1], [post("boards/candidate"), post("boards/candidate"), post("boards/candidate")]]) + [
+            post("boards/place"), post("angles/auto"), post("angles/draw"), post("auth", password=os.environ["PACKAGING_TOOL_ADMIN_PASSWORD"]), post("pattern/save"), ("GET", "/selection", "", None), post("boards/use"), post("map"), post("stock"),
+            ("GET", "/report/" + p(["plan", "label", "cut-request"]), "t=" + TOKEN, None), post("boards/clear")] + p([[], [load("load"), post("boards/place"), post("pattern/save"), load("delete")], [load("load"), ("GET", "/report/plan", "t=" + TOKEN, None)]])
+        return post("pallet/pick", **{k: row[k] for k in ("width", "length", "symbol", "id", "code", "unit")}, **product)
+
+
+# ------------------------------------------------------------------ 比べる
+def differences(a: str, b: str) -> str:
+    try:
+        x, y = json.loads(a), json.loads(b)
+    except ValueError:
+        return "\n".join(list(difflib.unified_diff(a.splitlines(), b.splitlines(), "Python", "Rust", lineterm="", n=0))[:24])[:3000]
+    out: list = []
+
+    def walk(p, q, where):
+        if len(out) >= 12 or (type(p) is type(q) and p == q):
+            return
+        if isinstance(p, dict) and isinstance(q, dict):
+            for k in list(p) + [k for k in q if k not in p]:
+                walk(p.get(k, "<無い>"), q.get(k, "<無い>"), f"{where}.{k}")
+        elif isinstance(p, list) and isinstance(q, list) and len(p) == len(q):
+            for i, (u, v) in enumerate(zip(p, q)):
+                walk(u, v, f"{where}[{i}]")
+        else:
+            out.append(f"  {where}\n    Python: {json.dumps(p, ensure_ascii=False)[:500]}\n    Rust  : {json.dumps(q, ensure_ascii=False)[:500]}")
+    walk(x, y, "")
+    return "\n".join(out) or "  (並びか書き方の違い)\n" + a[:300] + "\n" + b[:300]
+
+
+def dump(path: Path) -> list[str]:
+    conn = sqlite3.connect(path)
+    out = []
+    for (name,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").fetchall():
+        out += [hide(f"{name}: {row}") for row in conn.execute(f'SELECT * FROM "{name}"')]
+    conn.close()
+    return out
+
+
+def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
+    rnd = random.Random(seed)
+    home = Path(tempfile.mkdtemp(prefix=f"screen{seed}_"))
+    os.environ.update({"PACKAGING_TOOL_DB_PATH": str(home / "py" / "手元.db"), "PACKAGING_TOOL_LOG_DIR": str(home / "log"), "PACKAGING_TOOL_CONFIG_PATH": str(home / "py" / "user_config.json"), "PACKAGING_TOOL_MASTER_DB_DIR": str(home / "共有"),
+                       "PACKAGING_TOOL_LOT_DB_DIR": str(home / "仕掛"), "PACKAGING_TOOL_ADMIN_PASSWORD": "test-pass", "LOCALAPPDATA": str(home / "local"), "XDG_DATA_HOME": str(home / "local"), "USERNAME": "tester", "COMPUTERNAME": "PC-1"})
+    for d in ("py", "rs", "log"):
+        (home / d).mkdir()
+    sys.path.insert(0, str(ROOT))
+    from app import app_config
+    from packaging_tool import access_control, config, db, floor_plan
+    me = access_control.current_identity()
+    (home / "py" / "user_config.json").write_text(json.dumps(rnd.choice([{}, {"position": "HVC"}, {"position": "L-1", "theme": "dark"}])), "utf-8")
+    conn = sqlite3.connect(home / "py" / "手元.db")
+    conn.row_factory = sqlite3.Row
+    db.apply_schema(conn)
+    fill(conn, rnd, (me.login_id, me.pc_name))
+    conn.commit()
+    player = Player(rnd, conn)
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    conn.close()
+    for f in ("手元.db", "user_config.json"):
+        shutil.copy(home / "py" / f, home / "rs" / f)
+    mode = rnd.choice(["field", "field", "field", "material"])
+    py = Flask(mode)
+    c = py.app.config
+    conf = {"root": str(ROOT), "db": str(home / "rs" / "手元.db"), "shared": str(config.master_db_dir()), "local": str(home / "local"), "app_id": c["APP_ID"], "version": c["VERSION"],
+            "display_name": c["DISPLAY_NAME"], "token": TOKEN, "port": 8713, "health_poll_sec": app_config.health_poll_seconds(), "job_poll_ms": app_config.job_poll_ms(), "settings": str(home / "rs" / "user_config.json"), "floor_plan": str(floor_plan.USER_PATH),
+            "login_id": me.login_id, "pc_name": me.pc_name, "admin_default": "test-pass", "mode": mode, "log": True}
+    rs = Rust(exe, conf, home / "rust.log")
+    bad, past, count = 0, [], {}
+    for n in range(steps):
+        ask = player.next()
+        a, b = py.send(*ask), rs.send(*ask)
+        player.saw(ask[1], a[2])
+        past.append(ask)
+        count[a[0]] = count.get(a[0], 0) + 1
+        if os.environ.get("SCREEN_COUNT"):
+            where = re.sub(r"R\d+Q\d|plan-\d+|TST\d+", "*", ask[1])
+            print(f"数 {a[0]} {ask[0]} {where}")
+        x, y = (a[0], a[1], hide(a[2])), (b[0], b[1], hide(b[2]))
+        if x != y and not (x[:2] == y[:2] and x[1].startswith("application/json") and json.loads(x[2]) == json.loads(y[2]) and False):
+            bad += 1
+            print(f"[NG] 種 {seed} の {n + 1} 番目 {ask[0]} {ask[1]}?{ask[2]} {json.dumps(ask[3], ensure_ascii=False)}\n  答え {x[:2]} / {y[:2]}\n{differences(x[2], y[2])}")
+            print("  その前: " + " → ".join(f"{q[1]} {json.dumps(q[3], ensure_ascii=False) if q[3] else q[2]}" for q in past[-5:-1]))
+            break
+    if not bad:
+        gap = [d for d in difflib.unified_diff(dump(home / "py" / "手元.db"), dump(home / "rs" / "手元.db"), "Python", "Rust", lineterm="", n=0)]
+        if gap:
+            bad = 1
+            print(f"[NG] 種 {seed}: 手元のDBが違います\n" + "\n".join(gap[:20])[:3000])
+    rs.p.stdin.close()
+    rs.p.wait(20)
+    print(f"種 {seed} ({mode}): {'食い違い' if bad else '一致'} {n + 1} 件 {count}", flush=True)
+    if keep:
+        print("  置き場所:", home)
+    else:
+        shutil.rmtree(home, ignore_errors=True)
+    return bad
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seeds", default="0-11")
+    ap.add_argument("--steps", type=int, default=60)
+    ap.add_argument("--jobs", type=int, default=3)
+    ap.add_argument("--exe", type=Path, default=ROOT / "src-tauri" / "target" / "debug" / ("pt_answers.exe" if os.name == "nt" else "pt_answers"))
+    ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--one", type=int)
+    a = ap.parse_args()
+    if a.one is not None:
+        return play(a.one, a.steps, a.exe, a.keep)
+    low, _, high = a.seeds.partition("-")
+    left, going, bad = list(range(int(low), int(high or low) + 1)), [], 0
+    while left or going:
+        while left and len(going) < a.jobs:
+            going.append(subprocess.Popen([sys.executable, __file__, "--one", str(left.pop(0)), "--steps", str(a.steps), "--exe", str(a.exe)] + (["--keep"] if a.keep else []), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8"))
+        text = going[0].communicate()[0]
+        code = going.pop(0).returncode
+        bad += code != 0
+        shown = [x for x in text.splitlines() if x.startswith(("種 ", "数 ")) or code and not re.match(r"\d{4}/\d\d/\d\d .* \| (DEBUG|INFO|WARNING) \|", x)]
+        print("\n".join(shown))
+    print(f"結果: {'NG' if bad else 'OK'}(食い違った種 {bad})")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
