@@ -89,7 +89,6 @@ jobs:
           retention-days: 5
 
   old:
-    needs: build
     runs-on: windows-latest
     timeout-minutes: 40
     env:
@@ -115,26 +114,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-
-      - uses: actions/download-artifact@v6
-        with:
-          name: test-parts
-          path: parts
-
       - name: 前の版を動かして、引き継ぐデータを作る
         run: |
           python -m pip install -r old/requirements.txt pyodbc
           if ($LASTEXITCODE) { exit 1 }
           python tools-src/tools/carry_data.py --app old --home C:\pt_carry
           if ($LASTEXITCODE) { exit 1 }
-
-      - name: 前の版が動いたままの PC で、この版を起動・停止する
-        env:
-          PT_ROOT: ${{ github.workspace }}\new
-        run: node new/tests/windows/swap.mjs --exe parts/PackagingTool.exe --app old --python python
 
       - name: Access の部品(ACE)を入れる(試験用。配らない)
         run: |
@@ -151,6 +136,45 @@ jobs:
           path: C:\pt_carry
           if-no-files-found: error
           retention-days: 5
+
+  # 前の版(4.9.10)が動いたままの PC でも、起動・停止できるか
+  swap:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: new
+
+      # 前の版(Python だけで動く最後の版 4.9.10)
+      - uses: actions/checkout@v5
+        with:
+          ref: 73d98f31adf62e3b5e09691f8b6b115f1f0f42f9
+          path: old
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: test-parts
+          path: parts
+
+      - name: 前の版の部品を入れる
+        run: python -m pip install -r old/requirements.txt
+
+      - name: 前の版が動いたままの PC で、この版を起動・停止する
+        env:
+          PT_ROOT: ${{ github.workspace }}\new
+        run: node new/tests/windows/swap.mjs --exe parts/PackagingTool.exe --app old --python python
 
   no-python:
     needs: [build, old]

@@ -26,9 +26,14 @@ async function old() {
 const a = await old();
 const now = await startBrowser(exe, a.env);
 check((await within(a.ended, 10_000)) !== null, `この版を起動すると、前の版は終わる(いまは VER${now.ready.version})`);
-check(run(exe, ["--status"], a.env).code === 0, "この版が使える");
-check(run(exe, ["--stop"], a.env).code === 0, "止めた");
+const said = (list, env) => { const r = run(exe, list, env); return { ...r, says: `${list[0]} → ${r.code} ${r.text.trim()}` }; };
+const status = said(["--status"], a.env);
+check(status.code === 0, `この版が使える(${status.says})`);
+const stop = said(["--stop"], a.env);
+check(stop.code === 0, `止めた(${stop.says})`);
 check((await within(now.ended, 30_000)) === 0, "exe が終わった");
 const b = await old();
-check(run(exe, ["--stop"], b.env).code === 0 && (await within(b.ended, 10_000)) !== null, "この版の --stop(stop.bat)で、動いている前の版も止まる");
+const last = said(["--stop"], b.env);
+const gone = await within(b.ended, 10_000);
+check(last.code === 0 && gone !== null, `この版の --stop(stop.bat)で、動いている前の版も止まる(${last.says} / 前の版の終了コード ${gone})`);
 finish();
