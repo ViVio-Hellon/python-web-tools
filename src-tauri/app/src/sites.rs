@@ -20,6 +20,9 @@ pub struct Defaults {
     pub lot: PathBuf,
     pub export: PathBuf,
     pub names: Names,
+    /// ログの既定の出力先と、それが環境変数で決められているか
+    pub logs: PathBuf,
+    pub logs_locked: bool,
 }
 
 pub struct Sites {
@@ -29,8 +32,8 @@ pub struct Sites {
     /// この端末の置き場所(`backup`・`work` など)
     pub local: PathBuf,
     pub defaults: Defaults,
-    /// いまのログの出力先
-    pub log_dir: RwLock<PathBuf>,
+    /// 設定で選んだログの出力先(既定なら None)と、選んだ所に書けない理由
+    pub log_to: RwLock<(Option<PathBuf>, String)>,
     pub pc: String,
     pub version: String,
 }
@@ -148,7 +151,7 @@ impl Sites {
         LedgerPlaces { folders, stems: names.iter().map(|n| sdb::stem_of(n).to_lowercase()).collect() }
     }
     pub fn logs(&self) -> PathBuf {
-        self.log_dir.read().unwrap_or_else(|e| e.into_inner()).clone()
+        self.log_to.read().unwrap_or_else(|e| e.into_inner()).0.clone().unwrap_or_else(|| self.defaults.logs.clone())
     }
     /// きょうの取り込み診断
     pub fn diag(&self) -> PathBuf {

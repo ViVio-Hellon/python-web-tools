@@ -347,6 +347,17 @@ fn saved(s: &UserSettings) -> Map<String, J> {
     }).collect()
 }
 
+/// 覚えた条件の名前と、その中身の言い方(設定の「よく使う条件」)
+pub fn saved_labels(s: &UserSettings) -> Vec<(String, Vec<String>)> {
+    let mut all: Vec<(String, Vec<String>)> = saved(s).into_iter().map(|(name, items)| {
+        let t = |v: &J, k: &str| v.get(k).map_or(String::new(), crate::pyjson::py_str_plain);
+        let labels = items.as_array().into_iter().flatten().filter_map(|i| Some(format!("{} {} {}", by_key(i.get("column")?.as_str()?)?.label, t(i, "op"), t(i, "value")))).collect();
+        (name, labels)
+    }).collect();
+    all.sort();
+    all
+}
+
 /// 検索欄の候補(よく使う条件・列の名前・値)
 pub fn suggest(conn: &Connection, text: &str, s: &UserSettings) -> Vec<J> {
     let text = strip(text);

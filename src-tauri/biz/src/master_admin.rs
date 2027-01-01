@@ -1009,6 +1009,26 @@ pub fn find_dupes(rows: Vec<Row>) -> Vec<DupGroup> {
     out
 }
 
+impl DupGroup {
+    /// 「コード(幅×丈 単位 / …)」
+    pub fn describe(&self) -> String {
+        let unit = |r: &Row| Some(trimmed(r.get("単位"))).filter(|u| !u.is_empty()).unwrap_or_else(|| "(単位なし)".into());
+        let all: Vec<String> = self.rows.iter().map(|r| format!("{}×{} {}", same_size(r.get("幅")), same_size(r.get("丈")), unit(r))).collect();
+        format!("{}({})", self.code, all.join(" / "))
+    }
+}
+/// 手元の写しで、重複している発注コード
+pub fn local_dupes(conn: &Connection) -> Vec<DupGroup> {
+    let names: Vec<String> = select(conn, "PRAGMA table_info(PalletMaster)", &[], &utf8).unwrap_or_default().iter().map(|r| r.get("name").py_str()).collect();
+    if !names.iter().any(|n| n == "コード") {
+        return Vec::new();
+    }
+    find_dupes(select(conn, &format!("SELECT {} FROM PalletMaster", dup_select(&names)), &[], &utf8).unwrap_or_default())
+}
+fn dup_select(names: &[String]) -> String {
+    DUP_COLUMNS.iter().map(|c| if names.iter().any(|n| n == c) { q(c) } else { format!("NULL AS {}", q(c)) }).collect::<Vec<_>>().join(", ")
+}
+
 pub fn dup_summary(groups: &[DupGroup]) -> String {
     if groups.is_empty() {
         return String::new();
@@ -1021,8 +1041,7 @@ fn dupes_of(path: &Path, names: &[String]) -> Vec<DupGroup> {
     if !names.iter().any(|n| n == "コード") {
         return Vec::new();
     }
-    let cols: Vec<String> = DUP_COLUMNS.iter().map(|c| if names.iter().any(|n| n == c) { q(c) } else { format!("NULL AS {}", q(c)) }).collect();
-    find_dupes(sdb::read_query(path, &format!("SELECT rowid AS \"_rid\", {} FROM {}", cols.join(", "), q(PALLETS)), &[]).unwrap_or_default())
+    find_dupes(sdb::read_query(path, &format!("SELECT rowid AS \"_rid\", {} FROM {}", dup_select(names), q(PALLETS)), &[]).unwrap_or_default())
 }
 
 // ------------------------------------------------------------------ 中身を見る(master_browse)

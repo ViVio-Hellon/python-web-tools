@@ -53,6 +53,21 @@ impl Status {
 }
 
 /// `[0-9A-Za-z]{1,12}`
+/// 取得先URLの書き方で困るところ(無ければ空)
+pub fn template_problem(template: &str) -> String {
+    let t = crate::pynum::strip(template);
+    let low = t.to_lowercase();
+    if t.is_empty() {
+        String::new()
+    } else if !low.starts_with("http://") && !low.starts_with("https://") {
+        "http:// または https:// で始めてください".into()
+    } else if !t.contains(PLACEHOLDER) {
+        format!("包装仕様NOの位置に {PLACEHOLDER} を入れてください")
+    } else {
+        String::new()
+    }
+}
+
 pub fn is_valid_no(no: &str) -> bool {
     (1..=12).contains(&no.len()) && no.bytes().all(|b| b.is_ascii_alphanumeric())
 }

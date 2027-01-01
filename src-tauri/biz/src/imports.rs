@@ -209,6 +209,27 @@ pub fn table_list(kind: &str) -> Vec<String> {
         v => strings(v).iter().map(|s| s.to_string()).collect(),
     }
 }
+/// 化けた字(置き換えの字)が入った行の数。表の名前の順
+pub fn mojibake_rows(conn: &Connection) -> Vec<(String, i64)> {
+    let mut out = Vec::new();
+    for table in table_list("tables").into_iter().chain(table_list("lots")) {
+        let names: Vec<String> = select(conn, &format!("PRAGMA table_info([{table}])"), &[], &utf8).unwrap_or_default().iter().map(|r| r.get("name").py_str()).collect();
+        if names.is_empty() {
+            continue;
+        }
+        let cond = names.iter().map(|c| format!("[{c}] LIKE ?1")).collect::<Vec<_>>().join(" OR ");
+        let n = conn.query_row(&format!("SELECT COUNT(*) FROM [{table}] WHERE {cond}"), ["%\u{fffd}%"], |r| r.get::<_, i64>(0)).unwrap_or(0);
+        if n > 0 {
+            out.push((table, n));
+        }
+    }
+    out.sort();
+    out
+}
+/// 無いと選べないマスタのうち、手元で空のもの
+pub fn missing_master_tables(conn: &Connection) -> Vec<&'static str> {
+    ["PalletMaster", "BoardMaster", "CornerboardMaster"].into_iter().filter(|t| conn.query_row(&format!("SELECT COUNT(*) FROM [{t}]"), [], |r| r.get::<_, i64>(0)).unwrap_or(0) == 0).collect()
+}
 /// 仕掛台帳の表とファイル名
 pub fn lot_files() -> Vec<(String, String)> {
     DATA["lot_files"].as_object().into_iter().flatten().map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string())).collect()

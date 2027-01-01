@@ -338,6 +338,32 @@ pub fn fit_row(row: &Row, en: &Engine) -> RowFit {
     got
 }
 
+/// 固定の適合表を引くときにそろえた、書き方のゆれ(管理番号, 列, 元, 表の書き方)
+pub fn loose_key_rows(conn: &Connection) -> Vec<(i64, &'static str, String, String)> {
+    let t = match local_engine(conn) {
+        Ok(en) => en.table,
+        Err(m) => {
+            crate::log::warn("packaging_tool.pallet_service", &format!("固定適合表を読めないので表記ゆれを数えません: {m}"));
+            return vec![];
+        }
+    };
+    let rows = select(conn, "SELECT 管理番号, 記号, 業界 FROM PalletMaster", &[], &utf8).unwrap_or_default();
+    let mut out = Vec::new();
+    for r in &rows {
+        for column in ["業界", "記号"] {
+            let raw = if column == "記号" { base_symbol(r.get(column)) } else { r.get(column).text_or_empty() };
+            let key = normalize_key(&raw);
+            if key.is_empty() || strip(&raw) == key {
+                continue;
+            }
+            if t.single.contains_key(&key) || t.combo.keys().any(|pair| pair.split('|').any(|k| k == key)) {
+                out.push((size(r.get("管理番号")), column, raw, key));
+            }
+        }
+    }
+    out
+}
+
 // ------------------------------------------------------------------ 全部の計算し直し
 /// PalletMaster 全行を計算し直す。答えは Python の `RecomputeSummary` の中身(記録と画面の文は Python が書く)
 pub fn recompute(conn: &Connection) -> Result<J, String> {

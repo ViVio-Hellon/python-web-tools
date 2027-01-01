@@ -8,7 +8,7 @@
     <h3>{{ section.title }}</h3>
     {# 言葉はサーバが決める(`Section.label`)。「要確認」で済むところと、
        することを書いたほうがよいところがある #}
-    <span class="lv lv--{{ section.level }}">{{ section.label() }}</span>
+    <span class="lv lv--{{ section.level }}">{{ section.label }}</span>
   </header>
   <div class="pad">
     <dl class="checks">
@@ -23,10 +23,10 @@
       {% endfor %}
     </dl>
     {# 問題を見せた面には、直す手立てが無い。**そこから繋ぐ** #}
-    {% if section.action[0] %}
+    {% if section.action %}
     <div class="btn-row">
-      <button class="btn btn--find" type="button" data-goto="{{ section.action[1] }}">
-        <span class="gl">▸</span>{{ section.action[0] }}
+      <button class="btn btn--find" type="button" data-goto="{{ section.action.tab }}">
+        <span class="gl">▸</span>{{ section.action.label }}
       </button>
     </div>
     {% endif %}
@@ -237,7 +237,7 @@
       <section class="tabpanel tabpanel--scroll" id="panel-status" role="tabpanel" aria-labelledby="tab-status" hidden>
   <!-- 1. いまの状態 -->
   <div class="statusgrid" id="statusGrid">
-    {% for section in view.sections %}{{ checks(section) }}{% endfor %}
+    {% for section in state.sections %}{{ checks(section) }}{% endfor %}
   </div>
       </section>
       <section class="tabpanel" id="panel-master" role="tabpanel" aria-labelledby="tab-master" hidden>

@@ -365,8 +365,10 @@ impl Desk {
         let spec = self.lot.as_ref().filter(|r| r.found)?.odr.spec.clone();
         let was = self.protec.on;
         let types = self.board_types(e);
+        let chosen = self.board_type.clone();
         self.check_protec(e, &spec, self.order_size(), &types);
         if self.protec.on == was {
+            self.board_type = chosen;                                       // 判定が同じなら、選んである種別はそのまま
             return None;
         }
         let mut note = format!("プロテック条件が変わったので、このロットは{}(ボード種別 {})", if self.protec.on { "プロテックになりました" } else { "プロテックではなくなりました" }, self.board_type);

@@ -22,9 +22,9 @@ fn main() {
     let (settings, revs) = (Arc::new(UserSettings::new(s("settings").as_ref())), Arc::new(Revs::default()));
     let who = Identity { login_id: s("login_id"), pc_name: s("pc_name") };
     let shared = PathBuf::from(s("shared"));
-    let defaults = Defaults { master: shared.clone(), kanban: shared.clone(), threshold: shared, lot: s("lot_dir").into(), export: s("export").into(), names: Default::default() };
-    let sites = Arc::new(Sites { settings: settings.clone(), base: s("root").into(), local: s("local").into(), defaults, log_dir: RwLock::new(s("log_dir").into()), pc: who.pc_name.clone(), version: s("version") });
-    let world = World::new(Arc::new(Sync::new(sites, revs.clone())), s("db").into(), who.clone(), None, true);
+    let defaults = Defaults { master: shared.clone(), kanban: shared.clone(), threshold: shared, lot: s("lot_dir").into(), export: s("export").into(), names: Default::default(), logs: s("log_dir").into(), logs_locked: c["log_locked"] == json!(true) };
+    let sites = Arc::new(Sites { settings: settings.clone(), base: s("root").into(), local: s("local").into(), defaults, log_to: RwLock::default(), pc: who.pc_name.clone(), version: s("version") });
+    let world = Arc::new(World::new(Arc::new(Sync::new(sites, revs.clone())), s("db").into(), who.clone(), None, true));
     let hub = Hub { settings, floor_plan: s("floor_plan").into(), who, revs, admin_default: s("admin_default"), world };
     if c["log"] == json!(true) {
         pt_biz::log::set_sink(Some(Box::new(|name, level, text| eprintln!("{} {name} {text}", level.name()))));

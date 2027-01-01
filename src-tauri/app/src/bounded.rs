@@ -66,6 +66,11 @@ impl<T: Clone + Send + 'static> Flight<T> {
         }
         Outcome { done: true, value: if s.round == round { s.value.clone() } else { None }, late }
     }
+    /// 走っている1本が終わるのを `wait` 秒まで待つ(始めはしない)
+    pub fn wait_idle(&self, wait: f64) {
+        let s = self.lock();
+        let _ = self.ended.wait_timeout_while(s, Duration::from_secs_f64(wait.max(0.0)), |s| s.running);
+    }
     fn work(&self, work: impl FnOnce() -> Result<T, String>) {
         let began = Instant::now();
         let got = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).unwrap_or_else(|p| Err(panic_text(p.as_ref())));

@@ -689,6 +689,19 @@ pub struct Probe {
     pub encoding: String,
     pub error: String,
 }
+impl Probe {
+    pub fn ok(&self) -> bool {
+        !self.opened_by.is_empty()
+    }
+    /// 通らなかった開き方と理由
+    pub fn failures(&self) -> Vec<&(String, String)> {
+        self.attempts.iter().filter(|a| !a.1.is_empty()).collect()
+    }
+    /// いちばん初めの開き方で開けたか
+    pub fn normal(&self) -> bool {
+        self.ok() && self.failures().is_empty()
+    }
+}
 
 pub fn probe(path: &Path) -> Probe {
     let mut out = Probe { path: path.to_string_lossy().into_owned(), ..Probe::default() };

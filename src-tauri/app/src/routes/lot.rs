@@ -265,7 +265,7 @@ fn shown(c: &Ctx, r: &Found) -> J {
     view(r, dir2)
 }
 /// ロットを引いて、いまの作業にする
-fn select(c: &Ctx, no: &str) -> J {
+pub(super) fn select(c: &Ctx, no: &str) -> J {
     let no = lots::narrow_no(no);
     let picked = {
         let d = c.desk();

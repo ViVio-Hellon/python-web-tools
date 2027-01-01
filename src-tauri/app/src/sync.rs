@@ -153,8 +153,13 @@ impl Sync {
         Ok(got)
     }
 
-    /// 適合範囲を計算し直して、何をしたか残す。だめなら理由
+    /// 適合範囲を計算し直す。だめなら理由
     pub fn recompute(&self, conn: &Connection) -> Result<(), String> {
+        self.recompute_told(conn)?.map(drop)
+    }
+    /// 適合範囲を計算し直して、何をしたか残す。Ok(画面に出す文)か、計算できない理由(思わぬ失敗は外側の Err)
+    pub fn recompute_told(&self, conn: &Connection) -> Result<Result<String, String>, String> {
+        const LIST: usize = 10;
         const NAME: &str = "packaging_tool.pallet_service";
         let got = pallet_fit::recompute(conn)?;
         if got["ok"] != true {
@@ -162,14 +167,16 @@ impl Sync {
             if got["threshold"] == true {
                 log::warn(NAME, &format!("閾値が読めないため再計算しません: {why}"));
             }
-            return Err(why);
+            return Ok(Err(why));
         }
+        let counted: Vec<(&str, i64)> = [("丈適合min更新", "dake_min"), ("丈適合max更新", "dake_max"), ("巾適合min補完", "haba_min"), ("巾適合max補完", "haba_max"), ("脚数補完", "ashi"), ("桁数補完", "keta"), ("固定適合上書き", "fixed")]
+            .iter().map(|(n, k)| (*n, got[*k].as_i64().unwrap_or(0))).collect();
+        let mut said = vec![format!("{}行を見直しました。", got["total"])];
+        said.extend(counted.iter().map(|(n, c)| format!("  {n}: {c}件")));
         if got["total"] == 0 {
-            return Ok(());
+            return Ok(Ok(said.join("\n")));
         }
-        let counts: Vec<String> = [("丈適合min更新", "dake_min"), ("丈適合max更新", "dake_max"), ("巾適合min補完", "haba_min"), ("巾適合max補完", "haba_max"), ("脚数補完", "ashi"), ("桁数補完", "keta"), ("固定適合上書き", "fixed")]
-            .iter().map(|(n, k)| format!("{n}={}", got[*k])).collect();
-        log::info(NAME, &format!("適合範囲を計算し直しました({}行): {}", got["total"], counts.join(" / ")));
+        log::info(NAME, &format!("適合範囲を計算し直しました({}行): {}", got["total"], counted.iter().map(|(n, c)| format!("{n}={c}")).collect::<Vec<_>>().join(" / ")));
         let text = |v: &J| v.as_str().map(String::from).unwrap_or_else(|| v.to_string());
         let lines = |k: &str| got[k].as_array().cloned().unwrap_or_default();
         let loose: Vec<String> = lines("loose").iter().map(|m| format!("管理番号 {}  {}「{}」→ {}", m[0], text(&m[1]), text(&m[2]), text(&m[3]))).collect();
@@ -180,8 +187,18 @@ impl Sync {
         if !miss.is_empty() {
             log::warn(NAME, &format!("帯に当たらなかった行 {}件:\n  {}", miss.len(), miss.join("\n  ")));
         }
+        for (list, head, note) in [(&miss, "閾値の帯に当たらなかった行", "寸法が基準表の範囲外です。この行の適合範囲はそのままにしてあります"), (&loose, "書き方をそろえて拾った行", "選定は通ります。マスタ側をそろえておくと確実です")] {
+            if list.is_empty() {
+                continue;
+            }
+            said.extend([String::new(), format!("{head}: {}件", list.len()), format!("  ({note})")]);
+            said.extend(list.iter().take(LIST).map(|m| format!("  {m}")));
+            if list.len() > LIST {
+                said.push(format!("  ほか {}件(全部は app.log に出ています)", list.len() - LIST));
+            }
+        }
         self.revs.touch(&[PALLETS.to_string()]);
-        Ok(())
+        Ok(Ok(said.join("\n")))
     }
 
     // -------------------------------------------------------------- 書き戻し

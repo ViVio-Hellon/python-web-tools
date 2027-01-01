@@ -13,6 +13,7 @@ import difflib
 import html
 import json
 import os
+import platform
 import random
 import re
 import shutil
@@ -26,9 +27,10 @@ from urllib.parse import quote, urlencode
 
 ROOT = Path(__file__).resolve().parent.parent
 TOKEN = "test-token-abc123"
+PYTHON = sys.version.split()[0]
 HIDE = [(re.compile(p), r) for p, r in (
     (r"\d{4}[-/]\d\d[-/]\d\d[ T]\d\d:\d\d(:\d\d)?(\.\d+)?", "<日時>"), (r"\b\d\d?/\d\d? \d\d:\d\d\b", "<日時>"), (r"\b\d\d:\d\d:\d\d\b", "<時刻>"),
-    (r"(?<![0-9a-zA-Z])[0-9a-f]{12,}(?![0-9a-zA-Z])", "<番号>"), (r"エラー番号 [0-9A-Za-z-]+", "<エラー番号>"))]
+    (r"(?<![0-9a-zA-Z])[0-9a-f]{12,}(?![0-9a-zA-Z])", "<番号>"), (r"エラー番号 [0-9A-Za-z-]+", "<エラー番号>"), (r'"elapsed_sec": ?[0-9.]+', '"elapsed_sec": 0'), (r"終わり \([0-9.]+秒\)", "終わり"), (r"pbkdf2\$\d+\$[^\"]+", "<パスワード>"), (r"\b20\d{6}([-_]\d{6})?\b", "<日>"))]
 
 
 def hide(text: str) -> str:
@@ -143,6 +145,22 @@ def make_share(path: Path, rnd: random.Random, me: tuple[str, str]) -> None:
 RULES = ["見る順番", "番号", "グループ名", "VC優先", "材質", "製造材質"] + [k + t for k in ("板厚", "板幅", "板丈", "単重") for t in ("MIN", "MINより大", "MAX", "MAX未満")]
 
 
+def make_ledger(conn: sqlite3.Connection, home: Path, rnd: random.Random) -> None:
+    """仕掛台帳のファイル(手元の中身から。2つ目は少しだけ違う)。たまに無い"""
+    from packaging_tool import config, import_specs
+    for folder, chance in (("仕掛", .85), ("仕掛2", .7)):
+        for table, specs in import_specs.LOT_IMPORT_SPECS.items():
+            if rnd.random() > chance:
+                continue
+            cols = [s for s in specs if folder == "仕掛" or rnd.random() > .03]
+            out = sqlite3.connect(home / folder / config.LOT_DB_FILES[table])
+            out.execute("CREATE TABLE 仕掛 (" + ", ".join(f'"{s[1]}"' for s in cols) + ")")
+            rows = conn.execute("SELECT " + ", ".join(f'"{s[0]}"' for s in cols) + f' FROM "{table}"').fetchall()
+            out.executemany("INSERT INTO 仕掛 VALUES (" + ",".join("?" * len(cols)) + ")", [tuple(r) for r in rows if folder == "仕掛" or rnd.random() > .3])
+            out.commit()
+            out.close()
+
+
 def make_rules(path: Path, rnd: random.Random) -> None:
     """条件表(実績ダッシュボードが書くファイル)。無い・壊れている端末も混ぜる"""
     what, pick = rnd.choice(["無い", "壊れ", "表なし", "有", "有", "有", "有", "有"]), rnd.choice
@@ -229,8 +247,13 @@ class Flask:
                 return lambda *_a, **_k: None
         spec_sheet.get_fetcher = lambda: Quiet()
         from types import SimpleNamespace
-        from packaging_tool import nippou_done, sync_writeback
-        sync_writeback.threading = nippou_done.threading = SimpleNamespace(Thread=Now, Lock=__import__("threading").Lock)
+        from packaging_tool import import_specs, jobs, nippou_done, sync_writeback
+        sync_writeback.threading = nippou_done.threading = jobs.threading = SimpleNamespace(Thread=Now, Lock=__import__("threading").Lock, RLock=__import__("threading").RLock)
+
+        class InOrder(frozenset):
+            """並びが毎回変わらないように"""
+            __iter__ = lambda self: iter(sorted(frozenset.__iter__(self)))                      # noqa: E731
+        import_specs.OPTIONAL_TABLES = InOrder(import_specs.OPTIONAL_TABLES)
         from app import create_app
         self.app = create_app(mode, token=TOKEN, port=8713)
         self.app.config.update(TESTING=False, PROPAGATE_EXCEPTIONS=False, READY=True)
@@ -244,15 +267,20 @@ class Flask:
 
 
 class Rust:
-    def __init__(self, exe: Path, conf: dict, log: Path):
-        self.log = open(log, "w", encoding="utf-8")                                             # noqa: SIM115
-        self.p = subprocess.Popen([str(exe), json.dumps(conf)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, text=True, encoding="utf-8")
+    def __init__(self, exe: Path, conf: dict, home: Path):
+        self.home = home
+        self.log = open(home / "rust.log", "w", encoding="utf-8")                                # noqa: SIM115
+        self.p = subprocess.Popen([str(exe), json.dumps(conf)], env={k: self.mine(v) for k, v in os.environ.items()}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, text=True, encoding="utf-8")
+
+    def mine(self, text: str) -> str:
+        """Python の側の置き場所を、Rust の側の置き場所に"""
+        return text.replace(f"{self.home}/py", f"{self.home}/rs").replace(quote(f"{self.home}/py", safe=""), quote(f"{self.home}/rs", safe=""))
 
     def send(self, method: str, path: str, query: str, body):
         headers = {"Host": "127.0.0.1:8713", "X-Tool-Token": TOKEN}
         if body is not None:
             headers["Content-Type"] = "application/json"
-        self.p.stdin.write(json.dumps({"method": method, "path": path, "query": query, "headers": headers, "body": "" if body is None else json.dumps(body)}) + "\n")
+        self.p.stdin.write(json.dumps({"method": method, "path": path, "query": self.mine(query), "headers": headers, "body": "" if body is None else self.mine(json.dumps(body))}) + "\n")
         self.p.stdin.flush()
         line = self.p.stdout.readline()
         if not line:
@@ -327,6 +355,8 @@ class Player:
         r, p = self.rnd.random(), self.rnd.choice
         if self.rnd.random() < .25:
             return self.warehouse(p)
+        if self.rnd.random() < (.9 if os.environ.get("SCREEN_ONLY") == "settings" else .2):
+            return self.settings(p)
         if r > .55:
             return self.shelves(p) if r < .78 else self.stock(p)
         return self.lot(p) if r < .17 else self.select(p)
@@ -439,6 +469,30 @@ class Player:
             rows[0]["hatchu_suu"] = p(["0", "2", "5"])
         return ("POST", "/api/warehouse/send", "", {**body, **({"rows": rows} if len(rows) > 1 or rnd.random() < .7 else rows[0])})
 
+    def settings(self, p) -> tuple:
+        home, word = self.home, os.environ["PACKAGING_TOOL_ADMIN_PASSWORD"]
+        get, post = (lambda path, /, **q: ("GET", path, urlencode(q), None)), (lambda path, /, **b: ("POST", "/api/settings/" + path, "", b))
+        share, pw = str(home / "py" / "共有"), p([{"password": word}, {"password": word}, {"password": "ちがう"}, {}])
+        places = ["", share, str(home / "仕掛"), str(home / "仕掛2"), "相対/置き場", str(home / "無い"), None, 5]
+        test = p(["TST0001", "tst0002", "TST0009", p(self.lots)])
+        kinds = [
+            lambda: get("/settings", tab=p(["", "status", "logs", "x"])), lambda: get("/settings"), lambda: get("/api/settings/state"), lambda: get("/api/settings/state", fresh="1"),
+            lambda: post("save", **{p(["lot_dir2", "lot_dir2", "ls4_dir", "nippou_dir", "kanban_dir", "threshold_dir", "master_dir"]): p(places)}, **pw), lambda: post("save", lot_dir=str(home / "仕掛"), lot_dir2=str(home / "仕掛2"), password=word),
+            lambda: post("save", master_dir=share, kanban_dir=share, threshold_dir=share, nippou_dir=share, password=word), lambda: post("save", position=p(["HVC", "L-1", "無い拠点", "", None])),
+            lambda: post("save", auto_import=p([True, False, 0, "x"]), order_csv_dir=p(["", "出力", share])), lambda: post("save", spec_sheet_url=p(["", "http://example.invalid/a?no={no}", "ftp://x", " http://example.invalid/ "])),
+            lambda: post("save", lot_files2=p([{"仕掛ロット": "別.sqlite3"}, {"仕掛ロット": "a/b"}, {"無い表": "x"}, [1], None, {"LS4LOT": "L.sqlite3"}, {"仕掛引当": None}, {}]), **pw), lambda: post("save", ls4_name=p(["", "L2.sqlite3", "a:b"]), **pw),
+            lambda: post("admin-auth", password=p([word, word, "ちがう", None])), lambda: post("admin-password", current=p([word, "x"]), new=p(["abc", "abcd", word]), confirm="abcd"), lambda: post("admin-password", reset=True, current=p(["abcd", word])),
+            lambda: post("distribution/export", items=p([["master_db_dir", "position", "spec_sheet_url", "auto_import_on_start"], ["admin_password"], [], ["無い"], "x"]), maps=p([[], ["floor_plan"], ["floor_plan", "pallet_map"], ["x"], [1]]), **pw),
+            lambda: post("distribution/" + p(["remove", "reapply", "reapply", "x"]), **pw), lambda: post("lot-filter/delete", name=p(["板だけ", "あ", "無い", ""])), lambda: post("board-usage/export", dir=p(["", None, 5, str(home / "py" / "別の出力")])),
+            lambda: post("import", target=p(["all", "master", "lot", "x"])), lambda: post("import"), lambda: post("write-back"), lambda: post("recompute"), lambda: post("dedupe"),
+            lambda: get("/report/import-diag", t=TOKEN), lambda: post("import-diag/save"), lambda: get("/api/fs/list", path=p(["", share, str(home / "仕掛"), str(home / "仕掛" / "SIKALOT.sqlite3"), str(home / "無い"), "config", "相対"]), access=p(["", "1"])),
+            lambda: ("POST", "/api/client-store", "", p([{"set": {"pt.draft.a": "1", "x": "2"}, "delete": ["pt.draft.b"]}, {"set": {"pt.draft.a": "9", "pt.draft.b": 5}, "only_missing": True}, {}])),
+            lambda: get("/api/settings/work-lines"), lambda: post("work-lines/test", lot_no=p(self.lots + ["", "無い", None])), lambda: get("/api/settings/nippou-done"), lambda: post("nippou-done"),
+            lambda: get("/api/settings/test-lots"), lambda: post("test-lots", preset=p(["normal", "bare", "protec_1216", "x", None]), values=p([{}, None, {"width": "1219", "thickness": "あ"}, {"length": "2438", "customer": None}])), lambda: post("test-lots", preset=p(["bare", "normal"])),
+            lambda: post(f"test-lots/{test}/delete"), lambda: post(f"test-lots/{test}/open"), lambda: post("test-lots/check", lot_no=p(["", "", "TST0001", None])),
+        ]
+        return p(kinds)()
+
     def lot(self, p) -> tuple:
         no = p(self.lots)
         get, post = (lambda path, **q: ("GET", path, urlencode(q), None)), (lambda path, **b: ("POST", path, "", b))
@@ -519,6 +573,9 @@ def differences(a: str, b: str) -> str:
             for i, (u, v) in enumerate(zip(p, q)):
                 walk(u, v, f"{where}[{i}]")
         else:
+            if isinstance(p, str) and isinstance(q, str) and len(p) > 300:                        # 長い字は、違い始める所から
+                at = next((i for i, (u, v) in enumerate(zip(p, q)) if u != v), min(len(p), len(q)))
+                p, q = p[max(0, at - 60):], q[max(0, at - 60):]
             out.append(f"  {where}\n    Python: {json.dumps(p, ensure_ascii=False)[:500]}\n    Rust  : {json.dumps(q, ensure_ascii=False)[:500]}")
     walk(x, y, "")
     return "\n".join(out) or "  (並びか書き方の違い)\n" + a[:300] + "\n" + b[:300]
@@ -537,11 +594,12 @@ def dump(path: Path) -> list[str]:
 def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
     rnd = random.Random(seed)
     home = Path(tempfile.mkdtemp(prefix=f"screen{seed}_"))
-    os.environ.update({"PACKAGING_TOOL_DB_PATH": str(home / "py" / "手元.db"), "PACKAGING_TOOL_LOG_DIR": str(home / "log"), "PACKAGING_TOOL_CONFIG_PATH": str(home / "py" / "user_config.json"), "PACKAGING_TOOL_MASTER_DB_DIR": str(home / "py" / "共有"), "PACKAGING_TOOL_WAIT_SEC": "60",
-                       "PACKAGING_TOOL_LOT_DB_DIR": str(home / "仕掛"), "PACKAGING_TOOL_ADMIN_PASSWORD": "test-pass", "LOCALAPPDATA": str(home / "local"), "XDG_DATA_HOME": str(home / "local"), "USERNAME": "tester", "COMPUTERNAME": "PC-1"})
-    for d in ("py", "rs", "log", "py/共有", "rs/共有"):
+    os.environ.update({"PACKAGING_TOOL_DISTRIBUTION_DIR": str(home / "py" / "配布設定"), "PACKAGING_TOOL_EXPORT_DIR": str(home / "py" / "書き出し"), "PACKAGING_TOOL_DB_PATH": str(home / "py" / "手元.db"), "PACKAGING_TOOL_CONFIG_PATH": str(home / "py" / "user_config.json"), "PACKAGING_TOOL_MASTER_DB_DIR": str(home / "py" / "共有"), "PACKAGING_TOOL_WAIT_SEC": "60",
+                       "PACKAGING_TOOL_LOT_DB_DIR": str(home / "仕掛"), "PACKAGING_TOOL_ADMIN_PASSWORD": "test-pass", "LOCALAPPDATA": str(home / "py" / "local"), "XDG_DATA_HOME": str(home / "py" / "local"), "USERNAME": "tester", "COMPUTERNAME": "PC-1"})
+    for d in ("py", "rs", "py/共有", "rs/共有", "仕掛", "仕掛2"):
         (home / d).mkdir()
     sys.path.insert(0, str(ROOT))
+    platform.node = lambda: os.environ["COMPUTERNAME"]                                          # 端末名は、両方で同じに
     from app import app_config
     from packaging_tool import access_control, config, db
     me = access_control.current_identity()
@@ -552,6 +610,8 @@ def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
     fill(conn, rnd, (me.login_id, me.pc_name))
     conn.commit()
     player = Player(rnd, conn)
+    player.home = home
+    make_ledger(conn, home, random.Random(seed + 3 * 10**6))
     if seed % 4:
         make_share(home / "py" / "共有" / SHARE, random.Random(seed + 10**6), (me.login_id, me.pc_name))
         make_rules(home / "py" / "共有" / RULES_FILE, random.Random(seed + 2 * 10**6))
@@ -564,10 +624,10 @@ def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
     mode = rnd.choice(["field", "field", "field", "material"])
     py = Flask(mode)
     c = py.app.config
-    conf = {"root": str(ROOT), "db": str(home / "rs" / "手元.db"), "shared": str(home / "rs" / "共有"), "lot_dir": str(home / "仕掛"), "export": str(config.DEFAULT_EXPORT_DIR), "log_dir": str(home / "log"), "local": str(home / "local"), "app_id": c["APP_ID"], "version": c["VERSION"],
+    conf = {"root": str(ROOT), "db": str(home / "rs" / "手元.db"), "shared": str(home / "rs" / "共有"), "lot_dir": str(home / "仕掛"), "export": str(home / "rs" / "書き出し"), "log_dir": str(config.LOG_DIR).replace("/py/", "/rs/"), "local": str(app_config.local_root()).replace("/py/", "/rs/"), "app_id": c["APP_ID"], "version": c["VERSION"],
             "display_name": c["DISPLAY_NAME"], "token": TOKEN, "port": 8713, "health_poll_sec": app_config.health_poll_seconds(), "job_poll_ms": app_config.job_poll_ms(), "settings": str(home / "rs" / "user_config.json"), "floor_plan": str(home / "rs" / "floor_plan.json"),
             "login_id": me.login_id, "pc_name": me.pc_name, "admin_default": "test-pass", "mode": mode, "log": True}
-    rs = Rust(exe, conf, home / "rust.log")
+    rs = Rust(exe, conf, home)
     bad, past, count = 0, [], {}
     for n in range(steps):
         if seed % 4 and rnd.random() < 0.12:
@@ -576,13 +636,20 @@ def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
         if ask[0] == "POST" and (late := time.time() % 1) > 0.6:                                 # 「同じ秒の同じ実績は1件」などがあるので、片方だけ秒をまたがないように
             time.sleep(1.001 - late)
         a, b = py.send(*ask), rs.send(*ask)
-        b = (b[0], b[1], b[2].replace(f"{home}/rs/", f"{home}/py/"))
+        b = (b[0], b[1], b[2].replace(f"{home}/rs/", f"{home}/py/").replace(f'{home}/rs"', f'{home}/py"'))
+        if "settings" in ask[1]:                                                                 # Python の版は、Rust だけの版には無い
+            a = (a[0], a[1], a[2].replace(PYTHON, "-"))
+            b = (b[0], b[1], b[2].replace(">使っていません<", ">-<").replace(json.dumps("使っていません"), '"-"'))
         player.saw(ask[1], a[2])
         past.append(ask)
         count[a[0]] = count.get(a[0], 0) + 1
         if os.environ.get("SCREEN_COUNT"):
             where = re.sub(r"R\d+Q\d|plan-\d+|TST\d+", "*", ask[1])
             print(f"数 {a[0]} {ask[0]} {where}")
+            if os.environ["SCREEN_COUNT"] == "3":
+                print("数  ", *(sum(len(f.read_bytes().splitlines()) for f in (home / d / "local").rglob("*取り込み診断*")) for d in ("py", "rs")), *((home / d / "共有" / SHARE).stat().st_mtime_ns // 10**6 % 10**7 if (home / d / "共有" / SHARE).exists() else 0 for d in ("py", "rs")))
+            if os.environ["SCREEN_COUNT"] == "2":
+                print("数  ", json.dumps(ask[3], ensure_ascii=False), a[2][:0], *(f"{k}={json.loads(x[2])['boards']['board_type']} {json.loads(x[2]).get('message')}" for k, x in (("py", a), ("rs", b)) if '"candidate_note"' in x[2]))
         x, y = (a[0], a[1], hide(a[2])), (b[0], b[1], hide(b[2]))
         if x != y and not (x[:2] == y[:2] and x[1].startswith("application/json") and json.loads(x[2]) == json.loads(y[2]) and False):
             bad += 1
@@ -601,6 +668,16 @@ def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
         if not bad and x != y:
             bad = 1
             print(f"[NG] 種 {seed}: {where} が違います\n{differences(x, y)}")
+    trees = [{str(f.relative_to(home / d)): f for where in ("書き出し", "配布設定", "別の出力") for f in sorted((home / d / where).rglob("*")) if f.is_file()} | {"user_config.json": home / d / "user_config.json"} for d in ("py", "rs")]
+    if not bad and list(trees[0]) != list(trees[1]):
+        bad = 1
+        print(f"[NG] 種 {seed}: 書き出したファイルが違います\n  Python: {list(trees[0])}\n  Rust  : {list(trees[1])}")
+    for where in [] if bad else trees[0]:
+        x, y = (hide(t[where].read_bytes().decode("utf-8", "replace").replace("\r\n", "\n")) for t in trees)
+        y = y.replace(f"{home}/rs/", f"{home}/py/").replace(f'{home}/rs"', f'{home}/py"')
+        if x != y:
+            bad = 1
+            print(f"[NG] 種 {seed}: {where} の中身が違います\n{differences(x, y)}")
     rs.p.stdin.close()
     rs.p.wait(20)
     print(f"種 {seed} ({mode}): {'食い違い' if bad else '一致'} {n + 1} 件 {count}", flush=True)

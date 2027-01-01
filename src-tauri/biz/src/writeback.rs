@@ -678,6 +678,29 @@ impl WriteBackResult {
     pub fn total(&self) -> usize {
         self.sent.iter().map(|x| x.1).sum()
     }
+    pub fn ok(&self) -> bool {
+        self.errors.is_empty() && self.skipped_reason.is_empty()
+    }
+    /// 「取り込み元へ反映」の結果の文
+    pub fn summary(&self) -> String {
+        if !self.skipped_reason.is_empty() {
+            return self.skipped_reason.clone();
+        }
+        let marked: usize = self.marked.iter().map(|x| x.1).sum();
+        if self.total() == 0 && marked == 0 && self.errors.is_empty() {
+            return "送る新しいデータはありませんでした。".into();
+        }
+        let mut l = vec![format!("取り込み元へ{}件を反映しました。", self.total())];
+        l.extend(self.sent.iter().map(|(t, n)| format!("  {t}: {n}件")));
+        if marked > 0 {
+            l.push(format!("確認・取消の印を{marked}件送りました。"));
+        }
+        if !self.errors.is_empty() {
+            l.extend([String::new(), "送れなかったもの:".into()]);
+            l.extend(self.errors.iter().map(|e| format!("  {e}")));
+        }
+        l.join("\n")
+    }
 }
 
 /// 試験で「送ったあと、手元に済と書く前に落ちた」を作るための口(ふだんは None)

@@ -244,13 +244,42 @@ impl World {
         true
     }
     pub fn nippou_last(&self) -> J {
-        self.nippou.lock().unwrap_or_else(|e| e.into_inner()).result.clone()
+        let last = self.nippou.lock().unwrap_or_else(|e| e.into_inner()).result.clone();
+        nippou_full(&if last.is_null() { json!({"why": "まだ見ていません"}) } else { last })
+    }
+    /// いま日報を見て、作業済みを拾う(設定の「いま確かめる」)
+    pub fn nippou_now(&self, conn: &Connection) -> Result<J, String> {
+        let now = chrono::Local::now().naive_local();
+        let sites = &self.sync.sites;
+        let rules = access::load_rules(conn, false, &[0.2, 0.6, 1.2]).unwrap_or_default();
+        let lines: Vec<String> = if access::is_leader(&rules, &self.who) { access::OFFICIAL.iter().map(|s| s.to_string()).collect() } else { access::lines(&rules, &self.who) };
+        let got = match sites.nippou_file() {
+            Some(path) => lot_plans::check_nippou(conn, &path, &lines, &self.who.pc_name, now, &mut new_op_id)?,
+            None => {
+                let why = if sites.nippou().is_none() { "日報データの置き場所が決めてありません(設定の「取り込み元」)。".into() } else { nippou_missing(&self.sync) };
+                json!({"ok": false, "why": why, "at": now.format("%Y-%m-%d %H:%M:%S").to_string()})
+            }
+        };
+        let got = nippou_full(&got);
+        self.nippou.lock().unwrap_or_else(|e| e.into_inner()).result = got.clone();
+        if got["done"].as_array().is_some_and(|d| !d.is_empty()) {
+            self.push();
+        }
+        Ok(got)
     }
     pub fn prefetch_spec(&self, no: &str) {
         if let Some(f) = self.fetcher {
             f.prefetch(no);
         }
     }
+}
+/// 足りない欄を、初めの値で埋める
+fn nippou_full(v: &J) -> J {
+    let mut all = json!({"ok": true, "why": "", "at": "", "path": "", "checked": 0, "done": [], "notes": []});
+    for (k, x) in v.as_object().into_iter().flatten() {
+        all[k] = x.clone();
+    }
+    all
 }
 fn nippou_missing(sync: &Sync) -> String {
     format!("{} に {} がありません。", sync.sites.nippou().unwrap_or_default().display(), pt_biz::nippou::FILE_NAMES.join(" / "))

@@ -55,7 +55,7 @@ pub struct Hub {
     /// 初めの管理者パスワード(config の値)
     pub admin_default: String,
     /// 共有フォルダ・背景の仕事・外枠
-    pub world: World,
+    pub world: Arc<World>,
 }
 impl Hub {
     pub fn plan(&self) -> Plan {

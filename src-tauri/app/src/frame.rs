@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, RwLock};
+use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 use std::time::{Duration, Instant};
 
 use pt_biz::access::{self, mode_label, Grant, Resolver, FIELD, MATERIAL, MODES};
@@ -17,10 +17,12 @@ use serde_json::{json, Map, Value as J};
 use crate::world::{ACTION, PAGE};
 use crate::drawing::{Drawing, PALLETS, SHELVES};
 use crate::hub::Hub;
+use crate::jobs::Jobs;
 use crate::page::{static_url, Pages};
 use crate::routes;
 use crate::screens::{hex, Idle, Screens, HEADER};
 use crate::sel::{Desk, Env};
+use crate::settings::Status;
 use crate::shelf::Shelf;
 use crate::web::{unquote, Reply, Req, HTML};
 
@@ -81,6 +83,12 @@ pub struct App {
     pub idle: Idle,
     pub resolver: Resolver,
     pub startup: Grant,
+    /// 裏で1つずつ走る仕事(取り込みなど)
+    pub jobs: Arc<Jobs>,
+    /// 設定の「いまの状態」
+    pub status: Status,
+    /// 起動のときに配布設定を読めなかった理由
+    pub dist_problem: Mutex<String>,
     pub started: Instant,
     refs: RefMaker,
     pages: Pages,
@@ -124,7 +132,8 @@ impl App {
             live.note_mode = std::mem::replace(&mut live.mode, FIELD.into());
         }
         log::info(NAME, &format!("create_app: mode={} port={} 権限={:?} ({})", live.mode, conf.port, startup.codes, startup.identity.label()));
-        Ok(App { conf, hub, live: RwLock::new(live), desk: Mutex::new(Desk::new()), maps: Mutex::default(), unsaved: Default::default(), screens: Screens::default(), idle: Idle::default(), resolver, startup, started: Instant::now(), refs: RefMaker::default(), pages, writing: Mutex::new(()), writer: Mutex::new(String::new()) })
+        let jobs = Jobs::new(conf.local.join("cache").join("jobs.json"), hub.world.inline);
+        Ok(App { jobs, status: Status::default(), dist_problem: Mutex::default(), conf, hub, live: RwLock::new(live), desk: Mutex::new(Desk::new()), maps: Mutex::default(), unsaved: Default::default(), screens: Screens::default(), idle: Idle::default(), resolver, startup, started: Instant::now(), refs: RefMaker::default(), pages, writing: Mutex::new(()), writer: Mutex::new(String::new()) })
     }
     pub fn note_unsaved(&self, m: &Maps) {
         for (flag, on) in self.unsaved.iter().zip([m.shelf.as_ref().is_some_and(|s| s.map.dirty), m.pallets.as_ref().is_some_and(|p| p.dirty)]) {
@@ -392,7 +401,7 @@ impl<'a> Ctx<'a> {
         }
         let options: Vec<J> = MODES.iter().filter(|m| allowed.contains(&m.key)).map(|m| json!({"key": m.key, "label": m.label, "detail": m.detail, "current": m.key == live.mode})).collect();
         let note = if !live.mode_note.is_empty() && !grant.allows_mode(&live.note_mode) { format!("{} ", live.mode_note) } else { String::new() };
-        let shared = &app.conf.shared;
+        let shared = app.hub.world.sync.sites.master();
         let name = shared.file_name().map_or_else(|| shared.display().to_string(), |n| n.to_string_lossy().into_owned());
         let count = |n: &std::sync::atomic::AtomicU64| n.load(std::sync::atomic::Ordering::SeqCst);
         let J::Object(m) = json!({
