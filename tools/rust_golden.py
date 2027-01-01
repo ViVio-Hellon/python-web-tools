@@ -1473,6 +1473,178 @@ def golden_comments(many: int) -> dict:
     return {"orders": COMMENT_ORDERS, "steps": steps}
 
 
+# 業8 の部品: 発注・引当・切断依頼・CSV を、手元DB の上で順に流す(手で選んだ場面 + 乱数の操作)
+WH_TABLES = ("資材パレット注文管理", "パレット在庫引当", "切断依頼", "切断依頼状態", "発注コメント")
+
+
+def wh_steps(count: int) -> list:
+    import random
+    rnd = random.Random(8)
+    base = {"lot_no": "L1", "hinmei": "木製パレット 1100x1100", "hatchu_code": "C1", "tani": "台", "atu": "1.5", "haba": "1100", "take": 1100.0, "hatchu_suu": 2}
+    bad = [{}, {"lot_no": "", "hinmei": "x"}, {**base, "lot_no": "tst0001"}, {**base, "lot_no": "TST12345"}, {**base, "hatchu_code": "---"},
+           {**base, "hatchu_code": ""}, {**base, "atu": "x"}, {**base, "haba": None}, {**base, "take": "1,100"}, {**base, "hatchu_suu": "1.5"},
+           {**base, "hatchu_suu": None}, {**base, "hatchu_suu": 0}, {**base, "hatchu_suu": 0, "stock_used": True}, {**base, "hatchu_suu": -1},
+           {**base, "hatchu_suu": " ３ "}, {**base, "hatchu_suu": 2.9}, {**base, "is_ex_order": True, "hatchu_code": "", "hatchu_suu": None, "hinmei": "EX"},
+           {**base, "lot_no": " L\t2\r\n", "nounyusaki": "東京\n本社", "zaisitu": "5", "haba": "1100.5"}]
+    steps = [["create", [b], "PC1"] for b in bad] + [["create", [], "PC1"], ["create", [base, bad[6]], "PC1"], ["create", [base, {**base, "hinmei": "松板"}], "pc1 "]]
+    steps += [["stock", p, w, l, n] for p, w, l, n in (("A1", 1100, 1100, 5), (" a1 ", 1100, 1100, 1), ("B2", 1100, 1100, 2), ("C3", 1100, 1100, 0), ("D4", 1200, 1000, 9), ("", 1100, 1100, 9))]
+    steps += [["offer", "1100", 1100.0, 4], ["offer", "x", 1, 1], ["offer", 1200, 1000, 20],
+              ["reserve_order", {**base, "hatchu_suu": 1}, 4], ["offer", 1100, 1100, 9], ["consume", 1100, "1100", " b2", 1], ["consume", 1100, 1100, "A1", 99], ["consume", 9, 9, "A1", 1]]
+    rep = {"title": "切断依頼書 \"甲\"", "sheets": ["<td contenteditable=\"true\">1</td>", "二枚目"], "margin_mm": 8, "extra_css": "a{}"}
+    steps += [["cut_send", rep, "TST0002", "x", "PC1", False, False], ["cut_report", 0], ["cut_report", -1]]
+    for _ in range(count):
+        term = rnd.choice(["PC1", "pc1", "PC2", "SOUKO"])
+        what = rnd.choice(["create", "confirm", "cancel", "unconfirm", "already", "list", "again", "cut_send", "cut_send", "cut_mark", "cut_mark", "cut_list", "reserve_order", "consume", "waiting", "sync"])
+        lot = f"L{rnd.randrange(4)}"
+        if what == "create":
+            steps.append([what, [{**base, "lot_no": lot, "hinmei": rnd.choice(["松板", "パレット 900 X 1800.5", "角材", "P ９００×1200", "1.2.3x4", "x5", "EX"]),
+                                  "hatchu_code": rnd.choice(["C1", "058901", "C\"2"]), "tani": rnd.choice(["台", "枚"]), "hatchu_suu": rnd.randrange(1, 20)}], term])
+        elif what in ("confirm", "cancel", "unconfirm", "again"):
+            steps.append([what, rnd.randrange(1, 30), term])
+        elif what == "already":
+            steps.append([what, rnd.choice([lot, "", " L1 "])])
+        elif what == "list":
+            steps.append([what, rnd.choice(["", "松", "L1", "%"]), rnd.choice(["", "today", "week", "month"]), rnd.random() < .5])
+        elif what == "cut_send":
+            steps.append([what, rep, lot, "要約", term, rnd.random() < .4, rnd.random() < .4])
+        elif what == "cut_mark":
+            steps.append([what, rnd.randrange(0, 20), rnd.choice(["受け取った", "切った", "取り消し", "変な状態"]), term, rnd.choice(["現場", "倉庫"])])
+        elif what == "cut_list":
+            steps.append([what, lot, term, rnd.random() < .5])
+        elif what == "reserve_order":
+            steps.append([what, {**base, "lot_no": lot}, rnd.randrange(1, 3)])
+        elif what == "consume":
+            steps.append([what, 1100, 1100, rnd.choice(["A1", "B2"]), rnd.randrange(1, 3)])
+        elif what == "sync":                       # 切断依頼の送信済み(unsent に出なくなる)・遅れて届いた取り消し
+            steps.append([what, rnd.randrange(0, 20), rnd.choice(["取り消し", "切った"]), term])
+        else:
+            steps.append([what])
+    # CSV: 変な日時・数・取り消しを混ぜてから
+    steps += [["raw", "2026/12/03 9:00", "木 1100x900", "2.5", "1"], ["raw", "2026-12-04", "木 1100x900", "0.1", "1"], ["raw", "2026-12-04", "木 1100x900", "0.2", "1"],
+              ["raw", "変", "x", "1", "1"], ["raw", None, "x", "1", "1"], ["raw", "2026-12-05 00:00:00", "箱, \"大\"\n", "0", "1"], ["raw", "2026-12-05", "箱, \"大\"", "3", "1"]]
+    for kind, a, b in (("summary", "2026-01-01", "2027-12-31"), ("rows", "2026-1-1", "2027-12-31"), ("rows", "2026-12-04", "2026-12-04"), ("x", "2026-12-04", "2026-12-04"),
+                       ("rows", "2026-12-05", "2026-12-04"), ("rows", "2026-02-30", "2026-12-04")):
+        steps.append(["csv", kind, a, b])
+    return steps
+
+
+def golden_warehouse(many: int) -> dict:
+    import datetime as _dt
+    import sqlite3
+    import uuid
+
+    from packaging_tool import cut_requests as cr, db, order_export as oe, printing, stock_reserve as sr, warehouse_service as ws
+
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    db.apply_schema(conn)
+    base = Path(tempfile.mkdtemp(prefix="pt-wh-"))
+    ids = iter(f"{i:032x}" for i in range(100000))
+    real = uuid.uuid4, db.now_db_string, oe.datetime
+
+    class U:
+        def __init__(self):
+            self.hex = next(ids)
+
+    class Fixed(_dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 31, 23, 59, 1)
+    out, last, steps, cuts = [], {}, wh_steps(many // 10 or 400), []
+    act = lambda r: [r.ok, r.message]             # noqa: E731
+    wait = lambda: [[w.order_key, w.lot_no, w.width, w.length, w.position, w.count, w.since] for w in sr.waiting(conn)]  # noqa: E731
+    try:
+        uuid.uuid4, oe.datetime = U, Fixed
+        for i, s in enumerate(steps):
+            now = f"2026-12-{1 + i // 60 % 28:02d} 09:{i % 60:02d}:00"
+            db.now_db_string = lambda now=now: now
+            k = s[0]
+            if k == "create":
+                r = ws.create_orders(conn, s[1], terminal=s[2])
+                got = [r.ok, r.message, r.mgr_nos]
+            elif k == "stock":
+                conn.execute("INSERT INTO PalletMaster (位置, 幅, 丈, 在庫数, 更新日時) VALUES (?, ?, ?, ?, 'x')", s[1:])
+                conn.commit()
+                got = None
+            elif k == "offer":
+                o = sr.offer(conn, s[1], s[2])
+                takes = sr.plan(o, s[3])
+                got = [o.to_dict(), sr.describe(takes), sr.comment_text(s[1], s[2], takes, before=s[3], after=0)]
+            elif k == "reserve_order":
+                takes = sr.plan(sr.offer(conn, s[1]["haba"], s[1]["take"]), s[2])
+                r = ws.create_orders(conn, [s[1]], terminal="PC1", after=lambda c, rows, made: sr.write_reserve(
+                    c, order_key=rows[0]["発注キー"], lot_no=rows[0]["LotNo"], width=rows[0]["幅"], length=rows[0]["丈"], takes=takes, terminal="PC1"))
+                got = [r.ok, r.message, r.mgr_nos, wait()]
+            elif k == "consume":
+                with conn:
+                    got = [sr.consumed_note(sr.consume(conn, width=s[1], length=s[2], position=s[3], qty=s[4], terminal="PC1")), wait()]
+            elif k == "waiting":
+                got = [wait(), sr.waiting_by_position(conn)]
+            elif k == "confirm":
+                got = act(ws.confirm_order(conn, s[1]))
+            elif k == "cancel":
+                got = act(ws.cancel_order(conn, s[1], terminal=s[2]))
+            elif k == "unconfirm":
+                got = act(ws.unconfirm_order(conn, s[1], terminal=s[2]))
+            elif k == "already":
+                got = ws.already_sent(conn, s[1])
+            elif k == "list":                     # 日の絞り込みは「今日」で変わるので、全部と今日以外だけ
+                got = [dict(r) for r in ws.list_orders(conn, keyword=s[1], include_cancelled=s[3])]
+            elif k == "again":                    # 番号が振り直されたあとも同じ発注を指すか
+                before = ws.identity(conn, s[1])
+                with conn:
+                    conn.execute(f"UPDATE {ws.TABLE} SET 管理番号 = 管理番号 + 1000 WHERE 管理番号 = ?", (s[1],))
+                got = ws.find_again(conn, s[1], before)
+                with conn:
+                    conn.execute(f"UPDATE {ws.TABLE} SET 管理番号 = 管理番号 - 1000 WHERE 管理番号 = ?", (s[1] + 1000,))
+            elif k == "cut_send":
+                rep = printing.Report(title=s[1]["title"], sheets=list(s[1]["sheets"]), setup=printing.PageSetup(margin_mm=s[1]["margin_mm"], extra_css=s[1]["extra_css"]))
+                r = cr.send(conn, rep, lot_no=s[2], summary=s[3], terminal=s[4], replace=s[5], again=s[6])
+                if r.ok:
+                    cuts.append(r.request_id)
+                got = [r.ok, r.message, r.reason, r.request_id]
+            elif k == "cut_mark":
+                rid = cuts[s[1]] if s[1] < len(cuts) else "無い"
+                r = cr.mark(conn, rid, s[2], terminal=s[3], side=s[4])
+                got = [r.ok, r.message, r.reason, r.request_id]
+            elif k == "sync":
+                if s[1] < len(cuts):
+                    with conn:
+                        conn.execute(f"INSERT INTO {cr.EVENT_TABLE} (依頼ID, 状態, 端末, 側, 日時) VALUES (?, ?, ?, '現場', ?)", (cuts[s[1]], s[2], s[3], now))
+                got = None
+            elif k == "cut_list":
+                un = cr.unsent_ids(conn)
+                conv = lambda rs: [cr.to_dict(r, terminal=s[2], material=s[3], unsent=un) for r in rs]   # noqa: E731
+                got = [conv(cr.recent(conn, limit=10)), conv(cr.open_for_lot(conn, s[1])), cr.unread_count(conn)]
+            elif k == "cut_report":
+                rid = (cuts[s[1]] if cuts else "") if s[1] >= 0 else "無い"
+                r = cr.report_of(conn, rid)
+                got = None if r is None else [r.title, r.sheets, r.setup.paper, r.setup.orientation, r.setup.margin_mm, r.setup.extra_css]
+            elif k == "raw":
+                conn.execute('INSERT INTO "資材パレット注文管理" (登録日時, LotNo, 品名, 発注コード, 単位, 厚, 幅, 丈, 発注数, 確認済み) VALUES (?, \'R\', ?, \'C\', \'台\', 1, 1, 1, ?, ?)', s[1:])
+                conn.commit()
+                got = None
+            else:
+                a, b = oe.parse_day(s[2]), oe.parse_day(s[3])
+                if a is None or b is None:
+                    got = None
+                else:
+                    r = oe.export(conn, s[1], a, b, base)
+                    got = [r.ok, r.message.replace(str(base), "<D>"), r.path.read_bytes().decode("utf-8") if r.path else None]
+            # 変わった表だけ記録する
+            change = {}
+            for t in WH_TABLES:
+                rows = [list(r) for r in conn.execute(f'SELECT * FROM "{t}" ORDER BY rowid')]
+                before = last.get(t, [])
+                if rows != before:
+                    change[t] = [len(rows), [[n, r] for n, r in enumerate(rows) if n >= len(before) or r != before[n]]]
+                    last[t] = rows
+            out.append({"step": s, "now": now, "got": got, "change": change})
+    finally:
+        uuid.uuid4, db.now_db_string, oe.datetime = real
+    return {"steps": out}
+
+
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
     "土2_取り込み元.json": golden_sources,
@@ -1486,6 +1658,7 @@ GOLDENS = {
     "業9_包装仕様書.json": golden_spec,
     "業11_日報.json": golden_nippou,
     "業8_コメント.json": golden_comments,
+    "業8_発注.json": golden_warehouse,
 }
 
 

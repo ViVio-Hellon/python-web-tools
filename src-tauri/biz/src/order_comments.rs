@@ -53,14 +53,19 @@ fn e(err: rusqlite::Error) -> String {
 }
 
 /// 列が無い行でも落ちない読み方
-fn get<'a>(row: &'a Row, name: &str) -> &'a Value {
+pub(crate) fn get<'a>(row: &'a Row, name: &str) -> &'a Value {
     static NONE: Value = Value::Null;
     row.0.iter().find(|(k, _)| k == name).map(|(_, v)| v).unwrap_or(&NONE)
 }
 
 /// `str(値 or "")`
-fn text(v: &Value) -> String {
+pub(crate) fn text(v: &Value) -> String {
     if v.truthy() { v.py_str() } else { String::new() }
+}
+
+/// `(値 or "") == "1"`(数の 1 は違う)
+pub(crate) fn is_one(v: &Value) -> bool {
+    matches!(v, Value::Text(s) if s == "1")
 }
 
 /// その発注のコメントを結ぶ鍵。無ければ空
@@ -97,10 +102,10 @@ pub fn order(conn: &Connection, mgr_no: i64) -> Result<Option<Row>, String> {
 
 /// その発注にもう書けない理由。書けるなら空
 pub fn closed_why(row: &Row) -> String {
-    if text(get(row, "取り消し済")) == "1" {
+    if is_one(get(row, "取り消し済")) {
         return "取り消し済みの発注には書けません(記録として残しています)。".into();
     }
-    if text(get(row, "確認済み")) == "1" {
+    if is_one(get(row, "確認済み")) {
         return "倉庫が確認済みの発注には書けません(記録として残しています)。".into();
     }
     if order_key(row).is_empty() {
@@ -114,7 +119,7 @@ fn casefold(s: &str) -> String {
     s.to_lowercase().replace('ß', "ss").replace('ς', "σ")
 }
 
-fn same(a: &str, b: &str) -> bool {
+pub(crate) fn same(a: &str, b: &str) -> bool {
     casefold(crate::pynum::strip(a)) == casefold(crate::pynum::strip(b))
 }
 

@@ -39,3 +39,7 @@ pub mod spec_sheet;
 pub mod nippou;
 // 業8 の部品(倉庫連携。画面につなぐのは業2 と同じ版)
 pub mod order_comments;
+pub mod cut_requests;
+pub mod order_export;
+pub mod stock_reserve;
+pub mod warehouse;

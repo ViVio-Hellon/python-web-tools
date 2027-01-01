@@ -51,7 +51,7 @@ type R<T> = Result<T, Fail>;
 
 /// Python の ValueError・TypeError・AttributeError(メッセージは Python と同じ)
 #[derive(Debug)]
-struct PyErr(String);
+pub(crate) struct PyErr(pub(crate) String);
 
 pub fn ensure_tables(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(&format!(
@@ -64,7 +64,7 @@ pub fn ensure_tables(conn: &Connection) -> rusqlite::Result<()> {
 }
 
 // ------------------------------------------------------------------ Python の小さな決まり
-fn type_name(v: &J) -> &'static str {
+pub(crate) fn type_name(v: &J) -> &'static str {
     match v {
         J::Null => "NoneType",
         J::Bool(_) => "bool",
@@ -77,7 +77,7 @@ fn type_name(v: &J) -> &'static str {
 }
 
 /// Python の `int(文字)`
-fn int_text(s: &str) -> Option<i64> {
+pub(crate) fn int_text(s: &str) -> Option<i64> {
     let t = pynum::strip(s);
     let (neg, body) = match t.chars().next() {
         Some('-') => (true, &t[1..]),
@@ -99,7 +99,7 @@ fn int_text(s: &str) -> Option<i64> {
 }
 
 /// Python の `int(値)`(JSON から読んだ値)
-fn py_int(v: &J) -> Result<i64, PyErr> {
+pub(crate) fn py_int(v: &J) -> Result<i64, PyErr> {
     match v {
         J::Bool(b) => Ok(*b as i64),
         J::Number(n) => match n.as_i64() {
@@ -137,7 +137,7 @@ fn py_iter(v: &J) -> Result<Vec<J>, PyErr> {
 }
 
 /// Python の真偽(`値 or 既定`)
-fn truthy(v: &J) -> bool {
+pub(crate) fn truthy(v: &J) -> bool {
     match v {
         J::Null => false,
         J::Bool(b) => *b,
