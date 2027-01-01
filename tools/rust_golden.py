@@ -1248,6 +1248,8 @@ def spec_server():
             pass
 
         def do_GET(self):
+            srv.open.wait(30)
+            threading.Event().wait(srv.delay)
             status, headers, body = SPEC_SERVER.get(self.path, (404, [], ""))
             data, chunked = spec_body(body)
             self.send_response(status)
@@ -1263,6 +1265,9 @@ def spec_server():
                 self.wfile.write(data)
 
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    srv.open = threading.Event()                     # 下ろしているあいだは返さない
+    srv.open.set()
+    srv.delay = 0.0
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
 
@@ -1278,13 +1283,16 @@ def spec_mask(text: str, port: int, closed: int) -> str:
     return re.sub(r'"fetched_at":(?!0\.0[,}])[0-9.e+]+', '"fetched_at":"<時刻>"', text)
 
 
+_HELD: list = []
+
+
 def free_port() -> int:
+    """だれも待ち受けていないポート。**取ったまま返さない**(返すと、同時に走る別の試験が同じ番号で待ち受けて、つながってしまう)。"""
     import socket
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
-    port = s.getsockname()[1]
-    s.close()
-    return port
+    _HELD.append(s)
+    return s.getsockname()[1]
 
 
 def golden_spec(many: int) -> dict:
@@ -1304,7 +1312,10 @@ def golden_spec(many: int) -> dict:
     try:
         for kind, method, path in SPEC_STEPS:
             user_settings.save("spec_sheet_url", spec_template(kind, port, closed))
+            if method == "POST":                     # 取り直す: 答えを受け取るまで返さない(先に取り終わると答えが変わる)
+                srv.open.clear()
             r = client.open(path, method=method, headers=_web.auth())
+            srv.open.set()
             fetcher = spec_sheet.get_fetcher()
             end = _time.time() + 30
             while fetcher._running and _time.time() < end:
@@ -1856,6 +1867,124 @@ def golden_import(many: int) -> dict:
     return {"files": files, "steps": out}
 
 
+# 業3 予定ロット・業11 日報との突き合わせ(でたらめな操作の列)
+def golden_lot_plans(many: int) -> dict:
+    import random
+    import sqlite3
+    from datetime import datetime as real_dt, timedelta
+
+    from packaging_tool import db, lot_plans as lp, nippou_done as nd, outbox_sync, sync_writeback
+
+    rnd = random.Random(3)
+    base = Path(tempfile.mkdtemp(prefix="pt-plan-"))
+    conn = sqlite3.connect(str(base / "手元.db"))
+    conn.row_factory = sqlite3.Row
+    db.apply_schema(conn)
+    spec = next(s for s in sync_writeback.WRITEBACK_SPECS if s.sqlite_table == lp.TABLE)
+    outbox_sync.ensure_sync_table(conn)
+    ids = iter(f"p{i:031x}" for i in range(99999))
+
+    class U:
+        def __init__(self):
+            self.hex = next(ids)
+    real = lp.uuid.uuid4, lp.now_db_string
+    lp.uuid.uuid4 = U
+    lots = ["1P0101", "1p0102", "１Ｐ０１０３", " 1P0104 ", "TST0001", "", "1P0105"]
+    lines = ["L-1", "ＨＶＣ", "HVC", " LVC", "機側", "", "L1"]
+    shared_cols = ["管理番号", "予定ID", "LotNo", "ライン", "状態", "送った端末", "送った人", "送った日時", "要約"]
+    clock = real_dt(2026, 12, 1, 6, 0, 0)
+    steps, last = [], None
+
+    def rows_of():
+        return {t: [[enc(v) for v in r] for r in conn.execute(f'SELECT * FROM "{t}" ORDER BY rowid')] for t in (lp.TABLE, lp.SEEN_TABLE)} | {
+            "送り": [[r[0], r[1], r[2]] for r in conn.execute("SELECT テーブル名, 行ID, 状態 FROM Access同期記録 ORDER BY CAST(行ID AS INTEGER)")]}
+    try:
+        for i in range(many or 320):
+            clock += timedelta(seconds=rnd.choice([1, 50, 4000, 40000]))
+            now = clock.strftime("%Y-%m-%d %H:%M:%S")
+            lp.now_db_string = lambda now=now: now
+            known = [r[0] for r in conn.execute("SELECT 予定ID FROM 予定ロット")] + ["無い", ""]
+            what = rnd.choice(["send"] * 5 + ["cancel", "finish", "finish", "auto", "seen", "seen", "list", "merge", "nippou", "sent", "odd"])
+            a: dict = {}
+            term, who = rnd.choice(["PC1", "ＰＣ２", ""]), rnd.choice(["", "1001"])
+            if what == "send":
+                a = {"lot_no": rnd.choice(lots), "line": rnd.choice(lines), "summary": rnd.choice(["", "A / B"]), "terminal": term, "sender": who}
+                got = vars(lp.send(conn, a["lot_no"], a["line"], terminal=term, sender=who, summary=a["summary"]))
+            elif what == "cancel":
+                a = {"lot_no": rnd.choice(lots), "terminal": term, "sender": who}
+                got = vars(lp.cancel(conn, a["lot_no"], terminal=term, sender=who))
+            elif what == "finish":
+                a = {"plan_id": rnd.choice(known[-12:]), "lines": rnd.sample(lines, 2), "leader": rnd.random() < .4, "terminal": term, "sender": who}
+                got = vars(lp.finish(conn, a["plan_id"], lines=a["lines"], leader=a["leader"], terminal=term, sender=who))
+            elif what == "auto":
+                a = {"plan_id": rnd.choice(known[-8:]), "note": rnd.choice(["", "日報: x"]), "terminal": term, "sender": nd.SENDER}
+                got = vars(lp.finish_auto(conn, a["plan_id"], terminal=term, sender=nd.SENDER, note=a["note"]))
+            elif what == "seen":
+                a = {"plan_id": rnd.choice(known[-12:]), "opened": rnd.random() < .5}
+                got = {"ok": lp.mark_seen(conn, a["plan_id"], opened=a["opened"])}
+            elif what == "list":
+                a = {"lines": rnd.sample(lines, 3), "lot": rnd.choice(lots)}
+                one = lambda p: p.to_dict() if p else None   # noqa: E731
+                got = {"list": [p.to_dict() for p in lp.for_lines(conn, a["lines"], now=clock)], "current": one(lp.current(conn, a["lot"])), "done": one(lp.last_done(conn, a["lot"]))}
+            elif what == "odd":                          # 確認の記録・日時の空など、手で入った変わった行
+                a = {"sql": rnd.choice([f"INSERT INTO 予定ロット (予定ID, LotNo, ライン, 状態, 送った日時, 共有番号) VALUES ('odd{i}', '1P0101', 'HVC', '予定', '{now}', {i})",
+                                        f"INSERT INTO 予定ロット (予定ID, LotNo, ライン, 状態, 送った日時) VALUES ('odd{i}', '1P0109', 'L-1', '作業済み', '')",
+                                        f"INSERT INTO 予定ロット確認 (予定ID, 確認日時, 開いた) VALUES ('odd{i}', '', 1)"])}
+                conn.execute(a["sql"])
+                conn.commit()
+                got = None
+            elif what == "sent":                         # 送り終えた(共有に入った)
+                n = outbox_sync.pending_rows(conn, spec)
+                take = [r["管理番号"] for r in n[:rnd.randint(0, 3)]]
+                a = {"ids": take}
+                outbox_sync.mark_synced(conn, spec, take)
+                got = None
+            elif what == "merge":
+                mine = [dict(r) for r in conn.execute("SELECT * FROM 予定ロット ORDER BY 管理番号")]
+                kind = rnd.choice(["rows"] * 6 + ["none", "broken"])
+                share = [[enc(v) for v in (1000 + i * 10 + k, r["予定ID"], r["LotNo"], r["ライン"], r["状態"], r["送った端末"], r["送った人"], r["送った日時"], r["要約"])]
+                         for k, r in enumerate(mine) if rnd.random() < .6][:9]
+                share.append([rnd.choice([None, "12", 7]), rnd.choice([f"他{i}", "", None]), "1P0102", "ＨＶＣ", lp.PLANNED, None, "", now, None])
+                a = {"kind": kind, "rows": share, "file": f"共有{len(steps)}.sqlite3"}
+                path = base / a["file"]
+                if kind == "broken":
+                    path.write_bytes(b"SQLite format 3\0" + b"x" * 99)
+                else:
+                    c = sqlite3.connect(str(path))
+                    c.execute(f"CREATE TABLE {lp.TABLE if kind == 'rows' else 'ほか'} ({', '.join(shared_cols)})")
+                    if kind == "rows":
+                        c.executemany(f"INSERT INTO {lp.TABLE} VALUES ({', '.join('?' * len(shared_cols))})", share)
+                    c.commit()
+                    c.close()
+                conn.execute("DROP TABLE IF EXISTS つながっている共有")
+                conn.commit()
+                got = {"done": lp._merge_keeping_unsent(conn, path, (i, 1)), "stamped": lp._seen_stamp.get(str(path)) == (i, 1)}
+            else:
+                plan_lines = ["HVC", "ＨＶＣ", "LVC", "L-1"]
+                rows = [[(clock - timedelta(days=rnd.choice([0, 0, 1, 3]))).strftime(rnd.choice(["%Y/%m/%d", "%Y-%m-%d 00:00:00"])), rnd.choice([1, 2]), rnd.choice([1, 2]), k,
+                         rnd.choice(lots), rnd.choice(["", "8"]), "", "", "", rnd.choice(["", "3"])] for k in range(rnd.randint(0, 9))]
+                a = {"lines": plan_lines, "rows": rows, "file": f"日報{len(steps)}.sqlite3", "terminal": term}
+                c = sqlite3.connect(str(base / a["file"]))
+                for ln in ("HVC", "LVC"):
+                    c.execute(f'CREATE TABLE "T_日報明細_{ln}" (報告日, 直, 頁, 行番号, LOT, KZ, KH, SZ, SH, MAI)')
+                    c.executemany(f'INSERT INTO "T_日報明細_{ln}" VALUES (?,?,?,?,?,?,?,?,?,?)', rows)
+                c.commit()
+                c.close()
+                try:
+                    got = nd.check(conn, lines=plan_lines, path=base / a["file"], terminal=term, now=clock).to_dict()
+                    got["path"] = a["file"]
+                except ValueError as exc:
+                    got = {"error": str(exc)}
+            now_rows = rows_of()
+            steps.append({"what": what, "now": now, "args": a, "got": got, "db": now_rows if now_rows != last else None})
+            last = now_rows
+    finally:
+        lp.uuid.uuid4, lp.now_db_string = real
+        lp.forget_seen_stamp()
+        conn.close()
+    return {"shared_cols": shared_cols, "steps": steps}
+
+
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
     "土2_取り込み元.json": golden_sources,
@@ -1871,6 +2000,7 @@ GOLDENS = {
     "業8_コメント.json": golden_comments,
     "業8_発注.json": golden_warehouse,
     "業2_取り込み.json": golden_import,
+    "業3_予定ロット.json": golden_lot_plans,
 }
 
 
@@ -1899,6 +2029,10 @@ def main(argv=None) -> int:
                 bad.append(f"data/{name}(Rust の側のデータ)")
         for name in bad:
             print("見本と Python の答えが違います:", name)
+            if name in made and (OUT / name).is_file():
+                old, new = (OUT / name).read_text(encoding="utf-8").replace("\r\n", "\n"), dump(made[name])
+                at = next((i for i, (x, y) in enumerate(zip(old, new)) if x != y), min(len(old), len(new)))
+                print(f"  {at} 文字目から  見本: …{old[max(0, at - 120):at + 200]}\n  いま: …{new[max(0, at - 120):at + 200]}")
         return 1 if bad else 0
     if not args.out:
         DATA.mkdir(parents=True, exist_ok=True)

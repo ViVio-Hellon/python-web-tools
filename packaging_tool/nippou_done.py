@@ -210,6 +210,12 @@ def check(conn: sqlite3.Connection, *, lines: Iterable[str], path: Optional[Path
                    else f"{folder} に {' / '.join(FILE_NAMES)} がありません。")
         return out
     out.path = str(path)
+    from . import shell_events
+    if shell_events.asking("業3") and shell_events.asking("業11"):
+        # 突き合わせと作業済みの書き込みは外枠(予定ロットの表に書く所は1か所)
+        got = shell_events.ask("nippou_check", conn=conn, path=str(path), lines=[str(n) for n in lines if n],
+                               terminal=terminal or "", now=out.at, wait=600.0)
+        return Outcome(**{k: got[k] for k in ("ok", "why", "at", "path", "checked", "done", "notes")})
     plans = lot_plans.for_lines(conn, lines, now=now)
     out.checked = len(plans)
     by_line: dict[str, list] = {}

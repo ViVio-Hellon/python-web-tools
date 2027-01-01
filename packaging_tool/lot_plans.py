@@ -222,6 +222,18 @@ def unseen_count(conn: sqlite3.Connection, lines: Iterable[str]) -> int:
 # ------------------------------------------------------------------
 # 入れる・外す・確認する
 # ------------------------------------------------------------------
+def _asking() -> bool:
+    """予定ロットの表に書くのは外枠か(docs/Rust移行台帳.md の業3)。"""
+    from . import shell_events
+    return shell_events.asking("業3")
+
+
+def _ask(what: str, conn: sqlite3.Connection, **fields: Any) -> Result:
+    from . import shell_events
+    got = shell_events.ask(what, conn=conn, now=now_db_string(), **fields)
+    return Result(got["ok"], got["message"], got["reason"], got["plan_id"], got["changed"])
+
+
 def send(conn: sqlite3.Connection, lot_no: str, line: str, *, terminal: str,
          sender: str = "", summary: str = "") -> Result:
     """ロットをラインに入れる(手元に足す。共有へは呼び手が書き戻しで送る)。
@@ -229,6 +241,9 @@ def send(conn: sqlite3.Connection, lot_no: str, line: str, *, terminal: str,
     もう同じラインの予定なら何もしない(知らせを2度出さない)。別のラインの予定なら入れ直す
     (新しい行が勝つ)。
     """
+    if _asking():
+        return _ask("plan_send", conn, lot_no="" if lot_no is None else str(lot_no), line=str(line or ""),
+                    terminal=terminal or "", sender=sender or "", summary=summary or "")
     lot = normalize_lot(lot_no)
     if not lot:
         return Result(False, "ロットNOがありません。ロット検索でロットを開いてから入れてください。",
@@ -257,6 +272,9 @@ def send(conn: sqlite3.Connection, lot_no: str, line: str, *, terminal: str,
 def cancel(conn: sqlite3.Connection, lot_no: str, *, terminal: str,
            sender: str = "") -> Result:
     """ロットを予定から外す(取り消しの行を足す)。"""
+    if _asking():
+        return _ask("plan_cancel", conn, lot_no="" if lot_no is None else str(lot_no),
+                    terminal=terminal or "", sender=sender or "")
     lot = normalize_lot(lot_no)
     now_plan = current(conn, lot)
     if now_plan is None:
@@ -278,6 +296,9 @@ def finish(conn: sqlite3.Connection, plan_id: str, *, lines: Iterable[str], lead
     押せるのは、その予定のラインを持つ端末と作業長。予定が入れ直された・外された・もう作業済みなら断る
     (古い画面から押した)。
     """
+    if _asking():
+        return _ask("plan_finish", conn, plan_id=str(plan_id or ""), lines=[str(n) for n in lines if n], leader=bool(leader),
+                    terminal=terminal or "", sender=sender or "")
     pid = str(plan_id or "").strip()
     found = next((e for e in _events(conn, " AND 予定ID = ?", (pid,))), None) if pid else None
     if found is None:
@@ -307,6 +328,8 @@ def finish(conn: sqlite3.Connection, plan_id: str, *, lines: Iterable[str], lead
 def finish_auto(conn: sqlite3.Connection, plan_id: str, *, terminal: str, sender: str,
                 note: str = "") -> Result:
     """日報から作業済みにする(`nippou_done`。VER4.9.8)。いまも「予定」のときだけ(作業者が押していればスルー)。"""
+    if _asking():
+        return _ask("plan_finish_auto", conn, plan_id=str(plan_id or ""), note=note or "", terminal=terminal or "", sender=sender or "")
     found = next((e for e in _events(conn, " AND 予定ID = ?", (str(plan_id or ""),))), None)
     if found is None:
         return Result(False, "その予定ロットは見つかりません。", REFUSE_NOT_PLANNED, changed=False)
@@ -342,6 +365,9 @@ def _insert(conn: sqlite3.Connection, lot: str, line: str, state: str, *,
 
 def mark_seen(conn: sqlite3.Connection, plan_id: str, *, opened: bool = False) -> bool:
     """この端末で確認した(知らせを消す)。開いて確認したなら `opened`。無い予定IDなら False。"""
+    if _asking():
+        from . import shell_events
+        return bool(shell_events.ask("plan_seen", conn=conn, now=now_db_string(), plan_id=str(plan_id or ""), opened=bool(opened))["ok"])
     pid = str(plan_id or "").strip()
     if not pid:
         return False
@@ -447,6 +473,14 @@ def _merge_keeping_unsent(conn: sqlite3.Connection, path: Path, stamp: tuple[int
     """
     from . import import_specs, master_state, outbox_sync, shared_link, sync_sources, sync_writeback
     from .sync_sources import SyncError
+    if _asking():
+        from . import shell_events
+        got = shell_events.ask("plan_merge", conn=conn, now=now_db_string(), path=str(path))["outcome"]
+        if got in ("done", "missing"):
+            _seen_stamp[str(path)] = stamp
+        if got == "done":
+            master_state.touch([TABLE])
+        return got == "done"
     spec = next(s for s in sync_writeback.WRITEBACK_SPECS if s.sqlite_table == TABLE)
     if shared_link.bind(conn, path).why():
         return False                                 # 別の共有向けの未送信がある(混ぜない)

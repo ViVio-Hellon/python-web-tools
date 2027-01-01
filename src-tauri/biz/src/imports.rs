@@ -108,6 +108,15 @@ fn convert(how: &str, v: &Value, now: &str) -> Value {
     }
 }
 
+/// 取り込み元の1行を、手元の列の名前と値に(`keep_null` の列は空のまま)
+pub fn converted(table: &str, row: &Row, now: &str, keep_null: &str) -> (Vec<String>, Vec<Value>) {
+    columns_of("tables", table).into_iter().map(|c| {
+        let v = convert(&c.conv, row.0.iter().find(|x| x.0 == c.src).map(|x| &x.1).unwrap_or(&Value::Null), now);
+        let v = if matches!(v, Value::Null) && c.col != keep_null { c.fallback } else { v };
+        (c.col, v)
+    }).unzip()
+}
+
 // ------------------------------------------------------------------ 結果・診断の記録
 #[derive(Default, Debug, Clone)]
 pub struct Outcome {

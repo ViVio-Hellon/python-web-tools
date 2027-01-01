@@ -45,6 +45,8 @@ pub mod order_comments;
 pub mod patterns;
 // 業2 取り込み(表を書き換える所)
 pub mod imports;
+// 業3 予定ロット・業11 日報との突き合わせ
+pub mod lot_plans;
 pub mod cut_requests;
 pub mod order_export;
 pub mod stock_reserve;

@@ -119,6 +119,8 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           python tools/part_compare.py --exe src-tauri/target/release/PackagingTool.exe --part 業2
           if ($LASTEXITCODE) { exit 1 }
+          python tools/part_compare.py --exe src-tauri/target/release/PackagingTool.exe --part 業3
+          if ($LASTEXITCODE) { exit 1 }
 
       - name: ready のすぐあとの --status が 0 か(状態ファイルを読まれている最中に起動)
         if: (success() || failure()) && steps.build.outcome == 'success'
