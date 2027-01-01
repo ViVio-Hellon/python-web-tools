@@ -122,7 +122,7 @@ impl Places {
 }
 
 // ------------------------------------------------------------------ どの表を直せるか(master_common)
-fn managed(table: &str) -> bool {
+pub fn managed(table: &str) -> bool {
     DATA["managed"].as_array().unwrap().iter().any(|m| m[0] == table)
 }
 

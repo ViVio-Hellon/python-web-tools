@@ -30,7 +30,19 @@ pub fn set_sink(sink: Option<Sink>) {
     *SINK.write().unwrap_or_else(|e| e.into_inner()) = sink;
 }
 
+// ------------------------------------------------------------------ 覗く(計算の途中の記録を、画面のログにも出す)
+thread_local! {
+    static WATCH: std::cell::RefCell<Option<Vec<(String, String)>>> = const { std::cell::RefCell::new(None) };
+}
+/// この仕事のあいだの記録の写し(名前・文)も返す。書く先へはいつもどおり出す
+pub fn watch<T>(work: impl FnOnce() -> T) -> (T, Vec<(String, String)>) {
+    WATCH.with(|w| *w.borrow_mut() = Some(Vec::new()));
+    let out = work();
+    (out, WATCH.with(|w| w.borrow_mut().take()).unwrap_or_default())
+}
+
 pub fn write(name: &str, level: Level, message: &str) {
+    WATCH.with(|w| if let Some(list) = w.borrow_mut().as_mut() { list.push((name.into(), message.into())) });
     if gather(serde_json::json!({"note": "log", "name": name, "level": level.name(), "message": message})) {
         return;
     }

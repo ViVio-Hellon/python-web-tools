@@ -42,6 +42,7 @@ pub mod nippou;
 // 業8 の部品(倉庫連携。画面につなぐのは業2 と同じ版)
 pub mod order_comments;
 // 実績の送信(共有へ。元: packaging_tool/pattern_sync.py の push・pattern_copies.py)
+pub mod pattern_store;
 pub mod patterns;
 // 業2 取り込み(表を書き換える所)
 pub mod imports;
@@ -56,6 +57,7 @@ pub mod fit_setting;
 // 業1 マスタ管理(見る・直す・表と列)と、発火条件の表を共有に用意する所
 pub mod master_admin;
 // 業4・業5(選定と配置の計算)
+pub mod board_usage;
 pub mod boards;
 pub mod board_select;
 pub mod placement;
