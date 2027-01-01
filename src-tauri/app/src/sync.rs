@@ -121,7 +121,18 @@ impl Sync {
     pub fn import_tables(&self, conn: &Connection, path: &Path, tables: &[String], progress: &dyn Progress, range: (i64, i64)) -> Result<Outcome, String> {
         self.one(conn, path, progress, |env, out| imports::import_tables(env, path, "tables", tables, range, out))
     }
+    /// 続けて別のファイルから取り込み、`out` に足す。前のファイルの表も、もう一度「変わった」と知らせる(Python と同じ数え方)
+    fn import_more(&self, conn: &Connection, path: &Path, tables: &[String], progress: &dyn Progress, range: (i64, i64), out: &mut Outcome) -> Result<(), String> {
+        out.merge(self.read(conn, path, progress, |env, out| imports::import_tables(env, path, "tables", tables, range, out))?);
+        self.touch(out);
+        Ok(())
+    }
     fn one(&self, conn: &Connection, path: &Path, progress: &dyn Progress, work: impl FnOnce(&Env<'_>, &mut Outcome) -> Result<(), String>) -> Result<Outcome, String> {
+        let out = self.read(conn, path, progress, work)?;
+        self.touch(&out);
+        Ok(out)
+    }
+    fn read(&self, conn: &Connection, path: &Path, progress: &dyn Progress, work: impl FnOnce(&Env<'_>, &mut Outcome) -> Result<(), String>) -> Result<Outcome, String> {
         sdb::set_ledger_places(Some(self.sites.ledger()));
         let (diag, now, told) = (self.diag(), now_db_string(), Told { to: progress, works: &self.works });
         let mut out = Outcome::default();
@@ -135,7 +146,6 @@ impl Sync {
             let tail = if detail.is_empty() { String::new() } else { format!("。長かった表: {}", detail.join("、")) };
             log::once(IMPORT, &format!("時間のかかった取り込み|{what}"), "時間のかかった取り込み", &format!("{what} に {seconds:.1}秒 かかりました(取り込みのあいだ、画面の読み取りが待たされることがあります){tail}"), 3600.0);
         }
-        self.touch(&out);
         Ok(out)
     }
     fn import_lot(&self, conn: &Connection, table: &str, path: &Path, second: Option<&Path>, progress: &dyn Progress, range: (i64, i64)) -> Result<Outcome, String> {
@@ -415,7 +425,7 @@ impl Sync {
             }
             Some(p) => {
                 log::info(IMPORT, &format!("看板マスタ取り込み: {}", p.display()));
-                out.merge(self.import_tables(conn, &p, &kanban, progress, (one, two))?);
+                self.import_more(conn, &p, &kanban, progress, (one, two), &mut out)?;
             }
         }
         let t = s.find_threshold();
@@ -427,7 +437,7 @@ impl Sync {
             }
             Some(p) => {
                 log::info(IMPORT, &format!("パレット閾値マスタ取り込み: {}", p.display()));
-                out.merge(self.import_tables(conn, &p, &threshold, progress, (two, range.1))?);
+                self.import_more(conn, &p, &threshold, progress, (two, range.1), &mut out)?;
             }
         }
         let head = patterns::HEADER;
