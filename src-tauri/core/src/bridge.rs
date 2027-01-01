@@ -530,8 +530,17 @@ impl Bridge {
 
     /// Python の頼み(`Event::Ask`)に答える
     pub fn answer(&self, number: u64, body: &Value) {
+        self.frame("answer", number, body);
+    }
+
+    /// 頼まれた仕事の途中の知らせ
+    pub fn tell_progress(&self, number: u64, body: &Value) {
+        self.frame("tell", number, body);
+    }
+
+    fn frame(&self, kind: &str, number: u64, body: &Value) {
         let body = body.to_string().into_bytes();
-        let mut frame = format!("{{\"answer\": {number}, \"len\": {}}}\n", body.len()).into_bytes();
+        let mut frame = format!("{{\"{kind}\": {number}, \"len\": {}}}\n", body.len()).into_bytes();
         frame.extend_from_slice(&body);
         if let Some(pipe) = self.stdin.lock().unwrap().as_mut() {
             let _ = pipe.write_all(&frame).and_then(|_| pipe.flush());

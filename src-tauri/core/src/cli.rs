@@ -268,7 +268,7 @@ fn listen(mode: &'static str, bridge: &Arc<Bridge>, lost: impl Fn() + Send + Syn
         Event::Ask(number, what, body) => {
             // 頼みは別のスレッドで(Python の知らせを読む所を止めない)
             if let Some(bridge) = asked.upgrade() {
-                std::thread::spawn(move || bridge.answer(number, &crate::router::do_ask(&what, &body)));
+                std::thread::spawn(move || bridge.answer(number, &crate::router::do_ask(&what, &body, &|v| bridge.tell_progress(number, &v))));
             }
         }
         Event::SpecPrefetch(no) => {

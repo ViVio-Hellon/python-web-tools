@@ -1673,7 +1673,188 @@ def warehouse_view_data() -> dict:
             "order_columns": [c for c, _n, _w in p.ORDER_COLUMNS]}
 
 
-DATA_FILES = {"local_schema.json": local_schema_data, "warehouse_view.json": warehouse_view_data}
+def import_specs_data() -> dict:
+    """取り込みの決まり(列・変換・鍵・無くてよい表と列)。Python の定義から作る。
+
+    変換は名前にする(`int0` は「読めなければ 0」など)。名前の付け間違いが無いように、見分けの値を流して同じ答えの
+    ものを1つに決める(決められなければ止まる)。
+    """
+    from packaging_tool import config, db, import_specs as s, sync_import as si
+    samples = [None, "", " a ", "12", "2.5", "x", "0", "1", "無効", "no", 3, 2.5, "9e999", b"\x83\x65", "2026/1/2", "2026/01/02 03:04:05", -1, 0]
+    cands = {"int": s.to_int, "int0": lambda v: s.to_int(v) or 0, "real": s.to_real, "real0": lambda v: s.to_real(v) or 0.0, "number": s.to_number,
+             "number0": lambda v: s.to_number(v) or 0, "text": s.to_text, "general": lambda v: s.to_text(v) or "一般", "flag": s.to_flag,
+             "datetime": s.to_datetime_text, "datetime_blank": lambda v: s.to_datetime_text(v) or "", "datetime_now": lambda v: s.to_datetime_text(v) or db.now_db_string()}
+    real = db.now_db_string
+    db.now_db_string = lambda: "<いま>"
+    sign = lambda f: repr([(type(x).__name__, x) for x in map(f, samples)])   # noqa: E731
+    try:
+        names = {sign(f): n for n, f in cands.items()}
+        assert len(names) == len(cands), "見分けられない変換がある"
+        conv = lambda spec: [[col, src, names[sign(c)], enc(s.NULL_FALLBACKS.get(c))] for col, src, c in spec]   # noqa: E731
+        return {"tables": {t: conv(v) for t, v in s.IMPORT_SPECS.items()}, "lots": {t: conv(v) for t, v in s.LOT_IMPORT_SPECS.items()},
+                "lot_source": s.LOT_SOURCE_TABLE, "required": {k: list(v) for k, v in s.REQUIRED_KEY_COLUMNS.items()},
+                "blank": {k: list(v) for k, v in s.BLANK_IS_MISSING.items()}, "optional": sorted(s.OPTIONAL_TABLES),
+                "optional_columns": {k: sorted(v) for k, v in s.OPTIONAL_COLUMNS.items()}, "merge_keys": si.LOT_MERGE_KEYS,
+                "kanban": sorted(s.KANBAN_TABLES), "threshold": list(s.THRESHOLD_TABLES), "lot_files": dict(config.LOT_DB_FILES)}
+    finally:
+        db.now_db_string = real
+
+
+DATA_FILES = {"local_schema.json": local_schema_data, "import_specs.json": import_specs_data, "warehouse_view.json": warehouse_view_data}
+
+# 業2 取り込み(表の総入れ替え・仕掛台帳・実績)
+def import_files(rnd) -> dict:
+    """取り込み元のファイル(表 → 列と行)。値には、空・文字化け・数でないもの・小数を混ぜる。"""
+    from packaging_tool import import_specs as s, pattern_store as ps
+    pool = [None, "", "  ", "12", "2.5", "x", 7, 3.5, "1,000", "ｱﾙﾐ", "①".encode("cp932"), "テスト".encode("cp932"), "9e999", "0", "1", "2026/1/5", "2026/01/05 7:08:09", "-3", 1e6, "無効"]
+
+    def table(cols, n, drop=()):
+        cols = [c for c in cols if c not in drop]
+        return {"cols": cols, "rows": [[enc(rnd.choice(pool)) for _ in cols] for _ in range(n)]}
+    master = {}
+    for name, spec in s.IMPORT_SPECS.items():
+        if name in s.KANBAN_TABLES or name in s.THRESHOLD_TABLES:
+            continue
+        srcs = [src for _c, src, _v in spec] + ["余計な列"]
+        master[name] = table(srcs, rnd.choice([0, 1, 6, 9]))
+    master["PalletMaster"] = table([src for _c, src, _v in s.IMPORT_SPECS["PalletMaster"]], 14)
+    master["アクセス権限"] = table(["ログインID", "PC名", "権限", "有効", "備考"], 12)
+    master["資材パレット注文管理"] = table([src for _c, src, _v in s.IMPORT_SPECS["資材パレット注文管理"]], 5, ("送信端末", "発注キー"))
+    master["梱包保護材"] = table([src for _c, src, _v in s.IMPORT_SPECS["梱包保護材"]], 5, ("板幅", "備考"))
+    del master["BoardMaster"], master["予定ロット"]
+    key_lost = {"PalletMaster": table([src for _c, src, _v in s.IMPORT_SPECS["PalletMaster"]], 3, ("幅",))}
+
+    def lots(name, ids, n, drop=(), more=()):
+        spec = s.LOT_IMPORT_SPECS[name]
+        got = table([src for _c, src, _v in spec] + list(more), n, drop)
+        key = next(src for c, src, _v in spec if c == {"仕掛ロット": "ロット番号", "仕掛引当": "ロット番号", "仕掛受注": "受注番号"}[name])
+        for r in got["rows"]:
+            r[got["cols"].index(key)] = rnd.choice(ids)
+            for c in ("BOX設計_板厚", "BOX設計_板幅", "BOX設計_板丈", "BOX最終実績_板厚", "BOX最終実績_板幅", "製造板丈"):
+                if c in got["cols"]:
+                    r[got["cols"].index(c)] = enc(rnd.choice([0, 0, 1.5, "900", None]))
+            if "BOX最終実績_設備名" in got["cols"]:
+                r[got["cols"].index("BOX最終実績_設備名")] = rnd.choice(["BOX", "hot ", "", None])
+        return {"仕掛": got}
+    a, b = ["L1", "L2", "L3", None, ""], ["L2", "L3", "L8", "L9", " ", None]
+    design = ("BOX設計_設備名", "BOX番号", "BOX設計_板厚", "BOX設計_板幅", "BOX設計_板丈")
+    course = ("設計_設備ｺｰｽ", "実績_設備ｺｰｽ", "VC")
+    head = ["実績ID", *[n for n, _k in ps.HEADER_COLUMNS]]
+
+    def patterns(ids, change=()):
+        out = {"パレット実績ヘッダ": {"cols": head, "rows": []}}
+        for t, cols, _o in ps.DETAIL_TABLES:
+            out[t] = {"cols": ["実績ID", *[n for n, _k in cols]], "rows": []}
+        for i in ids:
+            out["パレット実績ヘッダ"]["rows"].append([str(i), 2, "1100", 1100, 900, 800, 0, "", "A", None, 0, "", "", "", f"L{i}", "", f"2026/12/0{i % 9 + 1}", "x", str(i + (100 if (i, "回数") in change else 0)), f"s{i}"])
+            if (i, "中身") in change:
+                out["パレット実績ヘッダ"]["rows"][-1][7] = "B"
+            for t, cols, _o in ps.DETAIL_TABLES:
+                for n in range(i % 3 + 1):
+                    out[t]["rows"].append([i, *[("上" if k == "TEXT" else n) for _c, k in cols]])
+        return out
+    return {"マスタ": master, "鍵が無い": key_lost, "看板": {n: table([src for _c, src, _v in s.IMPORT_SPECS[n]], 4) for n in sorted(s.KANBAN_TABLES)[:3]},
+            "ロット1": lots("仕掛ロット", a, 12), "ロット2": lots("仕掛ロット", b, 12, course, design), "ロット1古い": lots("仕掛ロット", a, 4, course), "ロット0行": lots("仕掛ロット", a, 0),
+            "引当1": lots("仕掛引当", a, 5), "引当2": lots("仕掛引当", b, 9), "受注1": lots("仕掛受注", a, 5), "受注2": lots("仕掛受注", b, 9),
+            "実績1": patterns([1, 2, 3, 4, 5]), "実績2": patterns([2, 3, 4, 7], {(3, "回数"), (4, "中身")}), "実績なし": {"ほか": {"cols": ["a"], "rows": []}},
+            "実績多い": patterns([2, 3, 4, *range(10, 30)]), "壊れた": None}
+
+
+IMPORT_STEPS = [
+    ("tables", "マスタ", "*"), ("tables", "鍵が無い", ["PalletMaster"]), ("tables", "看板", "kanban"), ("tables", "壊れた", ["PalletMaster", "プロテック条件"]),
+    ("sql", "INSERT INTO 発注コメント (発注キー, コメントID, 本文) VALUES ('K', 'new', '未送信')"), ("tables", "マスタ", ["発注コメント", "発注コメント閲覧", "CornerboardMaster"]),
+    ("sql", "UPDATE 発注コメント SET 作成元 = '取込'"), ("sql", "UPDATE 資材パレット注文管理 SET 印未反映 = '1' WHERE 管理番号 = (SELECT MIN(管理番号) FROM 資材パレット注文管理)"), ("tables", "マスタ", ["資材パレット注文管理", "発注コメント"]),
+    ("sql", "UPDATE 資材パレット注文管理 SET 印未反映 = ''"), ("sql", "CREATE TRIGGER 邪魔 BEFORE INSERT ON 松板角材 BEGIN SELECT RAISE(ABORT, '書けません'); END"), ("tables", "マスタ", ["松板角材", "資材パレット注文管理"]),
+    ("lot", "仕掛ロット", "ロット1", None, 0), ("lot", "仕掛ロット", "ロット1", "ロット2", 0), ("lot", "仕掛ロット", "ロット1", "ロット1", 0), ("lot", "仕掛ロット", "ロット1古い", "ロット2", 0),
+    ("lot", "仕掛ロット", "ロット0行", "ロット2", 0), ("lot", "仕掛ロット", "壊れた", "ロット2", 90), ("lot", "仕掛ロット", "壊れた", "ロット2", 200), ("lot", "仕掛ロット", "壊れた", "ロット2", 210), ("lot", "仕掛ロット", "壊れた", None, 400),
+    ("lot", "仕掛引当", "引当1", "引当2", 0), ("lot", "仕掛受注", "受注1", "受注2", 0), ("lot", "仕掛受注", "受注1", "壊れた", 0),
+    ("patterns", "実績1"), ("patterns", "実績1"), ("patterns", "実績2"), ("patterns", "実績多い"), ("patterns", "壊れた"), ("patterns", "実績なし"), ("patterns", "実績1"),
+]
+
+
+def golden_import(many: int) -> dict:
+    import random
+    import sqlite3
+    from datetime import datetime as real_dt, timedelta
+
+    from packaging_tool import db, import_diag, import_specs as s, lot_first_failures as lf, pattern_store, pattern_sync, source_db, sync_import as si
+
+    rnd = random.Random(2)
+    files = import_files(rnd)
+    base = Path(tempfile.mkdtemp(prefix="pt-imp-"))
+    dec = lambda v: float(v["f"]) if isinstance(v, dict) and "f" in v else bytes.fromhex(v["b"]) if isinstance(v, dict) else v   # noqa: E731
+    for name, tables in files.items():
+        path = base / f"{name}.sqlite3"
+        if tables is None:
+            path.write_bytes(b"SQLite format 3\0" + b"x" * 200)
+            continue
+        c = sqlite3.connect(str(path))
+        for t, d in tables.items():
+            cols = ", ".join(source_db.quote_identifier(x) for x in d["cols"])
+            c.execute(f"CREATE TABLE {source_db.quote_identifier(t)} ({cols})")
+            c.executemany(f"INSERT INTO {source_db.quote_identifier(t)} VALUES ({', '.join('?' * len(d['cols']))})", [[dec(v) for v in r] for r in d["rows"]])
+        c.commit()
+        c.close()
+    conn = sqlite3.connect(str(base / "手元.db"))
+    conn.row_factory = sqlite3.Row
+    db.apply_schema(conn)
+    lines, notes = [], []
+    real = import_diag.write, db.now_db_string, lf.datetime
+    import_diag.write = lines.append
+    names = [*s.IMPORT_SPECS, *s.LOT_IMPORT_SPECS, si.BOX_CHOICE_TABLE, si.COURSE_UNKNOWN_TABLE, "パレット実績ヘッダ", *[t for t, _c, _o in pattern_store.DETAIL_TABLES], "つながっている共有"]
+    last, out = {}, []
+    mask = lambda v: json.loads(json.dumps(v, ensure_ascii=False).replace(str(base), "<D>"))   # noqa: E731
+    try:
+        for step in IMPORT_STEPS:
+            lines.clear(), notes.clear()
+            clock = real_dt(2026, 12, 30, 8, 0, 0) + timedelta(seconds=step[4] if step[0] == "lot" else 0)
+            now = clock.strftime("%Y-%m-%d %H:%M:%S")
+            db.now_db_string = lambda now=now: now
+
+            class Fixed(real_dt):
+                @classmethod
+                def now(cls, tz=None):
+                    return clock
+            lf.datetime = Fixed
+            note = lambda pct, msg, ok=True: notes.append([pct, msg, ok])   # noqa: E731
+            got = si.ImportResult()
+            if step[0] == "sql":
+                conn.execute(step[1])
+                conn.commit()
+                got = None
+            elif step[0] == "tables":
+                want = {"*": [t for t in s.IMPORT_SPECS if t not in s.KANBAN_TABLES and t not in s.THRESHOLD_TABLES], "kanban": [t for t in s.IMPORT_SPECS if t in s.KANBAN_TABLES]}.get(step[2] if isinstance(step[2], str) else "", step[2])
+                # 前の版と同じく、別のファイルへの付け替えを止めない(送る物の有無は表ごとに見る)
+                conn.execute("DROP TABLE IF EXISTS つながっている共有")
+                conn.commit()
+                got = si.import_tables(conn, base / f"{step[1]}.sqlite3", {t: s.IMPORT_SPECS[t] for t in want}, required=s.REQUIRED_KEY_COLUMNS, blank_is_missing=s.BLANK_IS_MISSING,
+                                       optional=s.OPTIONAL_TABLES, fallbacks=s.NULL_FALLBACKS, progress=note, progress_range=(5, 50))
+                step = (*step[:2], want)
+            elif step[0] == "lot":
+                si.import_lot_table(conn, step[1], base / f"{step[2]}.sqlite3", base / f"{step[3]}.sqlite3" if step[3] else None, result=got, progress=note, progress_range=(50, 100))
+            else:
+                got = {k: v for k, v in vars(pattern_sync._import_from(conn, base / f"{step[1]}.sqlite3")).items()}
+            if isinstance(got, si.ImportResult):
+                got = {"imported": [list(x) for x in got.imported.items()], "skipped": [list(x) for x in got.skipped.items()], "errors": got.errors, "notes": got.notes,
+                       "warnings": got.warnings, "missing_optional": got.missing_optional, "unreadable": got.unreadable}
+            change = {}
+            for t in names:
+                try:
+                    cols = [r[1] for r in conn.execute(f'PRAGMA table_info("{t}")') if r[1] not in ("明細ID", "覚えた日時")]
+                    rows = [[enc(v) for v in r] for r in conn.execute(f'SELECT {", ".join(source_db.quote_identifier(c) for c in cols)} FROM "{t}" ORDER BY rowid')] if cols else []
+                except sqlite3.Error:
+                    rows = []
+                if t == si.COURSE_UNKNOWN_TABLE:
+                    rows.sort()                    # Python は集合から足すので、並びは起動のたびに変わる
+                if rows != last.get(t, []):
+                    change[t] = mask(rows)
+                last[t] = rows
+            out.append(mask({"step": list(step), "now": now, "got": got, "diag": list(lines), "progress": list(notes), "change": change}))
+    finally:
+        import_diag.write, db.now_db_string, lf.datetime = real
+        conn.close()
+    return {"files": files, "steps": out}
+
 
 GOLDENS = {
     "土1_読み替え.json": golden_import_values,
@@ -1689,6 +1870,7 @@ GOLDENS = {
     "業11_日報.json": golden_nippou,
     "業8_コメント.json": golden_comments,
     "業8_発注.json": golden_warehouse,
+    "業2_取り込み.json": golden_import,
 }
 
 

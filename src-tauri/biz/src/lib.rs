@@ -43,6 +43,8 @@ pub mod nippou;
 pub mod order_comments;
 // 実績の送信(共有へ。元: packaging_tool/pattern_sync.py の push・pattern_copies.py)
 pub mod patterns;
+// 業2 取り込み(表を書き換える所)
+pub mod imports;
 pub mod cut_requests;
 pub mod order_export;
 pub mod stock_reserve;

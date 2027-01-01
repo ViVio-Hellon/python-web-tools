@@ -296,6 +296,9 @@ def make_server_class():
                     if frame is None:
                         log.info("外枠が閉じました")
                         break
+                    if "tell" in frame[0]:          # 頼んだ仕事の途中の知らせ
+                        shell_events.told(int(frame[0]["tell"]), json.loads(frame[1].decode("utf-8")))
+                        continue
                     if "answer" in frame[0]:        # 頼んだ仕事の答え(`shell_events.ask`)
                         shell_events.answered(int(frame[0]["answer"]), json.loads(frame[1].decode("utf-8")))
                         continue

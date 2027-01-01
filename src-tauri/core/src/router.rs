@@ -494,20 +494,24 @@ fn warehouse_work(bridge: &Bridge, parts: &axum::http::request::Parts, body: &[u
 }
 
 /// Python の残りの処理からの頼み(共有への送り・発注の登録・切断依頼)。答えには、出た記録を添える
-pub fn do_ask(what: &str, body: &serde_json::Value) -> serde_json::Value {
+pub fn do_ask(what: &str, body: &serde_json::Value, tell: &dyn Fn(serde_json::Value)) -> serde_json::Value {
     static GUARDS: std::sync::LazyLock<pt_biz::writeback::Guards> = std::sync::LazyLock::new(Default::default);
     // **共有へ送るのは同時に1本だけ**(同じ PC の中で鍵を取り合わない)
     static SENDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one = matches!(what, "write_back" | "guards").then(|| SENDING.lock().unwrap_or_else(|e| e.into_inner()));
     let (got, notes) = pt_biz::log::collect(|| {
         let conn = pt_biz::local_db::get_connection(&crate::switch::local_db_path()).map_err(|e| format!("手元の DB を開けませんでした: {e}"))?;
-        pt_biz::warehouse_api::ask(&conn, what, body, &GUARDS, &mut pt_biz::writeback::new_op_id)
+        match pt_biz::imports::ask(&conn, what, body, tell) {
+            Some(got) => got,
+            None => pt_biz::warehouse_api::ask(&conn, what, body, &GUARDS, &mut pt_biz::writeback::new_op_id),
+        }
     });
     let mut out = got.unwrap_or_else(|e| {
         crate::logs::info(&format!("頼まれた仕事({what})ができませんでした: {e}"));
         json!({"error": e})
     });
-    out["notes"] = serde_json::Value::Array(notes);
+    out["_log"] = serde_json::Value::Array(notes);
+    crate::logs::info(&format!("頼まれた仕事を済ませました: {what}"));
     out
 }
 

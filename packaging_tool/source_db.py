@@ -437,16 +437,8 @@ def is_lot_ledger(resolved: Path) -> bool:
     **置き場所と名前の両方**で見る(同じフォルダに梱包資材マスタを置いている端末でも、マスタは巻き込まない)。
     名前は拡張子違い(.sqlite3 / .db)も同じものとして見る(`find` と同じ)。
     """
-    from . import config
     try:
-        folders = list(config.lot_db_dirs())
-        stems = {Path(n).stem.lower() for n in config.LOT_DB_FILES.values()}
-        stems |= {Path(n).stem.lower() for n in config.lot_db2_files().values()}
-        stems.add(Path(config.ls4_db2_name()).stem.lower())
-        ls4 = config.ls4_db_dir()
-        if ls4 is not None:
-            folders.append(ls4)
-            stems.add(Path(config.ls4_db_name()).stem.lower())
+        folders, stems = ledger_places()
     except Exception as exc:                      # pragma: no cover - 設定が読めないときは前のまま
         log.warning("仕掛台帳の置き場所を読めません(写せなければ直接開く前のままにします): %s", exc)
         return False
@@ -454,6 +446,20 @@ def is_lot_ledger(resolved: Path) -> bool:
     if not any(here == os.path.normcase(os.path.abspath(d)) for d in folders):
         return False
     return resolved.stem.lower() in stems
+
+
+def ledger_places() -> tuple[list[Path], set[str]]:
+    """仕掛台帳の置き場所と、拡張子を除いた名前(小文字)。外枠(Rust)にもこのまま渡す。"""
+    from . import config
+    folders = list(config.lot_db_dirs())
+    stems = {Path(n).stem.lower() for n in config.LOT_DB_FILES.values()}
+    stems |= {Path(n).stem.lower() for n in config.lot_db2_files().values()}
+    stems.add(Path(config.ls4_db2_name()).stem.lower())
+    ls4 = config.ls4_db_dir()
+    if ls4 is not None:
+        folders.append(ls4)
+        stems.add(Path(config.ls4_db_name()).stem.lower())
+    return folders, stems
 
 
 def _prepare(conn: sqlite3.Connection) -> sqlite3.Connection:

@@ -371,6 +371,14 @@ def _import_from(conn: sqlite3.Connection, path: Path) -> ImportOutcome:
     **送れていないものが残っていれば入れ替えない。** 取り込み元に表が無ければ、手元の実績を
     消さずに「未送信」へ戻す(次の書き戻しで送り直す)。
     """
+    from . import shell_events
+    if shell_events.asking("業2"):                 # 手元の実績の表を書き換えるのは外枠
+        got = shell_events.ask("import_patterns", conn=conn, path=str(path), now=db.now_db_string(), wait=3600.0)
+        outcome = ImportOutcome(**{k: got[k] for k in ("imported", "skipped_reason", "missing", "error", "updated", "removed", "unchanged")})
+        if outcome.imported or outcome.updated or outcome.removed:
+            from . import master_state
+            master_state.touch([config.TBL_PT_HEADER])
+        return outcome
     outcome = ImportOutcome()
     left = pending(conn)
     if left:

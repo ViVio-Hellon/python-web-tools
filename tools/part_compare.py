@@ -48,6 +48,8 @@ def steps_for(part: str) -> list[tuple[str, str, str | None, str | None]]:
         return out
     if part == "業8":
         return steps_warehouse()
+    if part == "業2":
+        return steps_import()
     raise SystemExit(f"知らない区切り: {part}")
 
 
@@ -165,12 +167,70 @@ def steps_warehouse() -> list:
     return out
 
 
+# ------------------------------------------------------------------ 業2 取り込み
+def write_source(path: Path, tables: dict) -> None:
+    """見本(`rust_golden.import_files`)の表を1つのファイルに書く。"""
+    from packaging_tool.source_db import quote_identifier as q
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.unlink(missing_ok=True)
+    conn = sqlite3.connect(str(path))
+    dec = lambda v: float(v["f"]) if isinstance(v, dict) and "f" in v else bytes.fromhex(v["b"]) if isinstance(v, dict) else v   # noqa: E731
+    for t, d in tables.items():
+        conn.execute(f"CREATE TABLE {q(t)} ({', '.join(map(q, d['cols']))})")
+        conn.executemany(f"INSERT INTO {q(t)} VALUES ({', '.join('?' * len(d['cols']))})", [[dec(v) for v in r] for r in d["rows"]])
+    conn.commit()
+    conn.close()
+
+
+def import_sources() -> dict:
+    import random
+
+    import rust_golden
+    return rust_golden.import_files(random.Random(5))
+
+
+def make_import_places(local: Path, *, second: bool = False) -> None:
+    """マスタ3ファイルと仕掛台帳(1つ目・2つ目の置き場所)。`second` は中身を入れ替えた2回目。"""
+    from packaging_tool import import_specs, pallet_threshold
+    f = import_sources()
+    master = {**f["マスタ"], **f["実績2" if second else "実績1"]}
+    write_source(share_of(local), master)
+    write_source(local / "share" / "看板マスタ.sqlite3", f["看板"])
+    write_source(local / "share" / "PalletThresholdMaster.sqlite3", {
+        t: {"cols": list(rows[0]), "rows": [list(r.values()) for r in rows]} for t, rows in pallet_threshold.SEED.items() if t in import_specs.THRESHOLD_TABLES})
+    for name, a, b in (("SIKALOT", "ロット1", "ロット2"), ("SIKAHIKI", "引当1", "引当2"), ("SIKAODR", "受注1", "受注2")):
+        write_source(local / "lot1" / f"{name}.sqlite3", f[a])
+        write_source(local / "lot2" / f"{name}.sqlite3", f[b])
+    if second:
+        (local / "lot1" / "SIKALOT.sqlite3").write_bytes(b"SQLite format 3\0" + b"x" * 300)
+        (local / "lot1" / "SIKAODR.sqlite3").unlink()
+    time.sleep(0.05)
+
+
+def steps_import() -> list:
+    js = "application/json"
+
+    def run_job(target: str):
+        return [("POST", "/api/settings/import", json.dumps({"target": target}), js), ("JOB", "/api/jobs", None, None)]
+    return [*run_job("all"), *run_job("master"), *run_job("lot"), ("POST", "/api/settings/import", '{"target": "x"}', js),
+            ("CALL", lambda l: make_import_places(l, second=True), None, None), *run_job("lot"), *run_job("all"),
+            # 手元で書いた未送信があるとき(先に送ってから取り込む)
+            ("SQL", "INSERT INTO 発注コメント (発注キー, コメントID, 書いた端末, 書いた側, 本文, 書いた日時) VALUES ('K', 'mine', 'PC1', '現場', '手元で書いた', '2026-12-31 08:00:00')", None, None),
+            *run_job("master"), ("CALL", hide, None, None), *run_job("all"), ("CALL", show, None, None), *run_job("all"),
+            ("GET", "/api/warehouse/orders", None, None)]
+
+
 def tables_for(part: str) -> list[str]:
-    return {"業10": ["メモシート", "メモセル"], "業9": [], "業8": ["資材パレット注文管理", "発注コメント", "発注コメント既読", "発注コメント閲覧", "切断依頼", "切断依頼状態"]}[part]
+    return {"業10": ["メモシート", "メモセル"], "業9": [], "業8": ["資材パレット注文管理", "発注コメント", "発注コメント既読", "発注コメント閲覧", "切断依頼", "切断依頼状態"],
+            "業2": ["*"]}[part]
 
 
 def prepare(part: str, local: Path) -> dict:
     """区切りの準備(業9 は試験用の閲覧システムを立てて、取得先を設定に書く)。"""
+    if part == "業2":
+        make_import_places(local)
+        return {"auto_import_on_start": True, "master_db_dir": str(local / "share"), "kanban_db_dir": str(local / "share"), "threshold_db_dir": str(local / "share"),
+                "lot_db_dir": str(local / "lot1"), "lot_db_dir2": str(local / "lot2"), "export_dir": str(local / "out")}
     if part == "業8":
         make_share(local / "share")
         return {"auto_import_on_start": False, "master_db_dir": str(local / "share"), "export_dir": str(local / "out")}
@@ -214,7 +274,7 @@ def send(url: str, method: str, path: str, body: str | None, ctype: str | None) 
         return e.code, e.read().decode("utf-8")
 
 
-IDS = re.compile(r"(?<![0-9a-f])(?:[0-9a-f]{64}|[0-9a-f]{32}|[0-9a-f]{16})(?![0-9a-f])")
+IDS = re.compile(r"(?<![0-9a-f])(?:[0-9a-f]{64}|[0-9a-f]{12}|[0-9a-f]{32}|[0-9a-f]{16})(?![0-9a-f])")
 # 手元の管理番号は、裏の取り込み(総入れ替え)が何回走ったかで振り直される(Python 同士でも動く)
 MGR = re.compile(r'("mgr_no"|"\\u7ba1\\u7406\\u756a\\u53f7"|"管理番号"): ?\d+')
 CLOCK = re.compile(r"(?<!\d)\d{2}/\d{2} \d{2}:\d{2}(?!\d)|(?<!\d)\d{8}_\d{6}(?!\d)")
@@ -232,10 +292,10 @@ def mask(text: str, local: Path, url: str = "") -> str:
     return CLOCK.sub("<日時>", IDS.sub("<ID>", STAMP.sub("<日時>", text)))
 
 
-def dump(db: Path, tables: list[str]) -> dict:
+def dump(db: Path, tables: list[str], root: Path | None = None) -> dict:
     conn = sqlite3.connect(str(db))
     try:
-        return {t: [[mask(v, Path("/無い")) if isinstance(v, str) else v for v in row]
+        return {t: [[mask(v, root or Path("/無い")) if isinstance(v, str) else v for v in row]
                     for row in conn.execute(f'SELECT * FROM "{t}" ORDER BY rowid')] for t in tables}
     finally:
         conn.close()
@@ -254,6 +314,15 @@ def run(exe: Path, part: str, python: bool) -> dict:
     answers = []
     try:
         for method, path, body, ctype in steps_for(part):
+            if method == "POST" and path.startswith("/api/memo/") and path.endswith("/delete"):
+                # 消した一覧は**消した秒**の新しい順。同じ秒に2つ消えるかどうかで順が変わるので、必ず別の秒にする
+                time.sleep(1.02 - time.time() % 1)
+            if method == "SQL":
+                conn = sqlite3.connect(str(local / "data" / "packaging_tool.db"), timeout=30)
+                conn.execute(path)
+                conn.commit()
+                conn.close()
+                continue
             if method == "CALL":
                 path(local)
                 continue
@@ -264,7 +333,15 @@ def run(exe: Path, part: str, python: bool) -> dict:
                                           "dns": "http://nohost.invalid/spec/{no}"}[path]
                 (local / "data" / "user_config.json").write_text(json.dumps(conf), encoding="utf-8")
                 continue
-            if method == "WAIT":                      # 取り終わるまで聞き直す
+            if method == "JOB":                       # 仕事が終わるまで待って、結果を見る
+                end = time.time() + 60
+                while True:
+                    status, text = send(ready["url"], "GET", path, None, None)
+                    if '"running":true' not in text.replace(" ", "") or time.time() > end:
+                        break
+                    time.sleep(0.1)
+                text = re.sub(r'"(elapsed_sec|started_at|finished_at|id|epoch)":[^,}]+', r'"\1":<動く>', text)
+            elif method == "WAIT":                      # 取り終わるまで聞き直す
                 end = time.time() + 30
                 while True:
                     status, text = send(ready["url"], "GET", path, None, None)
@@ -274,13 +351,26 @@ def run(exe: Path, part: str, python: bool) -> dict:
             else:
                 status, text = send(ready["url"], method, path, body, ctype)
             text = mask(FETCHED.sub('"fetched_at":"<時刻>"', text), local, ready["url"])
+            text = re.sub(r'"elapsed_sec":[0-9.]+', '"elapsed_sec":<秒>', text)
             answers.append([method, path, status, text if status != 500 else "(500)"])
     finally:
         subprocess.run([str(exe), "--stop", "--force"], env=env, capture_output=True, timeout=60)
         proc.wait(timeout=60)
     logs = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in (local / "logs").rglob("*.log")) if (local / "logs").exists() else ""
     cache = sorted(str(p.relative_to(local)) + ":" + str(p.stat().st_size) for p in (local / "cache").rglob("*.bin")) if (local / "cache").exists() else []
-    db = dump(local / "data" / "packaging_tool.db", tables_for(part)) if tables_for(part) else {"cache": cache}
+    tables = tables_for(part)
+    if tables == ["*"]:                              # 手元の表ぜんぶ(取り込みの時刻・番号だけの表は除く)
+        conn = sqlite3.connect(str(local / "data" / "packaging_tool.db"))
+        tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+        conn.close()
+    db = dump(local / "data" / "packaging_tool.db", tables, local) if tables else {"cache": cache}
+    if part == "業2":
+        db.pop("Access取込記録", None)                # ファイルの時刻
+        db["仕掛ロット_コース不明"].sort()
+        db.update({f"共有.{k}": v for k, v in dump(share_of(local), ["発注コメント", "パレット実績ヘッダ", "資材パレット注文管理"]).items()})
+        text = "\n".join(p.read_text(encoding="utf-8") for p in sorted((local / "logs").rglob("*取り込み診断*")))
+        # 裏の仕事(アクセス権限の読み直し)の行が割り込む位置は動くので、行の集まりとして比べる
+        db["取り込みの記録"] = sorted([re.sub(r"^\d\d:\d\d:\d\d |\(\d+\.\d秒\)", "", mask(x, local)) for x in text.splitlines()])
     top = {k: v[0][0] for k, v in db.items() if part == "業8" and v}
     if part == "業8":                               # 手元の番号(先頭の列)は動くので外して比べる
         db = {k: [r[1:] if k != "発注コメント既読" else r for r in v] for k, v in db.items()}
@@ -291,7 +381,12 @@ def run(exe: Path, part: str, python: bool) -> dict:
         db.update({f"共有.{k}": v for k, v in dump(share_of(local), names).items()})
         db["csv"] = [mask(p.read_bytes().decode("utf-8"), local) for p in sorted((local / "out").rglob("*.csv"))]
     return {"answers": answers, "db": db, "errors": [x for x in logs.splitlines() if "| ERROR |" in x or "Traceback" in x],
-            "gate_lines": logs.count("Rust が答えます"), "top": top}
+            "gate_lines": logs.count("Rust が答えます"), "asked": shell_log(local).count("頼まれた仕事を済ませました: import"), "top": top}
+
+
+def shell_log(local: Path) -> str:
+    p = local / "logs" / "shell.log"
+    return p.read_text(encoding="utf-8", errors="replace") if p.is_file() else ""
 
 
 def main(argv=None) -> int:
@@ -316,11 +411,20 @@ def main(argv=None) -> int:
     for k in sorted(set(rs["db"]) | set(py["db"])):
         if rs["db"].get(k) != py["db"].get(k):
             bad += 1
-            print(f"[NG] 終わったあとの中身が違う: {k}\n  Rust   {str(rs['db'].get(k))[:900]}\n  Python {str(py['db'].get(k))[:900]}")
+            a, b = [(s["db"].get(k) or []) for s in (rs, py)]
+            i = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+            print(f"[NG] 終わったあとの中身が違う: {k}({len(a)} / {len(b)} 行。{i} 行目から)\n  Rust   {str(a[i:i + 3])[:900]}\n  Python {str(b[i:i + 3])[:900]}")
     for name, side in (("Rust", rs), ("Python", py)):
+        if args.part == "業2":                      # わざと書けない・読めない表を混ぜてある。数と中身を比べる
+            continue
         for line in side.get("errors", [])[:5]:
             bad += 1
             print(f"[NG] {name} の側でエラーの記録: {line[:300]}")
+    if args.part == "業2":                          # 道は Python が受け、表を書き換える仕事を外枠に頼む
+        rs["gate_lines"], py["gate_lines"] = rs["asked"], py["asked"]
+        said = [[re.sub(r"^.*?\| ERROR \| (\[\w+\] )?(<[^>]+> )?", "", x).split("エラー")[0] for x in s["errors"] if "| ERROR |" in x] for s in (rs, py)]
+        bad += said[0] != said[1]
+        print(f"[{'OK' if said[0] == said[1] else 'NG'}] エラーの記録の数と中身が同じ({len(said[0])} / {len(said[1])} 件)")
     print(f"[{'OK' if rs['gate_lines'] else 'NG'}] Rust で答えた側は、Python で確かめを通している(記録 {rs['gate_lines']} 行)")
     print(f"[{'OK' if not py['gate_lines'] else 'NG'}] Python に戻した側は、Python がそのまま答えている(記録 {py['gate_lines']} 行)")
     bad += (not rs["gate_lines"]) + bool(py["gate_lines"])

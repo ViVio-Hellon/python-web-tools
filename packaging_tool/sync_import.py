@@ -101,6 +101,22 @@ class ImportResult:
 
 # 書き戻す表(手元で行が増え、共有へ送る表)。取り込みでは、未送信の確かめと
 # 送信済みの記録を入れ替えと同じトランザクションで行う(`import_tables`)
+def _asked(conn: sqlite3.Connection, result: ImportResult, what: str, path: Optional[Path], *,
+           progress: Optional[Progress] = None, **fields: Any) -> ImportResult:
+    """取り込みを外枠に頼んで、結果を `result` に足す(長くかかった・マスタが変わった、の知らせは Python の1か所)。"""
+    from . import master_state, shell_events, trouble
+    folders, stems = source_db.ledger_places()
+    got = shell_events.ask(what, conn=conn, ledger={"folders": [str(f) for f in folders], "stems": sorted(stems)}, path=str(path) if path else "", now=db.now_db_string(), wait=3600.0,
+                           diag=str(import_diag.path_for()), progress=progress, **fields)
+    part = ImportResult(imported=dict(got["imported"]), skipped=dict(got["skipped"]), errors=got["errors"], notes=got["notes"],
+                        warnings=got["warnings"], missing_optional=got["missing_optional"], unreadable=got["unreadable"])
+    result.merge(part)
+    if path is not None:
+        trouble.slow_import(log, f"{Path(path).name} の取り込み", sum(s for _t, s in got["parts"]), dict(got["parts"]))
+    master_state.touch(part.imported.keys())
+    return result
+
+
 _WRITEBACK_BY_TABLE = {spec.sqlite_table: spec for spec in WRITEBACK_SPECS}
 
 
@@ -155,6 +171,11 @@ def import_tables(
     権限コードのように空では意味を成さない列は後者で撥ねる。
     """
     result = result or ImportResult()
+    from . import shell_events
+    if shell_events.asking("業2"):                 # 表を書き換えるのは外枠(docs/Rust移行台帳.md)
+        group = "lots" if source_table else "tables"
+        return _asked(conn, result, "import_tables", Path(source_path), group=group, tables=list(specs),
+                      progress=progress, range=list(progress_range))
     required = required or {}
     blank_is_missing = blank_is_missing or {}
     optional = optional or frozenset()
@@ -691,6 +712,11 @@ def import_lot_table(conn: sqlite3.Connection, table: str, path: Path,
     2つ目の SIKALOT は**圧縮版で列が違う**(設計_設備ｺｰｽ・実績_設備ｺｰｽ などが無い)ので、そこから
     足したロットは BOX かどうか決められず、`COURSE_UNKNOWN_TABLE` に控えて画面で断る。
     """
+    from . import shell_events
+    if shell_events.asking("業2"):
+        _asked(conn, result, "import_lot", path, table=table, second=str(second) if second else "",
+               progress=progress, range=list(progress_range))
+        return
     spec = import_specs.LOT_IMPORT_SPECS[table]
     log.info("仕掛台帳 取り込み: %s → %s", path.name, table)
     mine = ImportResult()
@@ -732,7 +758,10 @@ def first_unavailable(conn: sqlite3.Connection, table: str, second: Optional[Pat
     `THRESHOLD`(3)回続いたときだけ、2つ目から**手元に無いロット・受注だけ**を足す。それまでは2つ目を使わない
     (現場の声:「すぐ第2パスに行くことは問題」。上流がファイルを置き換える数秒・一時のロックで2つ目へ行かない)。
     """
-    from . import lot_first_failures as fails
+    from . import lot_first_failures as fails, shell_events
+    if shell_events.asking("業2"):
+        _asked(conn, result, "lot_unavailable", None, table=table, second=str(second) if second else "", why=why)
+        return
     count, counted = fails.failed(conn, table, why)
     if second is not None and count >= fails.THRESHOLD:
         if not counted:
