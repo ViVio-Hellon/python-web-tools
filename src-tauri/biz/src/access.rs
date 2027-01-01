@@ -336,6 +336,11 @@ pub fn can_order(rules: &[Rule], id: &Identity) -> bool {
     has_leader(live.iter().filter(|r| r.matches(id)).map(|r| r.permission.as_str()))
 }
 
+/// 倉庫送信できない理由
+pub fn not_orderer(id: &Identity) -> String {
+    format!("倉庫送信は作業長の端末だけです。{} を作業長にするには、アクセス権限のこの端末の行の「権限」に「作業長」(または Administrator)と書きます。", id.label())
+}
+
 /// この端末のライン・作業長・Administrator と、ログインIDが違うので効いていない行
 pub fn line_state(rules: &[Rule], id: &Identity) -> J {
     let mine: Vec<&str> = rules.iter().filter(|r| r.matches(id)).map(|r| r.permission.as_str()).collect();

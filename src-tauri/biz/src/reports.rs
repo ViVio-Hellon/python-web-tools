@@ -56,6 +56,18 @@ pub fn print_bar(note: &str, send_url: &str) -> String {
     }
 }
 
+/// 倉庫へ送られた切断依頼の紙面(固めてあった物をそのまま出す)
+pub fn sent_page(r: &crate::cut_requests::Report, note: &str) -> String {
+    let (w, h) = match r.paper.as_str() { "A3" => (297.0, 420.0), "B5" => (182.0, 257.0), _ => (210.0, 297.0) };
+    let (w, h) = if r.orientation == "landscape" { (h, w) } else { (w, h) };
+    let (w, h, m) = (repr(w), repr(h), repr(r.margin_mm.as_f64().unwrap_or(0.0).max(6.0)));
+    let sheets: Vec<String> = r.sheets.iter().map(|s| format!("<div class=\"sheet\">{s}</div>")).collect();
+    format!(
+        "<!DOCTYPE html>\n<html lang=\"ja\"><head><meta charset=\"utf-8\"><title>{}</title><style>@page {{ size: {} {}; margin: {m}mm; }}\n{}\n@media screen {{\n  .sheet {{ position: relative; width: {w}mm; min-height: {h}mm; padding: {m}mm; }}\n  .sheet::after {{ content: ''; position: absolute; inset: {m}mm; border: 1px dashed #c7ccd4; pointer-events: none; }}\n}}\n\n\n{}</style></head><body>{}{}</body></html>",
+        escape(&r.title), r.paper, r.orientation, part("base_css"), r.extra_css, print_bar(note, ""), sheets.join("\n"),
+    )
+}
+
 pub fn page(r: &Report, edit_url: &str, send_url: &str) -> String {
     let setup = if r.cut { &PARTS["cut_pages"] } else { &PARTS["pages"]["landscape"] };
     let (css, script) = if r.cut { (part("cut_css"), "") } else { (part("label_css"), part("label_script")) };

@@ -306,6 +306,10 @@ impl<'a> Ctx<'a> {
     pub fn allows(&self, mode: &str) -> bool {
         self.allows_within(mode, PAGE)
     }
+    /// 押した操作の前に、このモードを使えるか(共有を長めに待つ)
+    pub fn allows_acting(&self, mode: &str) -> bool {
+        self.allows_within(mode, ACTION)
+    }
     fn allows_within(&self, mode: &str, wait: f64) -> bool {
         self.grant().allows_mode(mode) || {
             self.app.hub.world.resync_access(wait) && {

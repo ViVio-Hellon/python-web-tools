@@ -5,7 +5,6 @@ use minijinja::value::{Kwargs, Value, ViaDeserialize};
 use minijinja::{AutoEscape, Environment, Error, ErrorKind, State};
 use pt_biz::memo_store::ascii;
 use pt_biz::pyjson::dumps_sorted;
-use pt_biz::reports::escape;
 use serde_json::Value as J;
 
 pub struct Pages(Environment<'static>);
@@ -20,6 +19,10 @@ pub fn tojson(v: &J) -> String {
 }
 fn urlencode(text: &str) -> String {
     text.bytes().map(|b| if b.is_ascii_alphanumeric() || b"_.-~/".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+/// markupsafe の逃がし方(引用符は番号で書く)
+fn escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&#34;").replace('\'', "&#39;")
 }
 /// 値の出し方(真偽・なしは Python の書き方、文字は markupsafe と同じ逃がし方)
 fn show(out: &mut minijinja::Output, state: &State, v: &Value) -> Result<(), Error> {

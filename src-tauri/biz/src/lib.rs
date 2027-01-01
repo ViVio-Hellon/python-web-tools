@@ -33,6 +33,7 @@ pub mod access;
 // 画面の覚え(元: packaging_tool/client_store.py)
 pub mod client_store;
 // 土6 共有DBへの書き込みの守り(元: packaging_tool/outbox_sync.py・sync_writeback.py・shared_link.py)
+pub mod work_lines;
 pub mod writeback;
 // 業10 メモ(元: packaging_tool/memo_store.py・app/routes/memo.py の API)
 pub mod memo_store;

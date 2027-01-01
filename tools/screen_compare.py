@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import html
 import json
 import os
 import random
@@ -99,8 +100,13 @@ def fill(conn: sqlite3.Connection, rnd: random.Random, me: tuple[str, str]) -> N
             if not conn.execute("SELECT 1 FROM 仕掛受注 WHERE 受注番号 = ?", (order,)).fetchone():
                 add("仕掛受注", 受注番号=order, 納入先名称=pick(["倉庫A", "納入先B", ""]), 包装仕様NO=pick(SPEC), 取引先名称=pick(["取引先A", "取引先B", ""]), 送り先名称=pick(["送り先C", ""]), 納送用コメント=pick(["至急", "", "積み&降ろし<注意>"]), 工場用コメント=pick(["", "工場\n2行"]),
                     VC_表=pick(["", "VC1"]), VC_裏=pick(["", "VC2"]), EX_輸出区分=pick(["", "", "1", "EX"]), 材質_比重=pick([2.68, 2.7, 0.0, None]), 梱包単位_重量=pick([None, 0.0, 500.0, 2000.0]), 梱包単位_枚数=pick([None, 0.0, 20.0, 50.0]))
+    for n in range(pick([0, 2, 4])):
+        paper = pick([{"title": "切断依頼書", "sheets": ["<p>1枚目</p>", "<p>2枚目</p>"], "setup": {"paper": pick(["A4", "A3", "B5", "はがき"]), "orientation": pick(["portrait", "landscape"]), "margin_mm": pick([10, 3, "12.5", 0]), "extra_css": ".x{}"}}, {"title": "<印>"}, {"sheets": 5}, {"setup": {"margin_mm": "x"}}])
+        add("切断依頼", 依頼ID=f"cut{n}", LotNo=f"R{4000 + n}Q{n}", 要約="板 2枚", 送った端末=pick(["PC-1", "PC-9"]), 送った日時=f"2027-01-0{1 + n % 2} 08:00:0{n}", 題名="切断依頼書", 紙面=json.dumps(paper, ensure_ascii=False), 差し替え元=pick(["", "", f"cut{n - 1}"]))
+        for m in range(pick([0, 1, 2])):
+            add("切断依頼状態", 依頼ID=f"cut{n}", 状態=pick(["受け取った", "切った", "取り消し"]), 端末="PC-9", 側=pick(["倉庫", "現場"]), 日時=f"2027-01-02 09:0{m}:00")
     who = {"ログインID": me[0], "PC名": me[1]}
-    for right in pick([["Administrator"], ["Administrator"], ["L-1"], ["作業長", "HVC"], [], ["MODE_MATERIAL", "LVC"]]):
+    for right in pick([["Administrator"], ["Administrator"], ["L-1"], ["作業長", "HVC"], [], ["MODE_MATERIAL", "LVC"], ["mode:material", "mode:field", "作業長"], ["mode:material", "mode:field", "作業長"], ["mode:material", "mode:field"]]):
         add("アクセス権限", 権限=right, 有効=1, 備考="", **who)
     lots = [r[0] for r in conn.execute("SELECT DISTINCT ロット番号 FROM 仕掛ロット")]
     masters = conn.execute("SELECT 業界, 記号, 幅, 丈, コード, 単位 FROM PalletMaster").fetchall()
@@ -116,6 +122,7 @@ def fill(conn: sqlite3.Connection, rnd: random.Random, me: tuple[str, str]) -> N
 
 # ------------------------------------------------------------------ 共有フォルダ役
 SHARE = "梱包資材マスタ.sqlite3"
+RULES_FILE = "actualsdashboard_条件表.sqlite3"
 
 
 def make_share(path: Path, rnd: random.Random, me: tuple[str, str]) -> None:
@@ -130,6 +137,35 @@ def make_share(path: Path, rnd: random.Random, me: tuple[str, str]) -> None:
     conn.commit()
     conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     conn.execute("PRAGMA journal_mode = DELETE")
+    conn.close()
+
+
+RULES = ["見る順番", "番号", "グループ名", "VC優先", "材質", "製造材質"] + [k + t for k in ("板厚", "板幅", "板丈", "単重") for t in ("MIN", "MINより大", "MAX", "MAX未満")]
+
+
+def make_rules(path: Path, rnd: random.Random) -> None:
+    """条件表(実績ダッシュボードが書くファイル)。無い・壊れている端末も混ぜる"""
+    what, pick = rnd.choice(["無い", "壊れ", "表なし", "有", "有", "有", "有", "有"]), rnd.choice
+    if what == "無い":
+        return
+    if what == "壊れ":
+        path.write_bytes(b"not a database" * 50)
+        return
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE 情報 (項目 TEXT, 値 TEXT)")
+    if what == "有":
+        cols = RULES + ["除外を使う"] + ["除外_" + c for c in RULES[4:]]
+        conn.execute(f"CREATE TABLE 条件表 ({', '.join(chr(34) + c + chr(34) for c in cols)})")
+        for n in range(pick([0, 2, 5, 9])):
+            row = {"見る順番": pick([n + 1, None, "3", 2.7, "x"]), "番号": n + 1, "グループ名": pick(["L-1", "L1ライン", "HVC(厚)", "ＬＶＣ", "SVC", "外注", "", "L-1(薄)(厚)", "HVCライン(a)"]), "VC優先": pick([0, 0, 1]), "除外を使う": pick([0, 0, 1])}
+            for head in ("", "除外_"):
+                row.update({head + "材質": pick([None, None, "5*", "5052,1100", "A50、1*", " "]), head + "製造材質": pick([None, None, None, "5052", "1*"])})
+                for k, values in (("板厚", [1.5, 3, "3.0", 6, 12]), ("板幅", [900, 1000, "1,200", 1300]), ("板丈", [1000, 2000, 3000]), ("単重", [5, 20, 100])):
+                    if rnd.random() < .35:
+                        row[head + k + pick(["MIN", "MINより大", "MAX", "MAX未満"])] = pick(values)
+            conn.execute(f"INSERT INTO 条件表 VALUES ({', '.join('?' * len(cols))})", [row.get(c) for c in cols])
+        conn.executemany("INSERT INTO 情報 VALUES (?, ?)", [("寸法の基準", pick(["ｵｰﾀﾞｰ", "製造", ""])), ("除外の寸法の基準", pick(["製造", "オーダー"]))])
+    conn.commit()
     conn.close()
 
 
@@ -238,10 +274,16 @@ class Player:
         self.masters = conn.execute("SELECT 管理番号, 幅, 丈, 記号, コード, 単位 FROM PalletMaster").fetchall()
         self.boards = conn.execute("SELECT DISTINCT ボード幅, ボード丈, ボードタイプ FROM BoardMaster WHERE ボードタイプ <> '拠点'").fetchall()
         self.queue: list = []
+        self.orders: list = []
+        self.cuts: list = q("SELECT 依頼ID FROM 切断依頼")
+        self.drafts: list = []
         self.maps: dict = {}
         self.bases = q("SELECT DISTINCT データラベル FROM BoardMaster WHERE データラベル LIKE '拠点%'")
 
     def saw(self, path: str, text: str) -> None:
+        if path == "/warehouse":
+            got = re.search(r'id="drafts" data-orders="(.*?)">', text, re.S)
+            self.drafts = json.loads(html.unescape(got[1])) if got else []
         try:
             v = json.loads(text)
         except ValueError:
@@ -250,6 +292,10 @@ class Player:
             self.state = v
         if isinstance(v, dict) and "headers" in v:
             self.list = v
+        if isinstance(v, dict) and "copy_column" in v:
+            self.orders = v["rows"]
+        if isinstance(v, dict) and isinstance(v.get("items"), list) and path.startswith("/api/cut-requests"):
+            self.cuts = [i["request_id"] for i in v["items"] if "request_id" in i] or self.cuts
         if isinstance(v, dict) and "shelves" in v:
             self.maps["layout"] = v
         if isinstance(v, dict) and isinstance(v.get("map"), dict):
@@ -279,6 +325,8 @@ class Player:
             q = self.queue.pop(0)
             return q() if callable(q) else q
         r, p = self.rnd.random(), self.rnd.choice
+        if self.rnd.random() < .25:
+            return self.warehouse(p)
         if r > .55:
             return self.shelves(p) if r < .78 else self.stock(p)
         return self.lot(p) if r < .17 else self.select(p)
@@ -330,6 +378,66 @@ class Player:
                lambda: get("/api/inventory/position/" + p(["A1", "L-1"])), lambda: get("/api/inventory/choices"), lambda: get("/api/inventory/map/background"),
                lambda: ("POST", "/api/inventory/receive", "", {**size, "qty": qty, "symbol": p(["", "C1", "新記号"]), "industry": p(["", "一般", "5×10"]), "unit": p(["", "台"]), "note": p(["", "覚え", "改\n行"])}), lambda: ("POST", "/api/inventory/issue", "", {**size, "qty": qty}), lambda: ("POST", "/api/inventory/issue", "", {**size, "qty": 1})]
         return p(see if self.rnd.random() < .65 else [lambda: self.drawing(p, "/api/inventory/map/", names)])()
+
+    def warehouse(self, p) -> tuple:
+        get, post = (lambda path, **q: ("GET", path, urlencode(q), None)), (lambda path, **b: ("POST", path, "", b))
+        no, r = p(self.lots), self.rnd.random()
+        if r < .3:                                                                               # 資材選択 → 下書き → 送る
+            row = self.row()
+            look = [] if self.rnd.random() < .15 else [get(f"/api/lot/{no}")]
+            self.queue = look + [post("/api/selection/pallet/pick", **row), post("/api/selection/send"), get("/warehouse"), lambda: post("/api/warehouse/stock/plan", qty=p([1, "2", 50, "5"])), lambda: self.send(p, no), get("/warehouse")]
+            if self.rnd.random() < .5:
+                self.queue.append(lambda: self.send(p, no))
+            return self.queue.pop(0)
+        if r < .4:                                                                               # 切断依頼の一まわり
+            self.queue = [post("/api/mode", mode="field"), ("POST", "/api/selection/report/cut-request/send", "", {"again": True}), get("/api/cut-requests"), lambda: get("/report/cut-sent/" + self.cut(p), t=TOKEN), post("/api/mode", mode=p(["material", "field"])), get("/warehouse"), lambda: get("/report/cut-sent/" + self.cut(p), t=TOKEN),
+                          lambda: post("/api/cut-requests/cut", id=self.cut(p)), lambda: post("/api/cut-requests/cancel", id=self.cut(p)), get("/api/cut-requests"), post("/api/mode", mode="field"), lambda: post("/api/cut-requests/cancel", id=self.cut(p)), get("/warehouse")]
+            return get(f"/api/lot/{no}")
+        if r < .5:
+            line = p(["L-1", "HVC", "LVC", "L1", "", "無い"])
+            self.queue = [post("/api/warehouse/lot-plan", lot_no=no, line=line), get("/api/warehouse/lot-plan", lot_no=no), post("/api/warehouse/lot-plan", lot_no=p([no, ""]), line=p([line, "HVC"])), post("/api/warehouse/lot-plan/cancel", lot_no=no), get("/warehouse")]
+            return get("/api/warehouse/lot-plan", lot_no=no)
+        if r < .6:
+            go = post("/api/mode", mode="material")
+            ids = lambda: [o["mgr_no"] for o in self.orders] or [1, 2]  # noqa: E731
+            self.queue = [get("/api/warehouse/orders"), lambda: post("/api/warehouse/confirm", mgr_no=p(ids())), lambda: post("/api/warehouse/comment", mgr_no=p(ids()), text="届きました"), lambda: post("/api/warehouse/unconfirm", mgr_no=p(ids())), get("/warehouse"), post("/api/mode", mode="field")]
+            return go
+        ids = [o["mgr_no"] for o in self.orders] + [1, 2, 9999, "x"]
+        return p([lambda: get("/warehouse"), lambda: get("/warehouse"), lambda: self.send(p, no), lambda: self.send(p, no), lambda: get("/api/warehouse/orders", q=p(["", "R40", "一般"]), period=p(["", "today", "week", "month", "x"]), cancelled=p(["", "1"]), only_if_changed=p(["", "1"])), lambda: post("/api/warehouse/refresh"),
+                  lambda: get("/api/warehouse/same-lot", lot_no=no), lambda: post("/api/warehouse/stock/plan", qty=p([1, "2", 50, "x", None, 1.5, "1.0"])), lambda: post("/api/warehouse/drafts/discard"), lambda: post("/api/warehouse/cancel", mgr_no=p(ids)), lambda: post("/api/warehouse/confirm", mgr_no=p(ids)),
+                  lambda: get("/api/warehouse/comments", mgr_no=p(ids)), lambda: post("/api/warehouse/comment", mgr_no=p(ids), text=p(["急ぎます", "", "あ" * 300])), lambda: post("/api/warehouse/comments/read-all"), lambda: get("/api/warehouse/lot-plan"), lambda: get("/api/cut-requests")])()
+
+    def cut(self, p) -> str:
+        return p(self.cuts[:2] + ["無い依頼"]) if self.cuts else "無い依頼"
+
+    def send(self, p, no: str) -> tuple:
+        """下書きの行(無ければ手で打った1行)を、そのまま・崩して・在庫を引いて送る"""
+        rnd, body = self.rnd, {}
+        keys = ("lot_no", "hinmei", "hatchu_code", "tani", "zaisitu", "choshitu", "atu", "haba", "take", "yoto_code", "nounyusaki", "hatchu_suu", "is_ex_order")
+        rows = [{k: d[k] for k in keys if k in d} for d in self.drafts]
+        if rows and rnd.random() < .85:
+            body["from_draft"] = True
+        else:
+            rows = [{"lot_no": no, "hinmei": "手打ち", "hatchu_code": "11111", "tani": "台", "hatchu_suu": "2", "atu": "1.5", "haba": "1000", "take": "", "nounyusaki": p(["", "倉庫A"])} for _ in range(p([1, 1, 2]))]
+        for r in rows:
+            if str(r.get("hatchu_suu") or "") in ("", "0"):
+                r["hatchu_suu"] = p(["3", "5"])
+        if rnd.random() < .2:
+            p(rows).update(p([{"lot_no": ""}, {"lot_no": "X1"}, {"hatchu_suu": "あ"}, {"hatchu_code": ""}, {"hatchu_code": "99999"}, {"hinmei": " "}, {"atu": "x"}, {"is_ex_order": True, "hatchu_suu": "", "hatchu_code": "", "tani": ""}, {"hatchu_suu": "1.5"}]))
+        block = (self.drafts[0].get("orders") or {}) if self.drafts else {}
+        if block and rnd.random() < .6:
+            every = [i["order_no"] for i in block["items"]]
+            body["orders"] = p([every, every[:1], every[1:], [], ["J9999"]])
+        if rnd.random() < .5:
+            body["confirm_duplicate"] = True
+        if rnd.random() < .4:
+            body["comment"] = p(["朝までに", " ", "長" * 600])
+        stock = (self.drafts[0].get("stock") or {}) if self.drafts else {}
+        if (stock and rnd.random() < .7) or rnd.random() < .05:
+            n = p([1, stock.get("total", 2), stock.get("total", 2) + 3])
+            body["use_stock"] = n
+            rows[0]["hatchu_suu"] = p(["0", "2", "5"])
+        return ("POST", "/api/warehouse/send", "", {**body, **({"rows": rows} if len(rows) > 1 or rnd.random() < .7 else rows[0])})
 
     def lot(self, p) -> tuple:
         no = p(self.lots)
@@ -420,7 +528,8 @@ def dump(path: Path) -> list[str]:
     conn = sqlite3.connect(path)
     out = []
     for (name,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").fetchall():
-        out += [hide(f"{name}: {row}") for row in conn.execute(f'SELECT * FROM "{name}"')]
+        rows = [hide(f"{name}: {row}") for row in conn.execute(f'SELECT * FROM "{name}"')]
+        out += sorted(rows) if name == "Access同期記録" or path.name == SHARE else rows          # 送る順は、でたらめな番号の順(中身の順ではない)
     conn.close()
     return out
 
@@ -445,7 +554,9 @@ def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
     player = Player(rnd, conn)
     if seed % 4:
         make_share(home / "py" / "共有" / SHARE, random.Random(seed + 10**6), (me.login_id, me.pc_name))
-        shutil.copy(home / "py" / "共有" / SHARE, home / "rs" / "共有" / SHARE)
+        make_rules(home / "py" / "共有" / RULES_FILE, random.Random(seed + 2 * 10**6))
+        for f in (home / "py" / "共有").iterdir():
+            shutil.copy(f, home / "rs" / "共有" / f.name)
     conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     conn.close()
     for f in ("手元.db", "user_config.json"):
@@ -453,7 +564,7 @@ def play(seed: int, steps: int, exe: Path, keep: bool) -> int:
     mode = rnd.choice(["field", "field", "field", "material"])
     py = Flask(mode)
     c = py.app.config
-    conf = {"root": str(ROOT), "db": str(home / "rs" / "手元.db"), "shared": str(home / "rs" / "共有"), "lot_dir": str(home / "仕掛"), "export": str(home / "local" / "export"), "log_dir": str(home / "log"), "local": str(home / "local"), "app_id": c["APP_ID"], "version": c["VERSION"],
+    conf = {"root": str(ROOT), "db": str(home / "rs" / "手元.db"), "shared": str(home / "rs" / "共有"), "lot_dir": str(home / "仕掛"), "export": str(config.DEFAULT_EXPORT_DIR), "log_dir": str(home / "log"), "local": str(home / "local"), "app_id": c["APP_ID"], "version": c["VERSION"],
             "display_name": c["DISPLAY_NAME"], "token": TOKEN, "port": 8713, "health_poll_sec": app_config.health_poll_seconds(), "job_poll_ms": app_config.job_poll_ms(), "settings": str(home / "rs" / "user_config.json"), "floor_plan": str(home / "rs" / "floor_plan.json"),
             "login_id": me.login_id, "pc_name": me.pc_name, "admin_default": "test-pass", "mode": mode, "log": True}
     rs = Rust(exe, conf, home / "rust.log")

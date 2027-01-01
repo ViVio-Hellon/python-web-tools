@@ -1,5 +1,5 @@
 //! 出す物(Lot 印刷・切断依頼・配置図)と、倉庫へ渡す下書き(元: `presenters/outputs.py`)
-use pt_biz::access::{can_order, load_rules};
+use pt_biz::access::{self, can_order, load_rules};
 use pt_biz::boards::{LOWER, UPPER};
 use pt_biz::lots::{dimension_text, filter_symbol, hinmei, packages_by_order, thickness_text, total_packages};
 use pt_biz::reports::{self, CutInfo, CutRequest, LabelData, Report};
@@ -33,7 +33,7 @@ impl Choice {
         let orders: Vec<J> = self.orders.iter().map(|(no, to, n)| json!({"order_no": no, "delivery": to, "packages": n, "picked": *no == self.picked})).collect();
         json!({"picked": self.picked, "picked_by_user": self.by_user, "reason": self.reason, "orders": orders})
     }
-    fn nos(&self) -> Vec<&str> {
+    pub fn nos(&self) -> Vec<&str> {
         self.orders.iter().map(|o| o.0.as_str()).collect()
     }
     /// 送る受注番号(選んだ物が先)と、全部
@@ -49,7 +49,7 @@ impl Choice {
     pub fn packages(&self, included: &[String]) -> Option<i64> {
         included.iter().map(|i| self.orders.iter().find(|o| o.0 == *i).and_then(|o| o.2)).sum()
     }
-    fn delivery(&self) -> &str {
+    pub fn delivery(&self) -> &str {
         self.orders.iter().find(|o| o.0 == self.picked).map_or("", |o| &o.1)
     }
 }
@@ -106,7 +106,7 @@ impl Desk {
     pub fn send_refusal(&self, e: Env) -> Option<Op> {
         let rules = load_rules(e.conn, false, &[0.2, 0.6, 1.2]).unwrap_or_default();
         if !can_order(&rules, &e.hub.who) {
-            return Some(no(format!("倉庫送信は作業長の端末だけです。{} を作業長にするには、アクセス権限のこの端末の行の「権限」に「作業長」(または Administrator)と書きます。", e.hub.who.label()), "not_orderer"));
+            return Some(no(access::not_orderer(&e.hub.who), "not_orderer"));
         }
         if self.lot.is_none() {
             if self.no_lot_draft() {

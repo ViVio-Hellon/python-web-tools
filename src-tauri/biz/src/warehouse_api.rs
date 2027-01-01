@@ -41,7 +41,7 @@ impl Ctx {
         let J::Object(raw) = serde_json::from_str(text).ok()? else { return None };
         Some(Ctx { material: raw.get("material")?.as_bool()?, terminal: raw.get("terminal")?.as_str()?.to_string(), raw })
     }
-    fn side(&self) -> &'static str {
+    pub fn side(&self) -> &'static str {
         if self.material { oc::SIDE_MATERIAL } else { oc::SIDE_FIELD }
     }
 }
@@ -148,13 +148,17 @@ pub fn view(conn: &Connection, keyword: &str, date_filter: &str, include_cancell
     out
 }
 
+pub fn same_lot_text(lot_no: &str, sent: &[J]) -> String {
+    format!("このロット({lot_no})は、すでに {}件 発注しています。", sent.len())
+}
+
 /// 送る前に欄の下へ出す一言(送信済みが無ければ空)
 pub fn same_lot_note(lot_no: &str, sent: &[J]) -> String {
     let Some(last) = sent.first() else { return String::new() };
     let s = |k: &str| last[k].as_str().unwrap_or("").to_string();
     let qty = if s("qty").is_empty() { "---".into() } else { s("qty") };
-    format!("このロット({lot_no})は、すでに {}件 発注しています(最新: {}　{}　発注数:{qty}{})。同じものなら二重発注です。追加の注文なら、そのまま送れます。",
-            sent.len(), s("registered"), s("hinmei"), if last["confirmed"] == true { "・倉庫確認済" } else { "" })
+    format!("{}(最新: {}　{}　発注数:{qty}{})。同じものなら二重発注です。追加の注文なら、そのまま送れます。",
+            same_lot_text(lot_no, sent).trim_end_matches('。'), s("registered"), s("hinmei"), if last["confirmed"] == true { "・倉庫確認済" } else { "" })
 }
 
 // ------------------------------------------------------------------ 道
@@ -177,7 +181,7 @@ fn comments_body(conn: &Connection, ctx: &Ctx, mgr_no: i64, extra: &[(&str, J)])
     Ok(out)
 }
 
-fn cut_list(conn: &Connection, ctx: &Ctx) -> Result<J, String> {
+pub fn cut_list(conn: &Connection, ctx: &Ctx) -> Result<J, String> {
     let unsent = cr::unsent_ids(conn);
     let items: Vec<J> = cr::recent(conn, cr::LIST_LIMIT)?.iter().map(|r| cr::to_dict(r, &ctx.terminal, ctx.material, &unsent)).collect();
     let unread = items.iter().filter(|i| i["state"] == cr::SENT && i["replaced"] == false).count();

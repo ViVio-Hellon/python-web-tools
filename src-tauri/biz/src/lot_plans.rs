@@ -91,6 +91,11 @@ pub fn short_time(at: &str) -> String {
 }
 
 // ------------------------------------------------------------------ 読む
+/// この端末で入れた・外したが、まだ共有へ届いていない予定
+pub fn unsent(conn: &Connection, plan_id: &str) -> bool {
+    wb::specs().iter().filter(|s| s.sqlite_table == TABLE).filter_map(|s| wb::pending_rows(conn, s, true).ok()).flatten().any(|r| r.get("予定ID").py_str() == plan_id)
+}
+
 fn events(conn: &Connection, where_: &str, args: &[Value]) -> Result<Vec<Plan>, String> {
     let sql = format!("SELECT 予定ID, LotNo, ライン, 状態, 送った端末, 送った人, 送った日時, 要約 FROM {TABLE} WHERE 予定ID <> ''{where_} \
                        ORDER BY (共有番号 IS NULL), 共有番号, 管理番号");
