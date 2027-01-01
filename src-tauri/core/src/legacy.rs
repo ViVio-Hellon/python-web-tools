@@ -12,6 +12,9 @@ use crate::{config, logs, process};
 const MODES: [&str; 2] = ["field", "material"];
 /// 書いた本人かを起動時刻で比べるときの許し幅(秒)
 const TOLERANCE: f64 = 2.0;
+/// 「終わります」と答えた前の版が消えるまで待つ上限。前の版は、つながったままの画面があると片付けに10秒かかる
+/// (4.9.10 の `server.py` 3秒 + `start_app.py` 6秒 + α)。遅い PC の分を足す
+const LEAVING: Duration = Duration::from_secs(25);
 
 struct Lock {
     path: PathBuf,
@@ -86,6 +89,14 @@ impl Lock {
         }
         false
     }
+    /// 「終わります」と答えたあと、消えるまで待つ。待ちきれなければ落とす(処理中・未保存が無いことは、答えた本人が確かめている)
+    fn leave(&self) -> Option<&'static str> {
+        if self.gone(LEAVING) {
+            return Some("正常に終了しました");
+        }
+        logs::info(&format!("前の版(pid {})が「終わります」と答えたのに {} 秒で終わらないので、終わらせます", self.pid(), LEAVING.as_secs()));
+        (self.ours() && process::kill_tree(self.pid()) && self.gone(Duration::from_secs(5)) || !self.alive()).then_some("終わらないので強制終了しました")
+    }
     /// その番号が本当にこのアプリか(落とす前に必ず確かめる)。取れなければ違うとみなす
     fn ours(&self) -> bool {
         let flat = |s: &str| s.replace('\\', "/");
@@ -157,7 +168,7 @@ pub fn join_or_replace() -> Option<(String, u32)> {
             continue;
         }
         logs::info(&format!("前の版のブラウザ版(pid {})が動いているので終わらせます", lock.pid()));
-        if matches!(lock.ask(false), Asked::Stopping) && lock.gone(Duration::from_secs(10)) {
+        if matches!(lock.ask(false), Asked::Stopping) && lock.leave().is_some() {
             lock.remove();
             continue;
         }
@@ -188,12 +199,14 @@ pub fn stop(force: bool) -> (String, i32) {
                     code = code.max(3);
                     continue;
                 }
-                Asked::Stopping if lock.gone(Duration::from_secs(8)) => {
-                    lock.remove();
-                    said.push("正常に終了しました".into());
-                    continue;
+                Asked::Stopping => {
+                    if let Some(how) = lock.leave() {
+                        lock.remove();
+                        said.push(how.into());
+                        continue;
+                    }
                 }
-                _ => {}
+                Asked::No => {}
             }
         }
         if !lock.ours() {
